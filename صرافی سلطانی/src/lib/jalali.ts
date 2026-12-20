@@ -1,4 +1,6 @@
 /** تبدیل تاریخ میلادی ↔ هجری شمسی (الگوریتم استاندارد، بدون وابستگی) */
+import { faDigits, persianDigitsEnabled } from "./format";
+
 const breaks = [-61, 9, 38, 199, 426, 686, 756, 818, 1111, 1181, 1210, 1635, 2060, 2097, 2192, 2262, 2324, 2394, 2456, 3178];
 
 function jalCal(jy: number) {
@@ -84,34 +86,20 @@ export function parseDate(value: string | Date | null | undefined): Date | null 
 }
 
 export function toJalali(value: string | Date | null | undefined, withTime = false): string {
-  const d = parseDate(value);
-  if (!d) return "—";
-  const j = gregorianToJalali(d.getFullYear(), d.getMonth() + 1, d.getDate());
-  const p = (n: number) => String(n).padStart(2, "0");
-  const date = `${j.jy}/${p(j.jm)}/${p(j.jd)}`;
-  if (!withTime) return date;
-  return `${date} ${p(d.getHours())}:${p(d.getMinutes())}`;
+  return formatCalendarDate(value, { withTime });
 }
 
 export function toJalaliLong(value: string | Date | null | undefined): string {
-  const d = parseDate(value);
-  if (!d) return "—";
-  const j = gregorianToJalali(d.getFullYear(), d.getMonth() + 1, d.getDate());
-  return `${j.jd} ${JALALI_MONTHS[j.jm - 1]} ${j.jy}`;
+  return formatCalendarDate(value, { long: true });
 }
 
 export function todayJalali(): string {
-  const d = new Date();
-  const j = gregorianToJalali(d.getFullYear(), d.getMonth() + 1, d.getDate());
-  return `${j.jy}/${String(j.jm).padStart(2, "0")}/${String(j.jd).padStart(2, "0")}`;
+  return formatCalendarDate(todayIso());
 }
 
-/** اولین/آخرین روز ماه جاری میلادی به شکل YYYY-MM-DD */
-export function monthRange(d = new Date()): [string, string] {
-  const p = (n: number) => String(n).padStart(2, "0");
-  const start = `${d.getFullYear()}-${p(d.getMonth() + 1)}-01`;
-  const end = `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate())}`;
-  return [start, end];
+/** اولین/آخرین روز ماه جاری (بر اساس تقویم انتخاب‌شده) به شکل YYYY-MM-DD میلادی */
+export function monthRange(_d = new Date()): [string, string] {
+  return calendarMonthRange();
 }
 
 export function addDays(iso: string, days: number): string {
@@ -119,4 +107,232 @@ export function addDays(iso: string, days: number): string {
   d.setDate(d.getDate() + days);
   const p = (n: number) => String(n).padStart(2, "0");
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+}
+
+
+/* ================================================================== */
+/* Calendar / clock / time-zone display settings                      */
+/* ================================================================== */
+
+export type CalendarKind = "jalali" | "gregorian" | "hijri";
+export type ClockKind = "24" | "12";
+
+export interface DisplaySettings {
+  calendar: CalendarKind;
+  clock: ClockKind;
+  timezone: string;
+}
+
+const DEFAULT_DISPLAY: DisplaySettings = { calendar: "jalali", clock: "24", timezone: "Asia/Kabul" };
+let DISPLAY: DisplaySettings = { ...DEFAULT_DISPLAY };
+
+export const TIMEZONE_IDS = [
+  "Asia/Kabul", "Asia/Tehran", "Asia/Dubai", "Asia/Karachi", "Asia/Tashkent",
+  "Asia/Riyadh", "Asia/Istanbul", "UTC", "Europe/London", "America/New_York",
+] as const;
+
+export function setDisplaySettings(patch: Partial<DisplaySettings>): void {
+  const next = { ...DISPLAY, ...patch };
+  if (!["jalali", "gregorian", "hijri"].includes(next.calendar)) next.calendar = "jalali";
+  if (next.clock !== "12" && next.clock !== "24") next.clock = "24";
+  if (!next.timezone) next.timezone = DEFAULT_DISPLAY.timezone;
+  DISPLAY = next;
+}
+
+export function getDisplaySettings(): DisplaySettings { return { ...DISPLAY }; }
+
+const HIJRI_MONTHS = [
+  "محرم", "صفر", "ربیع‌الاول", "ربیع‌الثانی", "جمادی‌الاول", "جمادی‌الثانی",
+  "رجب", "شعبان", "رمضان", "شوال", "ذی‌القعده", "ذی‌الحجه",
+];
+const GREGORIAN_MONTHS = [
+  "جنوری", "فبروری", "مارچ", "اپریل", "می", "جون",
+  "جولای", "اگست", "سپتمبر", "اکتوبر", "نومبر", "دسمبر",
+];
+export const WEEK_DAYS_SAT = ["شنبه", "یکشنبه", "دوشنبه", "سه‌شنبه", "چهارشنبه", "پنجشنبه", "جمعه"];
+
+export type CalendarParts = { y: number; m: number; d: number };
+
+function clampInt(n: number, lo: number, hi: number) { return Math.min(hi, Math.max(lo, Math.trunc(n))); }
+function pad2(n: number) { return String(n).padStart(2, "0"); }
+function withDigits(s: string) { return persianDigitsEnabled() && /[0-9]/.test(s) ? faDigits(s) : s; }
+
+function zonedParts(d: Date): { y: number; m: number; d: number; hh: number; mm: number } {
+  try {
+    const parts = new Intl.DateTimeFormat("en-GB", {
+      timeZone: DISPLAY.timezone, year: "numeric", month: "2-digit", day: "2-digit",
+      hour: "2-digit", minute: "2-digit", hourCycle: "h23",
+    }).formatToParts(d);
+    const get = (k: string) => Number(parts.find((p) => p.type === k)?.value || 0);
+    return { y: get("year"), m: get("month"), d: get("day"), hh: get("hour"), mm: get("minute") };
+  } catch {
+    return { y: d.getFullYear(), m: d.getMonth() + 1, d: d.getDate(), hh: d.getHours(), mm: d.getMinutes() };
+  }
+}
+
+/* --- Julian day helpers (Gregorian ↔ JDN ↔ Hijri civil) --- */
+function gregorianToJdn(y: number, m: number, d: number): number {
+  const a = Math.floor((14 - m) / 12);
+  const yy = y + 4800 - a;
+  const mm = m + 12 * a - 3;
+  return d + Math.floor((153 * mm + 2) / 5) + 365 * yy + Math.floor(yy / 4) - Math.floor(yy / 100) + Math.floor(yy / 400) - 32045;
+}
+
+function jdnToGregorian(jdn: number): { y: number; m: number; d: number } {
+  const a = jdn + 32044;
+  const b = Math.floor((4 * a + 3) / 146097);
+  const c = a - Math.floor(146097 * b / 4);
+  const d = Math.floor((4 * c + 3) / 1461);
+  const e = c - Math.floor(1461 * d / 4);
+  const m = Math.floor((5 * e + 2) / 153);
+  return {
+    y: 100 * b + d - 4800 + Math.floor(m / 10),
+    m: m + 3 - 12 * Math.floor(m / 10),
+    d: e - Math.floor((153 * m + 2) / 5) + 1,
+  };
+}
+
+const ISLAMIC_EPOCH = 1948439;
+function islamicToJdn(y: number, m: number, d: number): number {
+  return d + Math.ceil(29.5 * (m - 1)) + (y - 1) * 354 + Math.floor((3 + 11 * y) / 30) + ISLAMIC_EPOCH - 1;
+}
+function jdnToIslamic(jdn: number): { y: number; m: number; d: number } {
+  let y = Math.floor((jdn - ISLAMIC_EPOCH) / 354.367) + 1;
+  while (islamicToJdn(y + 1, 1, 1) <= jdn) y++;
+  while (islamicToJdn(y, 1, 1) > jdn) y--;
+  let m = 1;
+  while (m < 12 && islamicToJdn(y, m + 1, 1) <= jdn) m++;
+  return { y, m, d: jdn - islamicToJdn(y, m, 1) + 1 };
+}
+function currentGregorian(): { y: number; m: number; d: number } {
+  const p = zonedParts(new Date());
+  return { y: p.y, m: p.m, d: p.d };
+}
+
+export function isoFromParts(y: number, m: number, d: number): string {
+  return `${y}-${pad2(m)}-${pad2(d)}`;
+}
+
+export function dateOnlyParts(value: string | Date | null | undefined): CalendarParts | null {
+  if (!value) return null;
+  if (value instanceof Date) return { y: value.getFullYear(), m: value.getMonth() + 1, d: value.getDate() };
+  const m = String(value).trim().match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!m) return null;
+  return { y: Number(m[1]), m: Number(m[2]), d: Number(m[3]) };
+}
+
+export function fromGregorian(y: number, m: number, d: number): CalendarParts {
+  if (DISPLAY.calendar === "gregorian") return { y, m, d };
+  if (DISPLAY.calendar === "hijri") return jdnToIslamic(gregorianToJdn(y, m, d));
+  const j = gregorianToJalali(y, m, d);
+  return { y: j.jy, m: j.jm, d: j.jd };
+}
+
+export function toGregorian(parts: CalendarParts): { y: number; m: number; d: number } {
+  if (DISPLAY.calendar === "gregorian") return parts;
+  if (DISPLAY.calendar === "hijri") return jdnToGregorian(islamicToJdn(parts.y, parts.m, parts.d));
+  const g = jalaliToGregorian(parts.y, parts.m, parts.d);
+  return { y: g.gy, m: g.gm, d: g.gd };
+}
+
+export function calendarMonthNames(): string[] {
+  if (DISPLAY.calendar === "gregorian") return GREGORIAN_MONTHS;
+  if (DISPLAY.calendar === "hijri") return HIJRI_MONTHS;
+  return JALALI_MONTHS;
+}
+
+export function monthLength(y: number, m: number): number {
+  if (DISPLAY.calendar === "gregorian") return new Date(Date.UTC(y, m, 0)).getUTCDate();
+  if (DISPLAY.calendar === "hijri") return islamicToJdn(y, m + 1, 1) - islamicToJdn(y, m, 1);
+  if (m <= 6) return 31;
+  if (m <= 11) return 30;
+  const g = jalaliToGregorian(y, 12, 30);
+  const back = gregorianToJalali(g.gy, g.gm, g.gd);
+  return back.jy === y && back.jm === 12 && back.jd === 30 ? 30 : 29;
+}
+
+/** First day of week for a calendar month; 0 = Saturday (Afghan week). */
+export function monthStartWeekday(y: number, m: number): number {
+  const g = DISPLAY.calendar === "gregorian"
+    ? { y, m, d: 1 }
+    : DISPLAY.calendar === "hijri"
+      ? jdnToGregorian(islamicToJdn(y, m, 1))
+      : (() => { const x = jalaliToGregorian(y, m, 1); return { y: x.gy, m: x.gm, d: x.gd }; })();
+  const dow = new Date(Date.UTC(g.y, g.m - 1, g.d)).getUTCDay();
+  return (dow + 1) % 7;
+}
+
+export function todayCalendar(): CalendarParts {
+  const g = currentGregorian();
+  return fromGregorian(g.y, g.m, g.d);
+}
+
+export function todayIso(): string {
+  const g = currentGregorian();
+  return isoFromParts(g.y, g.m, g.d);
+}
+
+export function calendarToIso(p: CalendarParts): string {
+  const g = toGregorian(p);
+  return isoFromParts(g.y, g.m, g.d);
+}
+
+export function isoToCalendar(iso: string | null | undefined): CalendarParts | null {
+  const p = dateOnlyParts(iso);
+  if (!p) return null;
+  return fromGregorian(p.y, p.m, p.d);
+}
+
+function formatTime(hh: number, mm: number): string {
+  if (DISPLAY.clock === "12") {
+    const suffix = hh < 12 ? "ق.ظ" : "ب.ظ";
+    const h = hh % 12 === 0 ? 12 : hh % 12;
+    return withDigits(`${h}:${pad2(mm)} ${suffix}`);
+  }
+  return withDigits(`${pad2(hh)}:${pad2(mm)}`);
+}
+
+function formatCalendar(p: CalendarParts, long: boolean): string {
+  const names = calendarMonthNames();
+  if (long) return withDigits(`${p.d} ${names[p.m - 1] || ""} ${p.y}`);
+  return withDigits(`${p.y}/${pad2(p.m)}/${pad2(p.d)}`);
+}
+
+function displayParts(value: string | Date | null | undefined): { cal: CalendarParts; hh: number; mm: number } | null {
+  const only = dateOnlyParts(value);
+  if (only) return { cal: fromGregorian(only.y, only.m, only.d), hh: 0, mm: 0 };
+  const d = parseDate(value);
+  if (!d) return null;
+  const z = zonedParts(d);
+  return { cal: fromGregorian(z.y, z.m, z.d), hh: z.hh, mm: z.mm };
+}
+
+export function formatCalendarDate(value: string | Date | null | undefined, opts: { long?: boolean; withTime?: boolean } = {}): string {
+  const p = displayParts(value);
+  if (!p) return "—";
+  const text = formatCalendar(p.cal, !!opts.long);
+  return opts.withTime ? `${text} ${formatTime(p.hh, p.mm)}` : text;
+}
+
+export function formatCalendarTime(value: string | Date | null | undefined): string {
+  const p = displayParts(value);
+  return p ? formatTime(p.hh, p.mm) : "—";
+}
+
+export function nowClock(): string {
+  const z = zonedParts(new Date());
+  return formatTime(z.hh, z.mm);
+}
+
+export function todayDisplayTime(): string {
+  return `${formatCalendar(todayCalendar(), false)} ${nowClock()}`;
+}
+
+/** یک بازهٔ ماه جاری بر اساس تقویم انتخاب‌شده، به شکل ISO میلادی برای کوئری‌ها */
+export function calendarMonthRange(): [string, string] {
+  const t = todayCalendar();
+  return [
+    calendarToIso({ y: t.y, m: t.m, d: 1 }),
+    calendarToIso({ y: t.y, m: t.m, d: monthLength(t.y, t.m) }),
+  ];
 }

@@ -8,6 +8,7 @@ import { insertRow, nowSql, uid, updateRow } from "../db/util";
 import { getCompany } from "../db/accounting";
 import {
   Empty, ErrorBox, Field, Loading, Modal, PageHead, Pagination, SearchInput, useToast,
+  DatePicker,
 } from "../components/ui";
 import { ColumnHider, ColumnMenu, ExportTools, SortTh, useColumnVisibility, useSortable } from "../components/DataTools";
 import { num } from "../lib/format";
@@ -230,7 +231,7 @@ export function CustomerModal({ open, onClose, onSaved, branchId, initial }: {
         <Field label="درجهٔ خطر"><select className="select" value={f.danger_grade} onChange={(e) => set("danger_grade", e.target.value)}>
           <option value="low">کم</option><option value="medium">متوسط</option><option value="high">بلند</option>
         </select></Field>
-        <Field label="تاریخ ختم KYC"><input className="input" type="date" value={f.kyc_expiry} onChange={(e) => set("kyc_expiry", e.target.value)} /></Field>
+        <Field label="تاریخ ختم KYC"><DatePicker className="input" value={f.kyc_expiry} onChange={(e) => set("kyc_expiry", e.target.value)} /></Field>
       </div>
       <Field label="آدرس" style={{ marginBottom: 12 }}><input className="input" value={f.address} onChange={(e) => set("address", e.target.value)} /></Field>
 
@@ -242,8 +243,8 @@ export function CustomerModal({ open, onClose, onSaved, branchId, initial }: {
       </div>
       <div className="grid grid-3" style={{ marginBottom: 12 }}>
         <Field label="شماره جواز"><input className="input ltr" value={f.jawaz} onChange={(e) => set("jawaz", e.target.value)} /></Field>
-        <Field label="تاریخ صدور جواز"><input className="input" type="date" value={f.jawaz_issue_date} onChange={(e) => set("jawaz_issue_date", e.target.value)} /></Field>
-        <Field label="تاریخ ختم جواز"><input className="input" type="date" value={f.jawaz_expiry_date} onChange={(e) => set("jawaz_expiry_date", e.target.value)} /></Field>
+        <Field label="تاریخ صدور جواز"><DatePicker className="input" value={f.jawaz_issue_date} onChange={(e) => set("jawaz_issue_date", e.target.value)} /></Field>
+        <Field label="تاریخ ختم جواز"><DatePicker className="input" value={f.jawaz_expiry_date} onChange={(e) => set("jawaz_expiry_date", e.target.value)} /></Field>
       </div>
       <div className="grid grid-3" style={{ marginBottom: 12 }}>
         <Field label="منبع عاید"><input className="input" value={f.source_of_income} onChange={(e) => set("source_of_income", e.target.value)} placeholder="تجارت / معاش / زراعت" /></Field>
@@ -268,9 +269,9 @@ export function CustomerModal({ open, onClose, onSaved, branchId, initial }: {
         <Field label="تعداد سهام‌داران"><input className="input ltr" value={f.no_of_shareholders} onChange={(e) => set("no_of_shareholders", e.target.value)} /></Field>
       </div>
       <div className="grid grid-3" style={{ marginBottom: 12 }}>
-        <Field label="تاریخ ثبت تجارت"><input className="input" type="date" value={f.business_created_date} onChange={(e) => set("business_created_date", e.target.value)} /></Field>
-        <Field label="تاریخ صدور جواز تجارت"><input className="input" type="date" value={f.bussines_issue_date} onChange={(e) => set("bussines_issue_date", e.target.value)} /></Field>
-        <Field label="تاریخ ختم جواز تجارت"><input className="input" type="date" value={f.bussines_expiry_date} onChange={(e) => set("bussines_expiry_date", e.target.value)} /></Field>
+        <Field label="تاریخ ثبت تجارت"><DatePicker className="input" value={f.business_created_date} onChange={(e) => set("business_created_date", e.target.value)} /></Field>
+        <Field label="تاریخ صدور جواز تجارت"><DatePicker className="input" value={f.bussines_issue_date} onChange={(e) => set("bussines_issue_date", e.target.value)} /></Field>
+        <Field label="تاریخ ختم جواز تجارت"><DatePicker className="input" value={f.bussines_expiry_date} onChange={(e) => set("bussines_expiry_date", e.target.value)} /></Field>
       </div>
 
       <div className="section-title">معلومات بانکی و دسترسی</div>

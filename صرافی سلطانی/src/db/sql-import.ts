@@ -226,7 +226,16 @@ export function parseValues(text: string, pos: number): { rows: SqlValue[][]; en
         i = j;
       } else {
         let j = i;
-        while (j < n && text[j] !== "," && text[j] !== ")") j++;
+        let inner = 0;
+        while (j < n) {
+          const ch = text[j];
+          if (ch === "(") inner++;
+          else if (ch === ")") {
+            if (inner === 0) break;
+            inner--;
+          } else if (ch === "," && inner === 0) break;
+          j++;
+        }
         let tok = text.slice(i, j).trim();
         if (/^_binary\b/i.test(tok)) {
           // پیشوند _binary را رد کن تا مقدار بعدی (رشته یا 0x…) درست خوانده شود
@@ -255,6 +264,27 @@ export function parseValues(text: string, pos: number): { rows: SqlValue[][]; en
   return { rows, end: i };
 }
 
+/** شمارش تعداد ردیف‌های VALUES (پرانتزهای سطح بالا) برای اطمینان از خوانده‌شدن همه */
+function countValueTuples(text: string, pos: number): number {
+  let depth = 0, count = 0, quote: string | null = null, esc = false;
+  for (let i = pos; i < text.length; i++) {
+    const c = text[i];
+    if (quote) {
+      if (esc) { esc = false; continue; }
+      if (c === "\\") { esc = true; continue; }
+      if (c === quote) {
+        if (text[i + 1] === quote) { i++; continue; }
+        quote = null;
+      }
+      continue;
+    }
+    if (c === "'" || c === '"' || c === "`") { quote = c; continue; }
+    if (c === "(") { if (depth === 0) count++; depth++; }
+    else if (c === ")" && depth > 0) depth--;
+  }
+  return count;
+}
+
 /* ------------------------------------------------------------------ */
 /* اجرای وارد‌سازی                                                     */
 /* ------------------------------------------------------------------ */
@@ -278,20 +308,53 @@ async function ensureImportedTable(name: string, columns: ColumnDef[]) {
   }
 }
 
-async function insertBatch(table: string, columns: string[], rows: SqlValue[][]) {
+async function insertBatch(table: string, columns: string[], rows: SqlValue[][], replace: boolean) {
   if (!rows.length) return;
+  const idIdx = columns.findIndex((c) => c.toLowerCase() === "id");
+  const uidIdx = columns.findIndex((c) => c.toLowerCase() === "uid");
+  const cols = columns.slice();
+  const noIdCols = idIdx >= 0 ? cols.filter((_, i) => i !== idIdx) : cols;
   const maxParams = 900;
-  const per = Math.max(1, Math.floor(maxParams / columns.length));
-  const quotedCols = columns.map((c) => `"${c}"`).join(",");
-  for (let i = 0; i < rows.length; i += per) {
-    const chunk = rows.slice(i, i + per);
+  const per = Math.max(1, Math.floor(maxParams / Math.max(1, cols.length)));
+  const insert = (colNames: string[], data: SqlValue[][]) => {
     const tuples: string[] = [];
     const params: SqlValue[] = [];
-    for (const r of chunk) {
-      tuples.push(`(${columns.map(() => "?").join(",")})`);
-      for (let k = 0; k < columns.length; k++) params.push(r[k] ?? null);
+    for (const r of data) {
+      tuples.push(`(${colNames.map(() => "?").join(",")})`);
+      for (let k = 0; k < colNames.length; k++) params.push(r[k] ?? null);
     }
-    await run(`INSERT OR REPLACE INTO "${table}" (${quotedCols}) VALUES ${tuples.join(",")}`, params);
+    return run(`INSERT INTO "${table}" (${colNames.map((c) => `"${c}"`).join(",")}) VALUES ${tuples.join(",")}`, params);
+  };
+  for (let i = 0; i < rows.length; i += per) {
+    const chunk = rows.slice(i, i + per);
+    if (!replace && uidIdx >= 0) {
+      // ادغام بر اساس uid: ردیف قبلی همان رکورد جایگزین می‌شود، بقیه دست‌نخورده می‌مانند.
+      const uids = chunk.map((r) => r[uidIdx]).filter((v) => v != null && String(v) !== "");
+      if (uids.length) {
+        await run(`DELETE FROM "${table}" WHERE "uid" IN (${uids.map(() => "?").join(",")})`, uids as SqlValue[]);
+      }
+    }
+    try {
+      // شناسه‌های اصلی حفظ می‌شوند؛ ارجاع‌هایی مثل customer_id / user_id / branch_id
+      // به همین شناسه‌ها اشاره می‌کنند و نباید جابه‌جا شوند.
+      await insert(cols, chunk);
+    } catch (batchErr) {
+      if (idIdx < 0) throw batchErr;
+      // اگر دستور گروهی به‌خاطر تکرار شناسه رد شد، ردیف‌به‌ردیف وارد می‌کنیم؛
+      // فقط همان ردیف تکراری شناسهٔ جدید می‌گیرد و هیچ ردیفی حذف نمی‌شود.
+      for (const row of chunk) {
+        try {
+          await insert(cols, [row]);
+        } catch {
+          try {
+            const noId = row.filter((_, k) => k !== idIdx);
+            await insert(noIdCols, [noId]);
+          } catch (e: any) {
+            throw new Error(`ردیف ${i + 1} در ${table} وارد نشد: ${String(e?.message || e).slice(0, 200)}`);
+          }
+        }
+      }
+    }
   }
 }
 
@@ -317,6 +380,7 @@ export async function importSqlDump(
   const addError = (msg: string) => { if (errors.length < 40) errors.push(msg); };
   const unknownTables = new Set<string>();
   let importedRows = 0;
+  let sourceRows = 0;
   let skipped = 0;
   let tableCount = 0;
   const rowsByTable = new Map<string, number>();
@@ -361,18 +425,20 @@ export async function importSqlDump(
   let pendingTable = "";
   let pendingCols: string[] = [];
   let pendingRows: SqlValue[][] = [];
+  let pendingBytes = 0;
   let schemaTimer = 0;
 
   const flush = async () => {
     if (!pendingTable || !pendingRows.length) return;
     try {
-      await insertBatch(pendingTable, pendingCols, pendingRows);
+      await insertBatch(pendingTable, pendingCols, pendingRows, !!options.replace);
       importedRows += pendingRows.length;
       rowsByTable.set(pendingTable, (rowsByTable.get(pendingTable) || 0) + pendingRows.length);
     } catch (e: any) {
-      addError(`${pendingTable}: ${String(e?.message || e).slice(0, 180)}`);
+      throw new Error(`${pendingTable}: ${String(e?.message || e).slice(0, 300)}`);
     }
     pendingRows = [];
+    pendingBytes = 0;
   };
 
   try {
@@ -399,19 +465,24 @@ export async function importSqlDump(
       const defs = dumpDefs.get(table);
       if (defs) await ensureImportedTable(table, defs);
 
-      // ردیف‌های ناقص/بلند را نرمال کن
-      const normalized = parsed.rows.map((r) => {
-        if (r.length === cols.length) return r;
-        if (r.length < cols.length) return [...r, ...Array(cols.length - r.length).fill(null)];
-        return r.slice(0, cols.length);
-      });
+      const expectedTuples = countValueTuples(sql, vpos);
+      if (parsed.rows.length !== expectedTuples) {
+        throw new Error(`${table}: ${expectedTuples.toLocaleString("fa-AF")} ردیف در دستور بود اما ${parsed.rows.length.toLocaleString("fa-AF")} ردیف خوانده شد`);
+      }
+      const badRow = parsed.rows.findIndex((r) => r.length !== cols.length);
+      if (badRow >= 0) {
+        throw new Error(`${table}: ردیف ${badRow + 1} ناقص خوانده شد (${parsed.rows[badRow].length}/${cols.length} ستون)`);
+      }
+      const normalized = parsed.rows;
+      sourceRows += normalized.length;
 
       if (pendingTable && pendingTable !== table) await flush();
       pendingTable = table;
       pendingCols = cols;
       pendingRows.push(...normalized);
+      pendingBytes += normalized.reduce((n: number, r) => n + r.reduce((m: number, v) => m + (v == null ? 0 : String(v).length), 0), 0);
 
-      if (pendingRows.length >= 300) {
+      if (pendingRows.length >= 300 || pendingBytes >= 8 * 1024 * 1024) {
         await flush();
         onProgress?.({
           phase: "data",
@@ -486,6 +557,7 @@ export async function importSqlDump(
     errors: errors.slice(0, 40),
     unknownTables: [...unknownTables],
     durationMs: Date.now() - started,
+    sourceRows,
   };
 }
 
@@ -617,6 +689,7 @@ export async function importSqlStream(
   const addError = (msg: string) => { if (errors.length < 40) errors.push(msg); };
   const unknownTables = new Set<string>();
   let importedRows = 0;
+  let sourceRows = 0;
   let skipped = 0;
   let tableCount = 0;
   let bytesRead = 0;
@@ -638,19 +711,21 @@ export async function importSqlStream(
   let pendingTable = "";
   let pendingCols: string[] = [];
   let pendingRows: SqlValue[][] = [];
+  let pendingBytes = 0;
   let currentTable = "";
   let lastProgress = 0;
 
   const flush = async () => {
     if (!pendingTable || !pendingRows.length) return;
     try {
-      await insertBatch(pendingTable, pendingCols, pendingRows);
+      await insertBatch(pendingTable, pendingCols, pendingRows, !!options.replace);
       importedRows += pendingRows.length;
       rowsByTable.set(pendingTable, (rowsByTable.get(pendingTable) || 0) + pendingRows.length);
     } catch (e: any) {
-      addError(`${pendingTable}: ${String(e?.message || e).slice(0, 180)}`);
+      throw new Error(`${pendingTable}: ${String(e?.message || e).slice(0, 300)}`);
     }
     pendingRows = [];
+    pendingBytes = 0;
   };
 
   const process = async (sql: string) => {
@@ -670,18 +745,24 @@ export async function importSqlStream(
       const vpos = (m.index ?? 0) + m[0].length;
       const parsed = parseValues(sql, vpos);
       if (!parsed.rows.length) { throw new Error(`${table}: مقدارهای INSERT خوانده نشد`); }
+      const expectedTuples = countValueTuples(sql, vpos);
+      if (parsed.rows.length !== expectedTuples) {
+        throw new Error(`${table}: ${expectedTuples.toLocaleString("fa-AF")} ردیف در دستور بود اما ${parsed.rows.length.toLocaleString("fa-AF")} ردیف خوانده شد`);
+      }
+      const badRow = parsed.rows.findIndex((r) => r.length !== cols.length);
+      if (badRow >= 0) {
+        throw new Error(`${table}: ردیف ${badRow + 1} ناقص خوانده شد (${parsed.rows[badRow].length}/${cols.length} ستون)`);
+      }
       const defs = dumpDefs.get(table);
       if (defs) await ensureImportedTable(table, defs);
-      const normalized = parsed.rows.map((r) => {
-        if (r.length === cols.length) return r;
-        if (r.length < cols.length) return [...r, ...Array(cols.length - r.length).fill(null)];
-        return r.slice(0, cols.length);
-      });
+      const normalized = parsed.rows;
+      sourceRows += normalized.length;
       if (pendingTable && pendingTable !== table) await flush();
       pendingTable = table;
       pendingCols = cols;
       pendingRows.push(...normalized);
-      if (pendingRows.length >= 300) await flush();
+      pendingBytes += normalized.reduce((n: number, r) => n + r.reduce((m: number, v) => m + (v == null ? 0 : String(v).length), 0), 0);
+      if (pendingRows.length >= 300 || pendingBytes >= 8 * 1024 * 1024) await flush();
     } else if (/^CREATE\s+TABLE/i.test(sql)) {
       const parsed = parseCreate(sql);
       if (parsed) {
@@ -746,6 +827,7 @@ export async function importSqlStream(
   return {
     tables: tableCount, rows: importedRows, skipped, errors: errors.slice(0, 40),
     unknownTables: [...unknownTables], durationMs: Date.now() - started,
+    sourceRows,
   };
 }
 

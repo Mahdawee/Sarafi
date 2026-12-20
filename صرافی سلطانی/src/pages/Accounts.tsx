@@ -5,7 +5,7 @@ import { useAsync } from "../lib/hooks";
 import { all, run, scalar } from "../db/database";
 import { toUsd } from "../db/accounting";
 import { insertRow, nowSql, uid, num } from "../db/util";
-import { DateText, Empty, Field, Loading, Modal, PageHead, Tabs, useToast } from "../components/ui";
+import { DatePicker, DateText, Empty, Field, Loading, Modal, PageHead, Tabs, useToast } from "../components/ui";
 import { fmt } from "../lib/format";
 import { todaySql } from "../db/util";
 import { type Currency } from "../db/accounting";
@@ -163,7 +163,7 @@ function AddModal({ open, onClose, tab, currencies, cats, onSaved, company }: an
     <Modal open={open} onClose={onClose} title={`ثبت ${label}`}
       footer={<><button className="btn btn-primary" disabled={busy} onClick={submit}>{busy ? <span className="spinner light" /> : <Plus size={15} />} ثبت</button><button className="btn" onClick={onClose}>انصراف</button></>}>
       <div className="grid grid-2" style={{ marginBottom: 12 }}>
-        <Field label="تاریخ"><input className="input" type="date" value={f.date} onChange={(e) => set("date", e.target.value)} /></Field>
+        <Field label="تاریخ"><DatePicker className="input" value={f.date} onChange={(e) => set("date", e.target.value)} /></Field>
         <Field label="شاخه"><select className="select" value={f.category} onChange={(e) => set("category", e.target.value)}>
           {(cats || []).map((c: string) => <option key={c} value={c}>{c}</option>)}
         </select></Field>

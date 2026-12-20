@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Loader2 } from "lucide-react";
 import { createReceivedHawala, createSentHawala, deleteByUid } from "../db/accounting";
-import { CustomerPicker, Field, Modal, SearchSelect, useToast } from "./ui";
+import { DatePicker, CustomerPicker, Field, Modal, SearchSelect, useToast } from "./ui";
 import { num } from "../lib/format";
 
 /**
@@ -117,7 +117,7 @@ export function HawalaEditModal({
       footer={<><button className="btn btn-primary" disabled={busy} onClick={save}>{busy ? <Loader2 className="spin" size={15} /> : null} ذخیره تغییرات</button><button className="btn" onClick={onClose}>انصراف</button></>}>
       <div className="entry-modal">
         <div className="entry-grid">
-          <Field label="تاریخ"><input className="input ltr" type="date" value={f.date || ""} onChange={(e) => set("date", e.target.value)} /></Field>
+          <Field label="تاریخ"><DatePicker className="input ltr" value={f.date || ""} onChange={(e) => set("date", e.target.value)} /></Field>
           <Field label="نمبر حواله"><input className="input ltr" value={f.num || ""} onChange={(e) => set("num", e.target.value)} /></Field>
           <Field label="ولایت"><input className="input" value={f.province || ""} onChange={(e) => set("province", e.target.value)} /></Field>
           <Field label="تفصیل"><input className="input" value={f.description || ""} onChange={(e) => set("description", e.target.value)} /></Field>

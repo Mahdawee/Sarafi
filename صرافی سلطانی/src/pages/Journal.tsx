@@ -8,6 +8,7 @@ import { createJournal, deleteByUid, round2, type JournalInput } from "../db/acc
 import {
   Confirm, CurrencySelect, CustomerPicker, DateText, Empty, ErrorBox, Field, Loading, Modal, Money,
   PageHead, Pagination, SearchInput, SearchSelect, useToast,
+  DatePicker,
 } from "../components/ui";
 import { ColumnHider, ColumnMenu, SortTh, useColumnVisibility, useSortable } from "../components/DataTools";
 import { EntryEditModal } from "../components/EntryEdit";
@@ -15,6 +16,7 @@ import { fmt, num } from "../lib/format";
 import { preferredCurrency } from "../lib/prefs";
 import { exportCsv, exportExcel } from "../lib/csv";
 import { todaySql } from "../db/util";
+import { formatCalendarTime } from "../lib/jalali";
 
 type Row = {
   account: string; transType: "debit" | "credit"; currency: string; amount: string; description: string;
@@ -111,11 +113,11 @@ export default function Journal() {
             </select>
           </Field>
           <Field label="از تاریخ">
-            <input className="input ltr" type="date" value={from} onChange={(e) => { setFrom(e.target.value); setPage(1); }} />
+            <DatePicker className="input ltr" value={from} onChange={(e) => { setFrom(e.target.value); setPage(1); }} />
           </Field>
           <div className="ms-filter-gap" />
           <Field label="الی تاریخ">
-            <input className="input ltr" type="date" value={to} onChange={(e) => { setTo(e.target.value); setPage(1); }} />
+            <DatePicker className="input ltr" value={to} onChange={(e) => { setTo(e.target.value); setPage(1); }} />
           </Field>
           <Field label="به ترتیب">
             <select className="select" defaultValue="date_desc">
@@ -153,14 +155,14 @@ export default function Journal() {
                     {sorted.rows.map((j, i) => {
                       const credit = j.transaction_type === "credit";
                       const ccyName = j.ccy_name || (credit ? j.recieved_currency : j.paid_currency) || "";
-                      const time = (j.created_at || "").slice(11, 19);
+                      const time = formatCalendarTime(j.created_at);
                       return (
                         <tr key={j.uid} className={credit ? "ms-row-credit" : "ms-row-debit"}>
                           <td>{60000 + (page - 1) * 25 + i + 1}</td>
                           <td>
                             <div className="ms-date-cell">
-                              <span dir="ltr">{j.journal_date}</span>
-                              {time && <span className="ms-time-chip" dir="ltr">{time}</span>}
+                              <DateText value={j.journal_date} />
+                              {time && <span className="ms-time-chip">{time}</span>}
                             </div>
                           </td>
                           <td style={{ textAlign: "right" }}>
@@ -206,7 +208,7 @@ export default function Journal() {
           <div style={{ display: "grid", gap: 14 }}>
             <div className="kv">
               <dt>حساب</dt><dd>{selected.account_name}</dd>
-              <dt>تاریخ</dt><dd><DateText value={selected.journal_date} /> — {selected.journal_date}</dd>
+              <dt>تاریخ</dt><dd><DateText value={selected.journal_date} /></dd>
               <dt>نوع</dt><dd>{selected.transaction_type === "credit" ? "جمع (رسیدگی)" : "بنام (بردگی)"}</dd>
               <dt>ارز</dt><dd>{selected.ccy_name}</dd>
               <dt>مبلغ</dt><dd dir="ltr">{fmt(selected.transaction_type === "credit" ? selected.recieved_amount : selected.paid_amount)}</dd>
@@ -299,7 +301,7 @@ function NewJournalModal({ open, onClose, currencies, company, customers, onSave
         </div>
 
         <div className="entry-grid entry-grid-3">
-          <Field label="تاریخ"><input className="input ltr" type="date" value={date} onChange={(e) => setDate(e.target.value)} /></Field>
+          <Field label="تاریخ"><DatePicker className="input ltr" value={date} onChange={(e) => setDate(e.target.value)} /></Field>
           <Field label="تایپ کردن">
             <select className="select" value={entry.transType} onChange={(e) => set("transType", e.target.value)}>
               <option value="credit">جمع</option>

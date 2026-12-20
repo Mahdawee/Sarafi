@@ -4,7 +4,7 @@ import {
   ArrowDown, ArrowLeftRight, BadgeDollarSign, BarChart3, Bell, BookOpen, CalendarDays,
   ChevronDown, CreditCard, Download, FileSpreadsheet, Grid3X3, Landmark, LayoutDashboard, LogOut, Menu,
   MessageSquare, ReceiptText, Search, Settings, SlidersHorizontal, Users, Wallet, X,
-  Building2, CircleDollarSign, ArrowDownUp, UserCog, Clock3, UserPlus, Scale, ArrowRightLeft, Plus, Database,
+  Building2, CircleDollarSign, ArrowDownUp, UserCog, Clock3, UserPlus, Scale, ArrowRightLeft, Plus,
 } from "lucide-react";
 import { useApp, loadCustomersForPicker } from "../state/app";
 import { logout } from "../db/auth";
@@ -12,7 +12,7 @@ import { balancesByCurrency, type CurrencyBalance } from "../db/queries";
 import { CustomerPicker, Logo, Modal } from "./ui";
 import { LanguageSwitch } from "./LanguageSwitch";
 import { fmt, initials } from "../lib/format";
-import { todayJalali } from "../lib/jalali";
+import { todayDisplayTime } from "../lib/jalali";
 import { useI18n } from "../i18n/runtime";
 
 function navItems(): any[] {
@@ -56,9 +56,9 @@ function navItems(): any[] {
   { to: "/cheques", label: "چک ها", icon: CreditCard },
   { to: "/transactions", label: "لیست انتقالات", icon: ArrowLeftRight },
   {
-    key: "balance",
-    label: "تراز نامه",
-    icon: BarChart3,
+    key: "reports",
+    label: "گزارشات",
+    icon: FileSpreadsheet,
     items: [
       { to: "/reports?tab=general", label: "ترازنامه عمومی", icon: BarChart3 },
       { to: "/reports?tab=dollar", label: "موجودی بر اساس دالر", icon: BarChart3 },
@@ -66,19 +66,10 @@ function navItems(): any[] {
       { to: "/reports?tab=branches", label: "ترازنامه نمایندگی ها", icon: Building2 },
       { to: "/reports?tab=pnl", label: "صورتحساب سود و زیان", icon: FileSpreadsheet },
       { to: "/reports?tab=trial", label: "ترازنامه خورد", icon: FileSpreadsheet },
-    ],
-  },
-  {
-    key: "reports",
-    label: "گزارشات",
-    icon: FileSpreadsheet,
-    items: [
       { to: "/reports?tab=customers", label: "گزارش مشتریان", icon: Users },
       { to: "/reports?tab=commission", label: "گزارش کمیشن ها", icon: FileSpreadsheet },
       { to: "/activity", label: "گزارش  EDIT و DELET معلومات", icon: Clock3 },
       { to: "/reports?tab=mashkok", label: "گزارش معاملات مشکوک", icon: FileSpreadsheet },
-      { to: "/reports?tab=balance", label: "استیت منت جمع/بنام", icon: BarChart3 },
-      { to: "/reports?tab=commission", label: "استیتت مینت کمیشن", icon: FileSpreadsheet },
       { to: "/reports?tab=daily-capital", label: "گزارش سرمایه به اساس روز نرخ", icon: BarChart3 },
       { to: "/reports?tab=income", label: "گزارش  مفاد و ضرر ( انکم استیتمنت)", icon: FileSpreadsheet },
     ],
@@ -89,11 +80,9 @@ function navItems(): any[] {
     icon: Wallet,
     items: [
       { to: "/expenses", label: "مصارف", icon: Wallet },
-      { to: "/expenses?tab=categories", label: "شاخه های مصارف", icon: Wallet },
     ],
   },
   { to: "/currencies", label: "اسعار و نرخ‌ها", icon: CircleDollarSign },
-  { to: "/settings?tab=backup", label: "داده و پشتیبان", icon: Database },
   { to: "/settings", label: "تنظیمات", icon: Settings },
   ];
 }
@@ -247,7 +236,22 @@ export function Layout({ children }: { children: React.ReactNode }) {
               );
             }
             const items = entry.items.filter((i: any) => !i.admin || user?.role === "admin");
-            const groupActive = items.some((it: any) => matches(it.to));
+            const score = (to: string) => {
+              const [path, qs] = String(to).split("?");
+              if (location.pathname !== path) return -1;
+              if (!qs) return 1;
+              const cur = new URLSearchParams(location.search);
+              const entries = [...new URLSearchParams(qs).entries()];
+              if (!entries.every(([k, v]) => cur.get(k) === v)) return -1;
+              return 1 + entries.length;
+            };
+            let activeTo = "";
+            let best = -1;
+            for (const it of items) {
+              const sc = score(it.to);
+              if (sc > best) { best = sc; activeTo = it.to; }
+            }
+            const groupActive = best > 0;
             const groupKey = entry.key || entry.to || entry.label;
             const isClosed = !!collapsed[groupKey];
             return (
@@ -262,7 +266,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
                     {items.map((item: any, idx: number) => (
                       <NavLink key={item.to + idx} to={item.to}
                         onClick={() => setOpen(false)}
-                        className={`nav-item ${matches(item.to) ? "active" : ""}`}>
+                        className={`nav-item ${item.to === activeTo ? "active" : ""}`}>
                         {t(item.label)}
                       </NavLink>
                     ))}
@@ -293,7 +297,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
         <button className="icon-btn hamburger" onClick={() => setOpen(true)} aria-label="منو"><Menu /></button>
         <div className="topbar-title">
           <h2>{info.title}</h2>
-          <div className="crumb">{info.crumb} · {todayJalali()}</div>
+          <div className="crumb">{info.crumb} · {todayDisplayTime()}</div>
         </div>
         <div className="topbar-search" title="جستجوی مشتری — انتخاب مشتری بیلانس او را باز می‌کند">
           <Search className="topbar-search-icon" />
@@ -338,7 +342,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
           <div className="print-head">
             <img src="/logo-mark.svg" alt="" />
             <div><b>صرافی سلطانی</b><span>{info.title} — {info.crumb}</span></div>
-            <div className="print-meta"><span>{todayJalali()}</span><span>سامانه مدیریت صرافی</span></div>
+            <div className="print-meta"><span>{todayDisplayTime()}</span><span>سامانه مدیریت صرافی</span></div>
           </div>
           {children}
         </main>

@@ -4,7 +4,7 @@ import { Save, Upload } from "lucide-react";
 import { useApp } from "../state/app";
 import { insertRow, nowSql, num, uid } from "../db/util";
 import { setOpeningBalance } from "../db/accounting";
-import { PageHead, useToast } from "../components/ui";
+import { DatePicker, PageHead, useToast } from "../components/ui";
 
 /**
  * فرم ثبت مشتری جدید — بازسازی صفحهٔ `customers/add_new.php` و
@@ -134,7 +134,7 @@ export default function CustomerNew() {
               </select>
             </div>
             <div className="field"><label>شماره کارت هویت</label><input className="input ltr" value={f.card_number} onChange={(e) => set("card_number", e.target.value)} /></div>
-            <div className="field"><label>تاریخ بعدی KYC</label><input className="input" type="date" value={f.kyc_expiry} onChange={(e) => set("kyc_expiry", e.target.value)} /></div>
+            <div className="field"><label>تاریخ بعدی KYC</label><DatePicker className="input" value={f.kyc_expiry} onChange={(e) => set("kyc_expiry", e.target.value)} /></div>
             <div className="field"><label>هدف حساب</label><input className="input" value={f.goal_of_account} onChange={(e) => set("goal_of_account", e.target.value)} /></div>
             <div className="field"><label>شماره TIN</label><input className="input ltr" value={f.tin} onChange={(e) => set("tin", e.target.value)} /></div>
             <div className="field"><label>کتگوری خطر</label>

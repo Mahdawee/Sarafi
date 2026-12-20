@@ -3,7 +3,7 @@ import { useSearchParams } from "react-router-dom";
 import {
   AlertTriangle, Check, CheckCircle2, Database, FileJson,
   HardDriveDownload, Info, Loader2, LogOut, Moon, Palette, RefreshCw,
-  RotateCcw, SlidersHorizontal, Sun, Upload, Wallet, Contrast,
+  RotateCcw, SlidersHorizontal, Sun, Upload, Wallet,
 } from "lucide-react";
 import { useApp } from "../state/app";
 import { useAsync } from "../lib/hooks";
@@ -13,20 +13,34 @@ import {
 import { importSqlFile, type ImportProgress, type ImportResult } from "../db/sql-import";
 import { buildJsonDump, buildSqlDump, databaseStats, saveBlob } from "../db/export";
 import { ensureDefaultAdmin } from "../db/auth";
-import { CustomerPicker, Logo, Notice, PageHead, useToast } from "../components/ui";
+import { CustomerPicker, DatePicker, Logo, Notice, PageHead, SearchSelect, useToast } from "../components/ui";
 import { fmt } from "../lib/format";
 import { clearSession, isAdmin } from "../state/session";
 import { TABLES } from "../db/schema.generated";
 import { LANGS, translationStats, useI18n } from "../i18n/runtime";
 import { applyPrefs, DEFAULT_PREFS, getPrefs, savePrefs, type Accent, type Density, type Prefs, type Theme } from "../lib/prefs";
+import { nowClock, TIMEZONE_IDS, todayIso, todayJalali } from "../lib/jalali";
 
 type TabId = "general" | "appearance" | "accounting" | "backup" | "system";
 
 const THEMES: Array<{ id: Theme; label: string; hint: string; icon: any }> = [
   { id: "light", label: "روشن", hint: "روزانه و روشن", icon: Sun },
   { id: "dark", label: "تاریک", hint: "ملایم و چشم‌نواز", icon: Moon },
-  { id: "contrast", label: "تیره پرکنتراست", hint: "واضح زیر آفتاب", icon: Contrast },
+  { id: "contrast", label: "روشن پرکنتراست", hint: "پررنگ و شفاف زیر آفتاب", icon: Sun },
 ];
+
+const TZ_LABELS: Record<string, string> = {
+  "Asia/Kabul": "کابل — افغانستان (AFT)",
+  "Asia/Tehran": "تهران — ایران",
+  "Asia/Dubai": "دوبی — امارات",
+  "Asia/Karachi": "کراچی — پاکستان",
+  "Asia/Tashkent": "تاشکند — ازبکستان",
+  "Asia/Riyadh": "ریاض — عربستان",
+  "Asia/Istanbul": "استانبول — ترکیه",
+  "UTC": "UTC — زمان جهانی",
+  "Europe/London": "لندن — بریتانیا",
+  "America/New_York": "نیویورک — آمریکا",
+};
 
 const ACCENTS: Array<{ id: Accent; label: string; color: string }> = [
   { id: "indigo", label: "نیلی", color: "#4f46e5" },
@@ -78,6 +92,7 @@ export default function Settings() {
 function GeneralTab() {
   const { lang, setLang, t } = useI18n();
   const [prefs, setPrefs] = useState<Prefs>(getPrefs());
+  const [sampleDate, setSampleDate] = useState(todayIso());
   const stats = translationStats();
   const pct = (n: number) => Math.round((n / Math.max(1, stats.total)) * 100);
 
@@ -119,6 +134,39 @@ function GeneralTab() {
             <div className="label">نمونهٔ نمایش</div>
             <div className="value" dir={prefs.digits === "persian" ? "rtl" : "ltr"}>{fmt(1245600)}</div>
             <div className="foot">مبلغ نمونه به ارز اصلی</div>
+          </div>
+        </div>
+      </div>
+
+      <div className="card" style={{ gridColumn: "1 / -1" }}>
+        <div className="card-head"><div><h3>تاریخ و ساعت</h3><div className="sub">در همهٔ صفحات، فرم‌ها و تاریخ‌گزین‌ها اعمال می‌شود</div></div></div>
+        <div className="card-body">
+          <div className="grid grid-2">
+            <div>
+              <div className="section-title" style={{ marginTop: 0 }}>نوعیت تقویم</div>
+              <div className="seg" style={{ width: "fit-content", flexWrap: "wrap" }}>
+                <button className={prefs.calendar === "jalali" ? "active" : ""} onClick={() => update({ calendar: "jalali" })}>هجری شمسی</button>
+                <button className={prefs.calendar === "gregorian" ? "active" : ""} onClick={() => update({ calendar: "gregorian" })}>میلادی</button>
+                <button className={prefs.calendar === "hijri" ? "active" : ""} onClick={() => update({ calendar: "hijri" })}>هجری قمری</button>
+              </div>
+            </div>
+            <div>
+              <div className="section-title" style={{ marginTop: 0 }}>نوعیت ساعت</div>
+              <div className="seg" style={{ width: "fit-content" }}>
+                <button className={prefs.clock === "24" ? "active" : ""} onClick={() => update({ clock: "24" })}>۲۴ ساعته</button>
+                <button className={prefs.clock === "12" ? "active" : ""} onClick={() => update({ clock: "12" })}>۱۲ ساعته</button>
+              </div>
+            </div>
+            <div style={{ gridColumn: "1 / -1" }}>
+              <div className="section-title" style={{ marginTop: 0 }}>منطقهٔ زمانی</div>
+              <SearchSelect value={prefs.timezone} onChange={(v) => update({ timezone: v })}
+                options={TIMEZONE_IDS.map((z) => ({ value: z, label: TZ_LABELS[z] || z }))} />
+            </div>
+          </div>
+          <div className="date-time-preview">
+            <div><small>تاریخ امروز</small><b>{todayJalali()}</b></div>
+            <div><small>ساعت فعلی</small><b dir="ltr">{nowClock()}</b></div>
+            <div className="date-preview-picker"><small>نمونهٔ تاریخ‌گزین</small><DatePicker value={sampleDate} onChange={(e) => setSampleDate(e.target.value)} style={{ width: 190 }} /></div>
           </div>
         </div>
       </div>
@@ -317,6 +365,9 @@ function BackupTab() {
       const c = await verifyCounts();
       setCounts(c);
       if (!c.customers) res.errors.push("هیچ مشتری‌ای وارد نشد — ساختار فایل با برنامه سازگار نبود");
+      if (res.sourceRows && res.rows < res.sourceRows) {
+        res.errors.push(`از ${fmt(res.sourceRows)} ردیف داخل فایل، ${fmt(res.rows)} ردیف وارد شد — بقیه در دستورهای ناخوانا بودند`);
+      }
       setResult(res);
       try { await refresh(); } catch { /* داده‌ها وارد شده‌اند؛ فقط رابط را تازه می‌کنیم */ }
       toast.push(res.errors.length ? `وارد شد با ${res.errors.length} هشدار — جزئیات را ببینید` : `بکاپ وارد شد — ${fmt(res.rows)} ردیف`,

@@ -5,6 +5,7 @@ export function faDigits(input: string | number): string {
 
 let PERSIAN_DIGITS = false;
 export function setPersianDigits(on: boolean): void { PERSIAN_DIGITS = on; }
+export function persianDigitsEnabled(): boolean { return PERSIAN_DIGITS; }
 
 export function enDigits(input: string): string {
   return String(input)

@@ -10,6 +10,7 @@ import { insertRow, nowSql, uid, num } from "../db/util";
 import {
   Confirm, DateText, Empty, ErrorBox, Field, Loading, Modal, PageHead, Pagination,
   SearchInput, useToast, CurrencySelect,
+  DatePicker,
 } from "../components/ui";
 import { ColumnHider, ColumnMenu, ExportTools, SortTh, useColumnVisibility, useSortable } from "../components/DataTools";
 import { fmt } from "../lib/format";
@@ -65,8 +66,8 @@ export default function Expenses() {
       <div className="card">
         <div className="toolbar">
           <SearchInput value={q} onChange={(v) => { setQ(v); setPage(1); }} placeholder="عنوان، شاخه یا شرح…" style={{ flex: 1, minWidth: 200 }} />
-          <input className="input" type="date" value={from} onChange={(e) => { setFrom(e.target.value); setPage(1); }} style={{ width: 135 }} title="از تاریخ" />
-          <input className="input" type="date" value={to} onChange={(e) => { setTo(e.target.value); setPage(1); }} style={{ width: 135 }} title="تا تاریخ" />
+          <DatePicker className="input" value={from} onChange={(e) => { setFrom(e.target.value); setPage(1); }} style={{ width: 135 }} title="از تاریخ" />
+          <DatePicker className="input" value={to} onChange={(e) => { setTo(e.target.value); setPage(1); }} style={{ width: 135 }} title="تا تاریخ" />
           <CurrencySelect value={currency} onChange={(v) => { setCurrency(v); setPage(1); }} currencies={currencies} includeAll />
           <ColumnMenu labels={colLabels} hidden={cols.hidden} onToggle={cols.toggle} onReset={cols.reset} />
           <ExportTools scopeRef={tableScope} filename="expenses" title="مصارف" />
@@ -163,7 +164,7 @@ function ExpenseModal({ open, onClose, currencies, onSaved }: any) {
             <option value="simple_expense">ساده</option><option value="exchange_expense">تبادله</option>
           </select>
         </Field>
-        <Field label="تاریخ"><input className="input" type="date" value={f.date} onChange={(e) => set("date", e.target.value)} /></Field>
+        <Field label="تاریخ"><DatePicker className="input" value={f.date} onChange={(e) => set("date", e.target.value)} /></Field>
         <Field label="نام مصرف"><input className="input" value={f.recipient} onChange={(e) => set("recipient", e.target.value)} placeholder="مثلاً کرایهٔ ماه" /></Field>
         <Field label="دسته بندی"><select className="select" value={f.category} onChange={(e) => set("category", e.target.value)}>
           {cats.map((c) => <option key={c} value={c}>{c}</option>)}

@@ -5,7 +5,7 @@ import { useApp } from "../state/app";
 import { t } from "../i18n/runtime";
 import { useAsync } from "../lib/hooks";
 import { all } from "../db/database";
-import { DateText, Empty, Loading, PageHead, SearchInput } from "../components/ui";
+import { DatePicker, DateText, Empty, Loading, PageHead, SearchInput } from "../components/ui";
 import { fmt, num } from "../lib/format";
 import { todaySql } from "../db/util";
 import { toJalaliLong } from "../lib/jalali";
@@ -147,7 +147,7 @@ export default function Roznamcha() {
         <div className="toolbar" style={{ borderRadius: 16 }}>
           <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
             <CalendarDays size={16} style={{ color: "var(--muted-2)" }} />
-            <input className="input" type="date" value={date} onChange={(e) => setDate(e.target.value)} style={{ width: 160 }} />
+            <DatePicker className="input" value={date} onChange={(e) => setDate(e.target.value)} style={{ width: 160 }} />
             {view === "single" && (
               <select className="select" value={onlyCcy} onChange={(e) => setOnlyCcy(e.target.value)} style={{ width: 150 }}>
                 <option value="">همه ارزها</option>

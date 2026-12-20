@@ -6,7 +6,7 @@ import { useAsync } from "../lib/hooks";
 import { all } from "../db/database";
 import { trialBalance } from "../db/queries";
 import { currencies, toUsd } from "../db/accounting";
-import { DateText, Empty, Loading, PageHead, Tabs, useToast } from "../components/ui";
+import { DatePicker, DateText, Empty, Loading, PageHead, Tabs, useToast } from "../components/ui";
 import { fmt, num } from "../lib/format";
 import { exportCsv, exportExcel } from "../lib/csv";
 import { monthRange, todayJalali } from "../lib/jalali";
@@ -268,9 +268,9 @@ export default function Reports() {
       <div className="card" style={{ marginBottom: 16 }}>
         <div className="toolbar" style={{ borderRadius: 16 }}>
           <span style={{ fontSize: 11, color: "var(--muted)" }}>بازهٔ گزارش:</span>
-          <input className="input" type="date" value={from} onChange={(e) => setFrom(e.target.value)} style={{ width: 145 }} />
+          <DatePicker className="input" value={from} onChange={(e) => setFrom(e.target.value)} style={{ width: 145 }} />
           <span style={{ color: "var(--muted-2)" }}>—</span>
-          <input className="input" type="date" value={to} onChange={(e) => setTo(e.target.value)} style={{ width: 145 }} />
+          <DatePicker className="input" value={to} onChange={(e) => setTo(e.target.value)} style={{ width: 145 }} />
           <button className="btn btn-sm" onClick={() => { const [a, b] = monthRange(); setFrom(a); setTo(b); }}>ماه جاری</button>
           {(from || to) && <button className="btn btn-sm btn-ghost" onClick={() => { setFrom(""); setTo(""); }}>همه زمان‌ها</button>}
           <span style={{ marginRight: "auto", fontSize: 10.5, color: "var(--muted-2)" }}>تاریخ گزارش: {todayJalali()}</span>

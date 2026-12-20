@@ -7,6 +7,7 @@ import { createCheque, deleteByUid, setChequeStatus } from "../db/accounting";
 import {
   Confirm, CustomerPicker, DateText, Empty, ErrorBox, Field, Loading, Modal, PageHead,
   Pagination, SearchInput, useToast,
+  DatePicker,
 } from "../components/ui";
 import { ColumnHider, ColumnMenu, ExportTools, SortTh, useColumnVisibility, useSortable } from "../components/DataTools";
 import { fmt, num } from "../lib/format";
@@ -64,8 +65,8 @@ export default function Cheques() {
           <select className="select" value={status} onChange={(e) => { setStatus(e.target.value); setPage(1); }} style={{ width: 130 }}>
             <option value="">همه وضعیت‌ها</option><option value="pending">در جریان</option><option value="passed">پاس‌شده</option><option value="cancelled">برگشتی</option>
           </select>
-          <input className="input" type="date" value={from} onChange={(e) => { setFrom(e.target.value); setPage(1); }} style={{ width: 135 }} title="از تاریخ" />
-          <input className="input" type="date" value={to} onChange={(e) => { setTo(e.target.value); setPage(1); }} style={{ width: 135 }} title="تا تاریخ" />
+          <DatePicker className="input" value={from} onChange={(e) => { setFrom(e.target.value); setPage(1); }} style={{ width: 135 }} title="از تاریخ" />
+          <DatePicker className="input" value={to} onChange={(e) => { setTo(e.target.value); setPage(1); }} style={{ width: 135 }} title="تا تاریخ" />
           <ColumnMenu labels={colLabels} hidden={cols.hidden} onToggle={cols.toggle} onReset={cols.reset} />
           <ExportTools scopeRef={tableScope} filename="cheques" title="چک‌ها" />
         </div>
@@ -148,7 +149,7 @@ function ChequeModal({ open, onClose, currencies, customers, onSaved }: any) {
     <Modal open={open} onClose={onClose} title="ثبت چک" sub="چک دریافتنی/پرداختنی"
       footer={<><button className="btn btn-primary" disabled={busy} onClick={submit}>{busy ? <span className="spinner light" /> : <CreditCard size={15} />} ثبت چک</button><button className="btn" onClick={onClose}>انصراف</button></>}>
       <div className="grid grid-3" style={{ marginBottom: 12 }}>
-        <Field label="تاریخ"><input className="input" type="date" value={f.date} onChange={(e) => set("date", e.target.value)} /></Field>
+        <Field label="تاریخ"><DatePicker className="input" value={f.date} onChange={(e) => set("date", e.target.value)} /></Field>
         <Field label="بررسی #"><input className="input ltr" value={f.num} onChange={(e) => set("num", e.target.value)} /></Field>
         <Field label="وضعیت"><select className="select" value={f.status} onChange={(e) => set("status", e.target.value)}>
           <option value="pending">در جریان</option><option value="passed">پاس‌شده</option>

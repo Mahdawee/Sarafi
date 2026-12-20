@@ -8,6 +8,7 @@ import { createTransactions, deleteByUid, nextNumber, setTransactionStatus } fro
 import {
   Confirm, CurrencySelect, CustomerPicker, DateText, Empty, ErrorBox, Field, Loading, Modal, PageHead,
   Pagination, SearchInput, SearchSelect, useToast,
+  DatePicker,
 } from "../components/ui";
 import { ColumnHider, ColumnMenu, ExportTools, SortTh, useColumnVisibility, useSortable } from "../components/DataTools";
 import { EntryEditModal } from "../components/EntryEdit";
@@ -77,8 +78,8 @@ export default function Transactions() {
           <SearchInput value={q} onChange={(v) => { setQ(v); setPage(1); }} placeholder="حساب مبدأ، مقصد یا شرح…" style={{ flex: 1, minWidth: 200 }} />
           <div style={{ width: 140 }}><SearchSelect value={status} onChange={(v) => { setStatus(v); setPage(1); }} allowEmpty emptyLabel="همه وضعیت‌ها"
             options={[{ value: "pending", label: "در انتظار" }, { value: "approved", label: "تأییدشده" }, { value: "done", label: "اجراشده" }, { value: "cancelled", label: "لغوشده" }]} /></div>
-          <input className="input" type="date" value={from} onChange={(e) => { setFrom(e.target.value); setPage(1); }} style={{ width: 135 }} title="از تاریخ" />
-          <input className="input" type="date" value={to} onChange={(e) => { setTo(e.target.value); setPage(1); }} style={{ width: 135 }} title="تا تاریخ" />
+          <DatePicker className="input" value={from} onChange={(e) => { setFrom(e.target.value); setPage(1); }} style={{ width: 135 }} title="از تاریخ" />
+          <DatePicker className="input" value={to} onChange={(e) => { setTo(e.target.value); setPage(1); }} style={{ width: 135 }} title="تا تاریخ" />
           <div style={{ width: 150 }}><CurrencySelect value={currency} onChange={(v) => { setCurrency(v); setPage(1); }} currencies={currencies} includeAll /></div>
           <div style={{ width: 190 }}><SearchSelect value={account} onChange={(v) => { setAccount(v); setPage(1); }} allowEmpty emptyLabel="همه حساب‌ها"
             options={customers.map((c: any) => ({ value: c.uid, label: c.name_full || `${c.firstname || ""} ${c.lastname || ""}`.trim(), sub: c.account ? `#${c.account}` : "" }))} /></div>
@@ -222,7 +223,7 @@ function TxModal({ open, onClose, currencies, customers, onSaved }: {
         </div>
 
         <div className="entry-grid">
-          <Field label="تاریخ"><input className="input ltr" type="date" value={f.date} onChange={(e) => set("date", e.target.value)} /></Field>
+          <Field label="تاریخ"><DatePicker className="input ltr" value={f.date} onChange={(e) => set("date", e.target.value)} /></Field>
           <Field label="معامله #"><input className="input ltr" value={f.num} onChange={(e) => set("num", e.target.value)} /></Field>
           <Field label="کمیشن حساب بید"><input className="input ltr" inputMode="decimal" placeholder="0" value={f.fromCommission} onChange={(e) => set("fromCommission", e.target.value)} /></Field>
           <Field label="کمیشن حساب رسید"><input className="input ltr" inputMode="decimal" placeholder="0" value={f.toCommission} onChange={(e) => set("toCommission", e.target.value)} /></Field>

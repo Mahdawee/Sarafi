@@ -3,7 +3,7 @@ import { Clock3 } from "lucide-react";
 import { useApp } from "../state/app";
 import { useAsync, useDebounced } from "../lib/hooks";
 import { all, scalar } from "../db/database";
-import { DateText, Empty, Loading, PageHead, Pagination, SearchInput, SearchSelect } from "../components/ui";
+import { DatePicker, DateText, Empty, Loading, PageHead, Pagination, SearchInput, SearchSelect } from "../components/ui";
 import { ColumnHider, ColumnMenu, ExportTools, SortTh, useColumnVisibility, useSortable } from "../components/DataTools";
 
 export default function Activity() {
@@ -39,8 +39,8 @@ export default function Activity() {
           <SearchInput value={q} onChange={(v) => { setQ(v); setPage(1); }} placeholder="جستجو در شرح، کاربر یا عملیات…" style={{ flex: 1, minWidth: 220 }} />
           <SearchSelect value={module} onChange={(v) => { setModule(v); setPage(1); }} allowEmpty emptyLabel="همه ماژول‌ها"
             options={(data?.modules || []).map((m: any) => ({ value: m.module, label: m.module || "—", sub: String(m.n) }))} />
-          <input className="input" type="date" value={from} onChange={(e) => { setFrom(e.target.value); setPage(1); }} style={{ width: 135 }} title="از تاریخ" />
-          <input className="input" type="date" value={to} onChange={(e) => { setTo(e.target.value); setPage(1); }} style={{ width: 135 }} title="تا تاریخ" />
+          <DatePicker className="input" value={from} onChange={(e) => { setFrom(e.target.value); setPage(1); }} style={{ width: 135 }} title="از تاریخ" />
+          <DatePicker className="input" value={to} onChange={(e) => { setTo(e.target.value); setPage(1); }} style={{ width: 135 }} title="تا تاریخ" />
           <ColumnMenu labels={colLabels} hidden={cols.hidden} onToggle={cols.toggle} onReset={cols.reset} />
           <ExportTools scopeRef={tableScope} filename="activity" title="فعالیت‌های سیستم" />
         </div>

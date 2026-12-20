@@ -1,11 +1,15 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import {
-  AlertTriangle, Check, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, Inbox, Info,
+  AlertTriangle, CalendarDays, Check, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, Inbox, Info,
   Loader2, Search, X, XCircle,
 } from "lucide-react";
-import { toJalali } from "../lib/jalali";
+import {
+  calendarMonthNames, calendarToIso, formatCalendarDate, isoToCalendar, monthLength,
+  monthStartWeekday, todayCalendar, WEEK_DAYS_SAT,
+} from "../lib/jalali";
 import { t } from "../i18n/runtime";
+import { faDigits, persianDigitsEnabled } from "../lib/format";
 
 /* ------------------------------------------------------------------ */
 /* Toast                                                               */
@@ -132,8 +136,143 @@ export function Money({ value, decimals = 0, className = "" }: { value: number |
 
 export function DateText({ value, long = false, withTime = false }: { value?: string | null; long?: boolean; withTime?: boolean }) {
   if (!value) return <span style={{ color: "var(--muted-2)" }}>—</span>;
-  const j = toJalali(value, withTime || !long);
+  const j = formatCalendarDate(value, { long, withTime });
   return <span title={String(value)}>{j}</span>;
+}
+
+
+/* ------------------------------------------------------------------ */
+/* Date picker (Jalali / Gregorian / Hijri)                           */
+/* ------------------------------------------------------------------ */
+const numText = (n: number) => persianDigitsEnabled() ? faDigits(String(n)) : String(n);
+
+export function DatePicker({
+  value, onChange, className = "", style, title, disabled, placeholder = "انتخاب تاریخ",
+}: {
+  value?: string | null;
+  onChange?: (e: { target: { value: string } }) => void;
+  className?: string; style?: React.CSSProperties; title?: string; disabled?: boolean; placeholder?: string;
+}) {
+  const iso = String(value || "");
+  const [open, setOpen] = useState(false);
+  const [view, setView] = useState(() => {
+    const c = isoToCalendar(iso) || todayCalendar();
+    return { y: c.y, m: c.m };
+  });
+  const [box, setBox] = useState<{ top?: number; bottom?: number; left: number } | null>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
+
+  const place = useCallback(() => {
+    const r = inputRef.current?.getBoundingClientRect();
+    if (!r) return;
+    const width = 306;
+    const below = window.innerHeight - r.bottom;
+    const up = below < 370 && r.top > below;
+    setBox({
+      ...(up ? { bottom: window.innerHeight - r.top + 6 } : { top: r.bottom + 6 }),
+      left: Math.max(8, Math.min(r.left, window.innerWidth - width - 8)),
+    });
+  }, []);
+
+  useEffect(() => {
+    if (!open) return;
+    place();
+    const fn = () => place();
+    window.addEventListener("resize", fn);
+    window.addEventListener("scroll", fn, true);
+    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(false); };
+    const outside = (e: MouseEvent) => {
+      const t = e.target as Node;
+      if (panelRef.current?.contains(t) || inputRef.current?.contains(t)) return;
+      setOpen(false);
+    };
+    document.addEventListener("keydown", esc);
+    document.addEventListener("mousedown", outside);
+    return () => {
+      window.removeEventListener("resize", fn);
+      window.removeEventListener("scroll", fn, true);
+      document.removeEventListener("keydown", esc);
+      document.removeEventListener("mousedown", outside);
+    };
+  }, [open, place]);
+
+  function openPanel() {
+    if (disabled) return;
+    const c = isoToCalendar(iso) || todayCalendar();
+    setView({ y: c.y, m: c.m });
+    setOpen(true);
+  }
+
+  function shift(delta: number) {
+    setView((v) => {
+      let y = v.y, m = v.m + delta;
+      while (m < 1) { m += 12; y -= 1; }
+      while (m > 12) { m -= 12; y += 1; }
+      return { y, m };
+    });
+  }
+
+  function pick(day: number) {
+    const next = calendarToIso({ y: view.y, m: view.m, d: day });
+    onChange?.({ target: { value: next } });
+    setOpen(false);
+  }
+
+  function pickToday() {
+    const t = todayCalendar();
+    onChange?.({ target: { value: calendarToIso(t) } });
+    setOpen(false);
+  }
+
+  const months = calendarMonthNames();
+  const selected = isoToCalendar(iso);
+  const today = todayCalendar();
+  const days = monthLength(view.y, view.m);
+  const lead = monthStartWeekday(view.y, view.m);
+  const cells: Array<number | null> = Array.from({ length: lead }, () => null);
+  for (let d = 1; d <= days; d++) cells.push(d);
+  while (cells.length % 7) cells.push(null);
+  const display = iso ? formatCalendarDate(iso) : "";
+
+  return (
+    <div className="date-wrap" style={style}>
+      <input
+        ref={inputRef} readOnly disabled={disabled} value={display} placeholder={t(placeholder)}
+        title={title || (iso ? String(iso) : placeholder)} className={`input date-input ${className}`}
+        onMouseDown={(e) => { e.preventDefault(); openPanel(); }}
+        onKeyDown={(e) => { if (e.key === "Enter" || e.key === " " || e.key === "ArrowDown") { e.preventDefault(); openPanel(); } }}
+        aria-haspopup="dialog" aria-expanded={open}
+      />
+      <CalendarDays className="date-chev" size={14} />
+      {open && box && createPortal(
+        <div ref={panelRef} className="date-panel" style={box} role="dialog" aria-label={t("انتخاب تاریخ")}>
+          <div className="date-head">
+            <button type="button" className="date-nav" onClick={() => shift(-1)} aria-label={t("ماه قبل")}><ChevronRight size={15} /></button>
+            <div className="date-title"><b>{t(months[view.m - 1])}</b><span>{numText(view.y)}</span></div>
+            <button type="button" className="date-nav" onClick={() => shift(1)} aria-label={t("ماه بعد")}><ChevronLeft size={15} /></button>
+          </div>
+          <div className="date-week">{WEEK_DAYS_SAT.map((d) => <span key={d}>{t(d)}</span>)}</div>
+          <div className="date-grid">
+            {cells.map((day, i) => {
+              if (!day) return <span key={`e${i}`} className="date-cell empty" />;
+              const isSel = selected && selected.y === view.y && selected.m === view.m && selected.d === day;
+              const isToday = today.y === view.y && today.m === view.m && today.d === day;
+              return (
+                <button type="button" key={day} onClick={() => pick(day)}
+                  className={`date-cell ${isSel ? "active" : ""} ${isToday ? "today" : ""}`}>{numText(day)}</button>
+              );
+            })}
+          </div>
+          <div className="date-foot">
+            <button type="button" className="date-action" onClick={pickToday}>{t("امروز")}</button>
+            <button type="button" className="date-action muted" onClick={() => { onChange?.({ target: { value: "" } }); setOpen(false); }}>{t("پاک کردن")}</button>
+          </div>
+        </div>,
+        document.body
+      )}
+    </div>
+  );
 }
 
 export function UserCell({ name, sub }: { name: string; sub?: string }) {

@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Loader2 } from "lucide-react";
 import { createExchange, createJournal, createTransactions, deleteByUid } from "../db/accounting";
-import { CustomerPicker, Field, Modal, SearchSelect, useToast } from "./ui";
+import { DatePicker, CustomerPicker, Field, Modal, SearchSelect, useToast } from "./ui";
 import { num } from "../lib/format";
 
 /** ویرایش اسناد ژورنال، تبادله و انتقالات با بازسازی امن قیدها. */
@@ -124,7 +124,7 @@ export function EntryEditModal({
       footer={<><button className="btn btn-primary" disabled={busy} onClick={save}>{busy ? <Loader2 className="spin" size={15} /> : null} ذخیره تغییرات</button><button className="btn" onClick={onClose}>انصراف</button></>}>
       <div className="entry-modal">
         <div className="entry-grid">
-          <Field label="تاریخ"><input className="input ltr" type="date" value={f.date || ""} onChange={(e) => set("date", e.target.value)} /></Field>
+          <Field label="تاریخ"><DatePicker className="input ltr" value={f.date || ""} onChange={(e) => set("date", e.target.value)} /></Field>
           {kind === "transaction" && <Field label="نمبر"><input className="input ltr" value={f.num || ""} onChange={(e) => set("num", e.target.value)} /></Field>}
           {kind === "exchange" && <Field label="نوع تبادله">
             <select className="select" value={f.exchangeType} onChange={(e) => set("exchangeType", e.target.value)}>

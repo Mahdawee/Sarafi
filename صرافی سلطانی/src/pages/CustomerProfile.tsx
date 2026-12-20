@@ -13,11 +13,12 @@ import { currencies, setOpeningBalance, toUsd } from "../db/accounting";
 import { updateRow, toNum } from "../db/util";
 import {
   DateText, Empty, ErrorBox, Field, Loading, Modal, Money, Tabs, useToast, UserCell,
+  DatePicker,
 } from "../components/ui";
 import { fmt, num } from "../lib/format";
 import { exportCsv, exportExcel } from "../lib/csv";
 import { ColumnHider, ColumnMenu, SortTh, useColumnVisibility, useSortable } from "../components/DataTools";
-import { toJalali } from "../lib/jalali";
+import { todayJalali } from "../lib/jalali";
 import { todaySql } from "../db/util";
 
 function typeLabels(): Record<string, string> {
@@ -200,11 +201,11 @@ export default function CustomerProfile() {
               </div>
               <div className="stmt-filter">
                 <label>از تاریخ</label>
-                <input className="input ltr" type="date" value={from} onChange={(e) => setFrom(e.target.value)} />
+                <DatePicker className="input ltr" value={from} onChange={(e) => setFrom(e.target.value)} />
               </div>
               <div className="stmt-filter">
                 <label>الی تاریخ</label>
-                <input className="input ltr" type="date" value={to} onChange={(e) => setTo(e.target.value)} />
+                <DatePicker className="input ltr" value={to} onChange={(e) => setTo(e.target.value)} />
               </div>
               <ColumnMenu labels={colLabels} hidden={cols.hidden} onToggle={cols.toggle} onReset={cols.reset} />
               <button className="btn btn-sm btn-primary stmt-search" onClick={() => reloadRows()}><Search size={13} /> جستجو</button>
@@ -223,7 +224,7 @@ export default function CustomerProfile() {
                 <span>ایمیل: <i dir="ltr">{customer.email || "—"}</i></span>
               </div>
               <div className="stmt-party-side">
-                <span>تاریخ: <b dir="ltr">{new Date().toISOString().slice(0, 10)} | {toJalali(new Date().toISOString().slice(0, 10))}</b></span>
+                <span>تاریخ: <b>{todayJalali()}</b></span>
                 <span>واحد پول: <b>{primary?.name || "—"}</b></span>
                 <span>حساب: <b dir="ltr">{customer.account ?? "—"}</b></span>
               </div>

@@ -8,6 +8,7 @@ import { cancelReceivedHawala, createReceivedHawala, deleteByUid, nextNumber, pa
 import {
   Confirm, CurrencySelect, CustomerPicker, DateText, Empty, ErrorBox, Field, Loading, Modal, PageHead,
   Pagination, SearchInput, SearchSelect, useToast,
+  DatePicker,
 } from "../components/ui";
 import { ColumnHider, ColumnMenu, SortTh, useColumnVisibility, useSortable } from "../components/DataTools";
 import { HawalaEditModal } from "../components/HawalaEdit";
@@ -107,8 +108,8 @@ export default function ReceivedHawala() {
           <SearchInput value={q} onChange={(v) => { setQ(v); setPage(1); }} placeholder="جستجوی نمبر، فرستنده، گیرنده…" style={{ flex: 1, minWidth: 200 }} />
           <div style={{ width: 140 }}><SearchSelect value={status} onChange={(v) => { setStatus(v); setPage(1); }} allowEmpty emptyLabel="همه وضعیت‌ها"
             options={[{ value: "pending", label: "در انتظار" }, { value: "passed", label: "پاس‌شده" }, { value: "cancelled", label: "لغوشده" }]} /></div>
-          <input className="input" type="date" value={from} onChange={(e) => { setFrom(e.target.value); setPage(1); }} style={{ width: 135 }} />
-          <input className="input" type="date" value={to} onChange={(e) => { setTo(e.target.value); setPage(1); }} style={{ width: 135 }} title="تا تاریخ" />
+          <DatePicker className="input" value={from} onChange={(e) => { setFrom(e.target.value); setPage(1); }} style={{ width: 135 }} />
+          <DatePicker className="input" value={to} onChange={(e) => { setTo(e.target.value); setPage(1); }} style={{ width: 135 }} title="تا تاریخ" />
           <div style={{ width: 150 }}><CurrencySelect value={currency} onChange={(v) => { setCurrency(v); setPage(1); }} currencies={currencies} includeAll /></div>
           <div style={{ width: 190 }}><SearchSelect value={account} onChange={(v) => { setAccount(v); setPage(1); }} allowEmpty emptyLabel="همه حساب‌ها"
             options={customers.map((c: any) => ({ value: c.uid, label: c.name_full || `${c.firstname || ""} ${c.lastname || ""}`.trim(), sub: c.account ? `#${c.account}` : "" }))} /></div>
@@ -343,7 +344,7 @@ function RecModal({ open, onClose, currencies, customers, company, onSaved }: {
 
         <div className="entry-grid" style={{ marginTop: 10 }}>
           <Field label="نمبرحواله"><input className="input ltr" inputMode="numeric" value={f.hawalaNum} onChange={(e) => set("hawalaNum", e.target.value)} /></Field>
-          <Field label="تاریخ"><input className="input ltr" type="date" value={f.date} onChange={(e) => set("date", e.target.value)} /></Field>
+          <Field label="تاریخ"><DatePicker className="input ltr" value={f.date} onChange={(e) => set("date", e.target.value)} /></Field>
           <Field label={<>فرستنده <button type="button" className="ms-info-plus" title="Add More information!" onClick={() => setShowInfo((v) => !v)}>+</button></>}><input className="input" placeholder="احمدالله" value={f.sender} onChange={(e) => set("sender", e.target.value)} /></Field>
           <Field label={<>گیرنده <button type="button" className="ms-info-plus" title="Add More information!" onClick={() => setShowInfo((v) => !v)}>+</button></>}><input className="input" placeholder="اسدالله" value={f.receiver} onChange={(e) => set("receiver", e.target.value)} /></Field>
         </div>
@@ -540,7 +541,7 @@ function PassModal({ open, onClose, hawala, customers, company, currencies, onDo
           <Field label="ازحساب"><input className="input" readOnly value={hawala?.from_account_name || hawala?.from_account || ""} /></Field>
           <Field label="مبلغ"><input className="input ltr" readOnly value={fmt(hawala?.rec_amount)} /></Field>
           <Field label="نمبرحواله"><input className="input ltr" value={f.hawalaNum} onChange={(e) => set("hawalaNum", e.target.value)} /></Field>
-          <Field label="تاریخ"><input className="input ltr" type="date" value={f.date} onChange={(e) => set("date", e.target.value)} /></Field>
+          <Field label="تاریخ"><DatePicker className="input ltr" value={f.date} onChange={(e) => set("date", e.target.value)} /></Field>
           <Field label="فرستنده"><input className="input" value={f.sender} onChange={(e) => set("sender", e.target.value)} /></Field>
           <Field label="گیرنده"><input className="input" value={f.receiver} onChange={(e) => set("receiver", e.target.value)} /></Field>
           <Field label="ولایت"><input className="input" value={f.province} onChange={(e) => set("province", e.target.value)} /></Field>
