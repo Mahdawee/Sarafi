@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Check, CreditCard, Plus, Trash2, X } from "lucide-react";
 import { useApp, loadCustomersForPicker } from "../state/app";
-import { useAsync, useDebounced } from "../lib/hooks";
+import { useAsync, useDebounced, useTablePageSize } from "../lib/hooks";
 import { all, scalar } from "../db/database";
 import { createCheque, deleteByUid, setChequeStatus } from "../db/accounting";
 import {
@@ -23,6 +23,7 @@ export default function Cheques() {
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
   const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useTablePageSize();
   const tableScope = useRef<HTMLDivElement>(null);
   const colLabels = ["شماره", "تاریخ", "مبلغ", "حساب", "نمبر چک", "تفصیل", "تصویر چک", "وضعیت", "ثبت‌کننده", "عملیات"];
   const cols = useColumnVisibility("cheques");
@@ -40,9 +41,9 @@ export default function Cheques() {
     if (to) { where.push("ch.cheque_date <= ?"); p.push(to); }
     const w = where.join(" AND ");
     const n = Number(await scalar<number>(`SELECT COUNT(*) FROM cheques ch WHERE ${w}`, p) ?? 0);
-    const rows = await all<any>(`SELECT ch.*, c.name AS ccy FROM cheques ch LEFT JOIN currencies c ON c.uid=ch.cheque_currency WHERE ${w} ORDER BY ch.cheque_date DESC, ch.id DESC LIMIT 25 OFFSET ?`, [...p, (page - 1) * 25]);
-    return { rows, total: n, pages: Math.max(1, Math.ceil(n / 25)) };
-  }, [dq, status, from, to, page, revision]);
+    const rows = await all<any>(`SELECT ch.*, c.name AS ccy FROM cheques ch LEFT JOIN currencies c ON c.uid=ch.cheque_currency WHERE ${w} ORDER BY ch.cheque_date DESC, ch.id DESC LIMIT ? OFFSET ?`, [...p, pageSize, (page - 1) * pageSize]);
+    return { rows, total: n, pages: Math.max(1, Math.ceil(n / pageSize)) };
+  }, [dq, status, from, to, page, pageSize, revision]);
   const sorted = useSortable<any>(data?.rows || []);
 
   async function remove() {
@@ -116,7 +117,7 @@ export default function Cheques() {
                 </table>
               ) : <Empty title="چکی ثبت نشده" />}
             </div>
-            <Pagination page={page} pages={data.pages} total={data.total} onPage={setPage} label="چک" />
+            <Pagination page={page} pages={data.pages} total={data.total} onPage={setPage} label="چک" pageSize={pageSize} onPageSize={(n) => { setPageSize(n); setPage(1); }} />
           </>
         ) : null}
       </div>

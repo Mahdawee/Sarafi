@@ -145,7 +145,7 @@ export async function journalList(opts: {
   page?: number; pageSize?: number;
 }) {
   const page = opts.page ?? 1;
-  const pageSize = opts.pageSize ?? 25;
+  const pageSize = opts.pageSize ?? 100;
   const where: string[] = ["1=1"];
   const params: any[] = [];
   if (opts.q) {
@@ -180,7 +180,7 @@ export async function hawalaList(kind: "sent" | "rec", opts: {
   const numCol = kind === "sent" ? "hawala_num" : "rec_hawala_num";
   const recCcyCol = kind === "sent" ? "recieved_currency" : "rec_currency";
   const page = opts.page ?? 1;
-  const pageSize = opts.pageSize ?? 25;
+  const pageSize = opts.pageSize ?? 100;
   // sent_hawala در دامپ MasterSoft ستون cancelled ندارد؛ لغو در ستون status است.
   // فیلتر «لغوشده» باید لغوها را نشان دهد؛ فیلتر پیش‌فرض آن‌ها را کنار می‌گذارد.
   const where: string[] = opts.status === "cancelled"
@@ -217,7 +217,7 @@ export async function hawalaList(kind: "sent" | "rec", opts: {
 
 export async function customerList(opts: { q?: string; type?: string; temp?: boolean; page?: number; pageSize?: number }) {
   const page = opts.page ?? 1;
-  const pageSize = opts.pageSize ?? 25;
+  const pageSize = opts.pageSize ?? 100;
   // در دامپ MasterSoft همهٔ ۴۴۹ حساب در جدول customers هستند؛ پرچم is_customer
   // فقط دسترسی پورتال مشتری را نشان می‌دهد، نه حساب بودن را.
   const where: string[] = ["1=1"];

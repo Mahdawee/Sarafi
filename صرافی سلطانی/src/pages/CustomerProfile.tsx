@@ -2,17 +2,17 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import {
   ArrowRight, CalendarDays, ChevronLeft, FileText, Landmark, MapPin, Pencil, Phone,
-  Download, Plus, Printer, ReceiptText, Search, ShieldAlert, Trash2, Wallet,
+  Download, Plus, Printer, ReceiptText, Search, ShieldAlert, SlidersHorizontal, Trash2, Wallet,
 } from "lucide-react";
 import { useApp } from "../state/app";
 import { t } from "../i18n/runtime";
-import { useAsync } from "../lib/hooks";
+import { useAsync, useTablePageSize } from "../lib/hooks";
 import { all, first } from "../db/database";
 import { customerBalances } from "../db/queries";
 import { currencies, setOpeningBalance, toUsd } from "../db/accounting";
 import { updateRow, toNum } from "../db/util";
 import {
-  DateText, Empty, ErrorBox, Field, Loading, Modal, Money, Tabs, useToast, UserCell,
+  DateText, Empty, ErrorBox, Field, Loading, Modal, Money, Pagination, Tabs, useToast, UserCell,
   DatePicker,
 } from "../components/ui";
 import { fmt, num } from "../lib/format";
@@ -66,7 +66,11 @@ export default function CustomerProfile() {
   const tableScope = useRef<HTMLDivElement>(null);
   const colLabels = ["#", "تاریخ", "تفصیلات", "جمع", "بنام", "مانده حساب", "ملاحظہ شد", "رنگ", "حذف"];
   const cols = useColumnVisibility(`customer-statement-${id}`);
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useTablePageSize();
+  const [toolsOpen, setToolsOpen] = useState(false);
   const [openOB, setOpenOB] = useState(false);
+  const activeFilters = [currency, module, from, to, kw, direction].filter(Boolean).length;
   const [openEdit, setOpenEdit] = useState(false);
 
   const { data: customer, loading, error, reload } = useAsync(async () => {
@@ -161,6 +165,11 @@ export default function CustomerProfile() {
     return displayRows.reduce((s, r) => ({ d: s.d + toNum(r.debit), c: s.c + toNum(r.credit) }), { d: 0, c: 0 });
   }, [displayRows]);
   const sortedRows = useSortable<any>(displayRows);
+  const pages = Math.max(1, Math.ceil(sortedRows.rows.length / pageSize));
+  const current = Math.min(page, pages);
+  const rowStart = (current - 1) * pageSize;
+  const rowEnd = rowStart + pageSize;
+  useEffect(() => { setPage(1); }, [id, currency, module, from, to, kw, direction, pageSize]);
 
   const currentCcyName = (ccys || []).find((c: any) => c.uid === currency)?.name || "";
   const ccyTabs = useMemo(() => (ccys || [])
@@ -255,6 +264,17 @@ export default function CustomerProfile() {
 
         {tab === "statement" && (
           <>
+            <div className="stmt-compact-bar">
+              <button type="button" className={`btn btn-sm ${toolsOpen ? "btn-primary" : ""}`} onClick={() => setToolsOpen((v) => !v)}>
+                <SlidersHorizontal size={14} /> فلتر و ابزار
+                {activeFilters > 0 && <span className="chip blue" style={{ height: 18, padding: "0 5px" }}>{activeFilters.toLocaleString("fa-AF")}</span>}
+              </button>
+              <span className="stmt-compact-meta">
+                {displayRows.length.toLocaleString("fa-AF")} قید · مانده <b dir="ltr">{fmt(Math.abs(balanceNow))}{balanceNow < 0 ? "-" : ""}</b> {currentCcyName || ""}
+              </span>
+              <button className="btn btn-sm" onClick={() => setOpenOB(true)}><Wallet size={14} /> ماندهٔ افتتاحیه</button>
+            </div>
+            {toolsOpen && (
             <div className="toolbar stmt-toolbar">
               <div className="stmt-filter" style={{ minWidth: 180 }}>
                 <label>کلیدواژه</label>
@@ -300,6 +320,7 @@ export default function CustomerProfile() {
               <button className="btn btn-sm" onClick={() => exportStatement("xls")}><Download size={14} /> Excel</button>
               <button className="btn btn-sm" onClick={() => window.print()}><Printer size={14} /> چاپ</button>
             </div>
+            )}
 
             <div className="stmt-party">
               <div className="stmt-party-main">
@@ -352,15 +373,18 @@ export default function CustomerProfile() {
                       </tr>
                     </thead>
                     <tbody>
-                      {sortedRows.rows.map((r, index) => {
+                      {sortedRows.rows.map((r, rowIndex) => {
                         const time = r.sorting_date_time ? formatCalendarTime(r.sorting_date_time) : "";
+                        const newDay = rowIndex === 0 || String(r.statement_date) !== String(sortedRows.rows[rowIndex - 1]?.statement_date);
+                        const rowClass = [rowIndex < rowStart || rowIndex >= rowEnd ? "stmt-row-off" : "", newDay ? "stmt-new-day" : ""].filter(Boolean).join(" ");
                         return (
                           <tr key={r.uid + r.id}
+                            className={rowClass || undefined}
                             style={r.color_code_statement && r.color_code_statement !== "#ffffff" ? {
                               background: markTint(r.color_code_statement),
                               boxShadow: `inset 3px 0 0 ${r.color_code_statement}`,
                             } : undefined}>
-                            <td className="stmt-idx">{index + 1}</td>
+                            <td className="stmt-idx">{rowIndex + 1}</td>
                             <td className="stmt-date">
                               <b><DateText value={r.statement_date} /></b>
                               {time && <i className="time-pill">در {time}</i>}
@@ -405,6 +429,11 @@ export default function CustomerProfile() {
                   </table>
                 ) : <Empty title="گردش حسابی وجود ندارد" desc="برای این فلتر قیدی پیدا نشد" />}
               </div>
+            )}
+            {displayRows.length > 0 && (
+              <Pagination page={current} pages={pages} total={displayRows.length} onPage={setPage}
+                label="قید استیتمنت" pageSize={pageSize}
+                onPageSize={(n) => { setPageSize(n); setPage(1); }} />
             )}
             <div className="stmt-letterhead-footer"><LetterheadFooter /></div>
           </>
@@ -480,6 +509,8 @@ function OpeningModal({ open, onClose, customerUid, onSaved }: {
   const toast = useToast();
   const [ccys, setCcys] = useState<any[]>([]);
   const [vals, setVals] = useState<Record<string, { d: string; c: string }>>({});
+  const [existing, setExisting] = useState<Record<string, boolean>>({});
+  const [date, setDate] = useState(todaySql());
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
@@ -488,12 +519,19 @@ function OpeningModal({ open, onClose, customerUid, onSaved }: {
       const cs = await currencies();
       setCcys(cs);
       const existing = await all<any>(`SELECT * FROM customer_opening_balance WHERE customer_id=?`, [customerUid]);
+      const posted = await all<any>(`SELECT currency, statement_date FROM statement
+        WHERE customer=? AND module_name='Opening Balance' AND COALESCE(hide,'no')<>'yes'
+        ORDER BY statement_date DESC, id DESC`, [customerUid]);
       const v: Record<string, { d: string; c: string }> = {};
+      const ex: Record<string, boolean> = {};
       for (const c of cs) {
         const e = existing.find((x) => x.currency === c.uid);
         v[c.uid] = { d: e?.debit && e.debit !== "0" ? String(e.debit) : "", c: e?.credit && e.credit !== "0" ? String(e.credit) : "" };
+        ex[c.uid] = !!e || posted.some((x) => x.currency === c.uid);
       }
       setVals(v);
+      setExisting(ex);
+      setDate(String(posted[0]?.statement_date || "").slice(0, 10) || todaySql());
     })();
   }, [open, customerUid]);
 
@@ -504,7 +542,7 @@ function OpeningModal({ open, onClose, customerUid, onSaved }: {
         const v = vals[c.uid];
         if (!v) continue;
         const d = num(v.d), cr = num(v.c);
-        if (d || cr) await setOpeningBalance(customerUid, c.uid, d, cr);
+        if (d || cr || existing[c.uid]) await setOpeningBalance(customerUid, c.uid, d, cr, date);
       }
       toast.push("ماندهٔ افتتاحیه ذخیره شد");
       onSaved(); onClose();
@@ -515,6 +553,10 @@ function OpeningModal({ open, onClose, customerUid, onSaved }: {
     <Modal open={open} onClose={onClose} title="ماندهٔ افتتاحیه مشتری" size="lg"
       sub="بنام = مشتری مقروض / جمع = صرافی مقروض"
       footer={<><button className="btn btn-primary" disabled={busy} onClick={save}>{busy ? <span className="spinner light" /> : <Wallet size={15} />} ذخیره</button><button className="btn" onClick={onClose}>انصراف</button></>}>
+      <div className="stmt-ob-date">
+        <Field label="تاریخ ثبت در استیتمنت"><DatePicker className="input ltr" value={date} onChange={(e) => setDate(e.target.value)} /></Field>
+        <span>همهٔ ردیف‌های افتتاحیهٔ این مشتری با همین تاریخ در استیتمنت ثبت می‌شوند.</span>
+      </div>
       <div className="grid grid-2" style={{ gap: 10 }}>
         {ccys.map((c) => (
           <div key={c.uid} style={{ border: "1px solid var(--line)", borderRadius: 11, padding: 10, background: "var(--card)" }}>

@@ -100,7 +100,13 @@ describe("صرافی سلطانی — لایهٔ داده", () => {
     expect(chq).toBeTruthy();
     const ok = await createJournal([{ account: company.uid, currency: cs[0].uid, amount: 2500, transType: "debit", description: "آزمون", date: "2026-12-19" }] as any);
     expect(ok).toBeTruthy();
-    await setOpeningBalance(company.uid, cs[0].uid, 10, 0);
+    await setOpeningBalance(company.uid, cs[0].uid, 10, 0, "2024-01-15");
+    let ob = await first<any>(`SELECT * FROM statement WHERE customer=? AND currency=? AND module_name='Opening Balance'`, [company.uid, cs[0].uid]);
+    expect(ob?.statement_date).toBe("2024-01-15");
+    await setOpeningBalance(company.uid, cs[0].uid, 20, 0, "2024-02-01");
+    const obs = await all<any>(`SELECT * FROM statement WHERE customer=? AND currency=? AND module_name='Opening Balance'`, [company.uid, cs[0].uid]);
+    expect(obs.length).toBe(1);
+    expect(obs[0].statement_date).toBe("2024-02-01");
   });
 
   it("خروجی SQL تولید و دوباره قابل وارد کردن است", async () => {

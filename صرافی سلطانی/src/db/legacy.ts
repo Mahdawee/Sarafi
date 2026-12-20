@@ -679,9 +679,11 @@ async function migrateStaged(
     const date = inputDate(h.date, h.created_at);
     const uid = newUid("RCV");
     const status = statusOf(h.status);
+    const execRaw = str(h.execution_date || h.status_date);
+    const execDate = execRaw ? inputDate(execRaw) : "";
     recRows.push({
       uid, branch_id: branchUid, channel_type: "internal", rec_hawala_type: str(h.rec_type) || "rec_hawala_without_account",
-      rec_hawala_is_rate: str(h.hawala_is_rate) || "simple", rec_hawala_date: date, sorting_date_time: stamp(date, h.created_at),
+      rec_hawala_is_rate: str(h.hawala_is_rate) || "simple", rec_hawala_date: date, status_date: execDate, sorting_date_time: stamp(date, h.created_at),
       from_account: from?.uid || "", from_account_name: from?.name || "", to_account: to?.uid || "", to_account_name: to?.name || "",
       rec_hawala_num: str(h.hawala_num), sender_name: str(h.sender), reciever_name: str(h.receiver),
       rec_currency: recCur.uid, rec_currency_name: recCur.name, rec_currency_symbol: recCur.symbol, rec_amount: String(num(h.rec_amount)),

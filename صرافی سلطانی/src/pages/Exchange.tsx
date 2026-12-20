@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { AlertTriangle, ArrowDownUp, Calculator, Pencil, Plus, Printer, Trash2, Eye, X } from "lucide-react";
 import { useApp, loadCustomersForPicker } from "../state/app";
-import { useAsync, useDebounced } from "../lib/hooks";
+import { useAsync, useDebounced, useTablePageSize } from "../lib/hooks";
 import { all, scalar } from "../db/database";
 import { createExchange, deleteByUid, round2 } from "../db/accounting";
 import {
@@ -35,6 +35,7 @@ export default function Exchange() {
   const [currency, setCurrency] = useState("");
   const [account, setAccount] = useState("");
   const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useTablePageSize();
   const [open, setOpen] = useState(params.get("new") === "1");
   const [selected, setSelected] = useState<any>(null);
   const [deleting, setDeleting] = useState<any>(null);
@@ -44,7 +45,6 @@ export default function Exchange() {
   const tableScope = useRef<HTMLDivElement>(null);
   const colLabels = ["شماره", "تاریخ", "نوعیت", "نرخ", "حساب خرید", "مبلغ خرید", "حساب فروش", "مبلغ فروش", "نرخ پیش‌فرض", "سود / نقص", "سند", "تفصیل", "به ذریعه", "عملیات"];
   const cols = useColumnVisibility("exchange");
-  const pageSize = 25;
 
   useEffect(() => { loadCustomersForPicker().then(setCustomers); }, [revision]);
   const { data, loading, error, reload } = useAsync(async () => {
@@ -66,7 +66,7 @@ export default function Exchange() {
       [...p, pageSize, (page - 1) * pageSize]
     );
     return { rows, pages: Math.max(1, Math.ceil(n / pageSize)), total: n };
-  }, [dq, type, from, to, currency, account, page, revision]);
+  }, [dq, type, from, to, currency, account, page, pageSize, revision]);
   const sorted = useSortable<any>(data?.rows || []);
 
   useEffect(() => {
@@ -153,7 +153,7 @@ export default function Exchange() {
                 </table>
               ) : <Empty title="تبادله‌ای ثبت نشده" desc="اولین تبادله را ثبت کنید" />}
             </div>
-            <Pagination page={page} pages={data.pages} total={data.total} onPage={setPage} label="تبادله" />
+            <Pagination page={page} pages={data.pages} total={data.total} onPage={setPage} label="تبادله" pageSize={pageSize} onPageSize={(n) => { setPageSize(n); setPage(1); }} />
           </>
         ) : null}
       </div>

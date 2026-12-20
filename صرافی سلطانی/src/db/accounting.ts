@@ -1047,7 +1047,7 @@ export async function createExpense(input: {
 }
 
 /** ثبت/به‌روزرسانی ماندهٔ افتتاحیه مشتری (هم در جدول مخصوص و هم در statement) */
-export async function setOpeningBalance(customerUid: string, currencyUid: string, debit: number, credit: number): Promise<void> {
+export async function setOpeningBalance(customerUid: string, currencyUid: string, debit: number, credit: number, date?: string): Promise<void> {
   const company = await getCompany();
   const sess = getSession();
   const existing = await first<any>(`SELECT * FROM customer_opening_balance WHERE customer_id=? AND currency=?`, [customerUid, currencyUid]);
@@ -1066,13 +1066,14 @@ export async function setOpeningBalance(customerUid: string, currencyUid: string
       import_query: "no",
     });
   }
-  await run(`DELETE FROM statement WHERE cross_check_id=?`, [`customer_opening_balance${obUid}`]);
+  // هر قید افتتاحیهٔ قبلی همین حساب/ارز — حتی اگر از بکاپ قدیمی باشد — جایگزین می‌شود.
+  await run(`DELETE FROM statement WHERE customer=? AND currency=? AND module_name='Opening Balance'`, [customerUid, currencyUid]);
   if (debit || credit) {
     const cmap = await currencyMap();
     await postStatements([{
-      date: todaySql(), customer: customerUid, currency: currencyUid,
+      date: date || todaySql(), customer: customerUid, currency: currencyUid,
       debit, credit, moduleUid: obUid, moduleName: "Opening Balance",
-      link: `customers/edit/${customerUid}`, description: "Customer Opening Balance",
+      link: `customers/edit/${customerUid}`, description: "ماندهٔ افتتاحیه",
       hide: false, crossCheck: `customer_opening_balance${obUid}`,
       remarks: "ماندهٔ افتتاحیه",
     }]);

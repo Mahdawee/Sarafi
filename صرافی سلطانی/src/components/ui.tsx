@@ -326,7 +326,7 @@ export function ErrorBox({ error, onRetry }: { error: string; onRetry?: () => vo
   );
 }
 
-export function Pagination({ page, pages, total, onPage, label = "ردیف", pageSize, onPageSize, pageSizes = [10, 20, 50, 100] }: {
+export function Pagination({ page, pages, total, onPage, label = "ردیف", pageSize, onPageSize, pageSizes = [10, 20, 50, 100, 200] }: {
   page: number; pages: number; total: number; onPage: (p: number) => void; label?: string;
   pageSize?: number; onPageSize?: (n: number) => void; pageSizes?: number[];
 }) {

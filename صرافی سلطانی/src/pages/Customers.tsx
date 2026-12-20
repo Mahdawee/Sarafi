@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { Eye, Pencil, Plus, UserPlus, X } from "lucide-react";
 import { useApp } from "../state/app";
-import { useAsync, useDebounced } from "../lib/hooks";
+import { useAsync, useDebounced, useTablePageSize } from "../lib/hooks";
 import { customerList } from "../db/queries";
 import { insertRow, nowSql, uid, updateRow } from "../db/util";
 import { getCompany } from "../db/accounting";
@@ -43,6 +43,7 @@ export default function Customers() {
   const dq = useDebounced(q);
   const [type, setType] = useState(initialType);
   const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useTablePageSize();
   const tableScope = useRef<HTMLDivElement>(null);
   const colLabels = ["#", "نام", "نام خانوادگی", "موبایل", "حساب", "آدرس", "استیتمنت", "اسکان شعبت", "By", "عمل"];
   const cols = useColumnVisibility("customers");
@@ -66,8 +67,8 @@ export default function Customers() {
   }
 
   const { data, loading, error, reload } = useAsync(
-    () => customerList({ q: dq, type, page, pageSize: 25 }),
-    [dq, type, page, revision]
+    () => customerList({ q: dq, type, page, pageSize }),
+    [dq, type, page, pageSize, revision]
   );
   const sorted = useSortable<any>(data?.rows || []);
 
@@ -134,7 +135,7 @@ export default function Customers() {
                 </table>
               ) : <Empty title="مشتری پیدا نشد" desc="جستجو را تغییر دهید یا مشتری جدید بسازید" />}
             </div>
-            <Pagination page={page} pages={data.pages} total={data.total} onPage={setPage} label="مشتری" />
+            <Pagination page={page} pages={data.pages} total={data.total} onPage={setPage} label="مشتری" pageSize={pageSize} onPageSize={(n) => { setPageSize(n); setPage(1); }} />
           </>
         ) : null}
       </div>

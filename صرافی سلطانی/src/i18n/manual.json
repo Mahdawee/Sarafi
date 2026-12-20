@@ -5357,4 +5357,25 @@
 "en": "Balance up to this day",
 "ps": "تر دې ورځې پورې موجودي"
 }
+,
+"تاریخ ثبت در استیتمنت": {
+"en": "Statement posting date",
+"ps": "د استیتمنت کې د ثبت نېټه"
+},
+"فلتر و ابزار": {
+"en": "Filters and tools",
+"ps": "فلټر او وسایل"
+},
+"قید · مانده": {
+"en": "entries · balance",
+"ps": "قیدونه · مانده"
+},
+"قید استیتمنت": {
+"en": "statement entries",
+"ps": "د استیتمنت قیدونه"
+},
+"همهٔ ردیف‌های افتتاحیهٔ این مشتری با همین تاریخ در استیتمنت ثبت می‌شوند.": {
+"en": "All opening-balance rows of this customer are posted with this date.",
+"ps": "د دې پیرودونکي ټول افتتاحیه قیدونه په همدې نېټه ثبت کیږي."
+}
 }

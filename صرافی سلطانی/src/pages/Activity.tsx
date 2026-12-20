@@ -1,7 +1,7 @@
 import { useRef, useState } from "react";
 import { Clock3 } from "lucide-react";
 import { useApp } from "../state/app";
-import { useAsync, useDebounced } from "../lib/hooks";
+import { useAsync, useDebounced, useTablePageSize } from "../lib/hooks";
 import { all, scalar } from "../db/database";
 import { DatePicker, DateText, Empty, Loading, PageHead, Pagination, SearchInput, SearchSelect } from "../components/ui";
 import { ColumnHider, ColumnMenu, ExportTools, SortTh, useColumnVisibility, useSortable } from "../components/DataTools";
@@ -14,6 +14,7 @@ export default function Activity() {
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
   const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useTablePageSize();
   const tableScope = useRef<HTMLDivElement>(null);
   const colLabels = ["زمان", "ماژول", "عملیات", "شرح", "کاربر"];
   const cols = useColumnVisibility("activity");
@@ -25,10 +26,10 @@ export default function Activity() {
     if (to) { where.push("date(activity_time) <= ?"); p.push(to); }
     const w = where.join(" AND ");
     const n = Number(await scalar<number>(`SELECT COUNT(*) FROM activity_alerts WHERE ${w}`, p) ?? 0);
-    const rows = await all<any>(`SELECT * FROM activity_alerts WHERE ${w} ORDER BY id DESC LIMIT 40 OFFSET ?`, [...p, (page - 1) * 40]);
+    const rows = await all<any>(`SELECT * FROM activity_alerts WHERE ${w} ORDER BY id DESC LIMIT ? OFFSET ?`, [...p, pageSize, (page - 1) * pageSize]);
     const modules = await all<any>(`SELECT module, COUNT(*) n FROM activity_alerts GROUP BY module ORDER BY n DESC`);
-    return { rows, total: n, pages: Math.max(1, Math.ceil(n / 40)), modules };
-  }, [dq, module, from, to, page, revision]);
+    return { rows, total: n, pages: Math.max(1, Math.ceil(n / pageSize)), modules };
+  }, [dq, module, from, to, page, pageSize, revision]);
   const sorted = useSortable<any>(data?.rows || []);
 
   return (
@@ -70,7 +71,7 @@ export default function Activity() {
             ) : <Empty title="فعالیتی ثبت نشده" />}
           </div>
         )}
-        {data && data.total > 0 && <Pagination page={page} pages={data.pages} total={data.total} onPage={setPage} label="فعالیت" />}
+        {data && data.total > 0 && <Pagination page={page} pages={data.pages} total={data.total} onPage={setPage} label="فعالیت" pageSize={pageSize} onPageSize={(n) => { setPageSize(n); setPage(1); }} />}
       </div>
     </>
   );

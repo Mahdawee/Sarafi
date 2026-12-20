@@ -5,7 +5,7 @@ import {
 } from "lucide-react";
 import { useApp } from "../state/app";
 import { t } from "../i18n/runtime";
-import { useAsync } from "../lib/hooks";
+import { useAsync, useTablePageSize } from "../lib/hooks";
 import { all } from "../db/database";
 import { DatePicker, DateText, Empty, ErrorBox, Loading, PageHead, Pagination, SearchInput } from "../components/ui";
 import { fmt, num } from "../lib/format";
@@ -63,10 +63,10 @@ export default function Roznamcha() {
   const [onlyCcy, setOnlyCcy] = useState("");
   const [cashCcy, setCashCcy] = useState("all");
   const [ledgerPage, setLedgerPage] = useState(1);
-  const [ledgerPageSize, setLedgerPageSize] = useState(40);
+  const [pageSize, setPageSize] = useTablePageSize();
 
   useEffect(() => { setScope("day"); setLedgerPage(1); }, [view]);
-  useEffect(() => { setLedgerPage(1); }, [q, mode, module, onlyCcy, scope, date, ledgerPageSize]);
+  useEffect(() => { setLedgerPage(1); }, [q, mode, module, onlyCcy, scope, date, pageSize]);
   useEffect(() => {
     const ids = new Set(currencies.filter((c: any) => !isCurrencyHidden(c)).map((c: any) => String(c.uid)));
     if (cashCcy !== "all" && !ids.has(String(cashCcy))) setCashCcy("all");
@@ -106,7 +106,7 @@ export default function Roznamcha() {
     const entries: Entry[] = [];
     const isCompany = (u: any) => !!u && String(u) === String(company.uid);
     for (const j of journals) {
-      const credit = j.transaction_type === "credit";
+      const credit = String(j.transaction_type || "").toLowerCase() === "credit";
       entries.push({
         key: "j" + j.uid, date: j.journal_date, time: j.sorting_date_time, module: "ژورنال",
         kind: "journal", description: j.description || t(credit ? "رسیدگی" : "بردگی"),
@@ -163,10 +163,12 @@ export default function Roznamcha() {
     for (const e of exp) {
       const ccy = e.expense_type === "exchange_expense" && e.expense_currency_2 ? e.expense_currency_2 : e.expense_currency_1;
       const amt = e.expense_type === "exchange_expense" && e.expense_amount_2 ? num(e.expense_amount_2) : num(e.expense_amount_1);
+      const isIncome = String(e.expense_type || "").toLowerCase() === "income";
       entries.push({
         key: "x" + e.uid, date: e.expense_date, time: e.sorting_date_time, module: "مصرف",
         kind: "expense", description: `${e.expense_title || ""}${e.description ? " — " + e.description : ""}`,
-        debitAccount: e.expense_category_name || t("مصرف"), creditAccount: t("صندوق شرکت"),
+        debitAccount: isIncome ? t("صندوق شرکت") : e.expense_category_name || t("مصرف"),
+        creditAccount: isIncome ? e.expense_category_name || t("مصرف") : t("صندوق شرکت"),
         debitCcy: ccy, debitAmount: amt, creditCcy: ccy, creditAmount: amt,
         user: e.user_name || "", cash: true, raw: e,
       });
@@ -192,13 +194,15 @@ export default function Roznamcha() {
     let opening: Array<{ currency: string; net: number }> = [];
     let prior: Array<{ currency: string; net: number }> = [];
     if (company.uid) {
-      const endCond = (col: string) => scoped ? `${col} <= ?` : "1=1";
-      const [allJournals, allExchanges, allSent, allRec, allExpenses] = await Promise.all([
+      const endCond = (col: string) => scoped ? `date(${col}) <= ?` : "1=1";
+      const [allJournals, allExchanges, allSent, allRec, allExpenses, allTransfers, allCheques] = await Promise.all([
         all<any>(`SELECT * FROM journal WHERE ${endCond("journal_date")} ORDER BY journal_date, id`, scoped ? [end] : []),
         all<any>(`SELECT * FROM exchange WHERE ${endCond("exchange_date")} AND exchange_type='cash_exchange' ORDER BY exchange_date, id`, scoped ? [end] : []),
         all<any>(`SELECT * FROM sent_hawala WHERE ${endCond("hawala_date")} AND hawala_type='sent_hawala_cash' AND COALESCE(status,'passed')<>'cancelled' ORDER BY hawala_date, id`, scoped ? [end] : []),
-        all<any>(`SELECT * FROM recieved_hawala WHERE COALESCE(NULLIF(status_date,''), rec_hawala_date) <= ? AND status IN ('done','passed') AND COALESCE(cancelled,'no')<>'yes' AND to_account=? ORDER BY rec_hawala_date, id`, scoped ? [end, company.uid] : [end || "9999-12-31", company.uid]),
+        all<any>(`SELECT * FROM recieved_hawala WHERE date(COALESCE(NULLIF(status_date,''), rec_hawala_date)) <= ? AND status IN ('done','passed') AND COALESCE(cancelled,'no')<>'yes' AND to_account=? ORDER BY rec_hawala_date, id`, scoped ? [end, company.uid] : [end || "9999-12-31", company.uid]),
         all<any>(`SELECT * FROM expenses WHERE ${endCond("expense_date")} ORDER BY expense_date, id`, scoped ? [end] : []),
+        all<any>(`SELECT * FROM transactions WHERE ${endCond("transaction_date")} AND COALESCE(status,'pending')<>'cancelled' ORDER BY transaction_date, id`, scoped ? [end] : []),
+        all<any>(`SELECT * FROM cheques WHERE ${endCond("cheque_date")} AND status='passed' ORDER BY cheque_date, id`, scoped ? [end] : []),
       ]);
 
       const addEffect = (date: string, ccy: any, inAmt: any, outAmt: any) => {
@@ -218,13 +222,13 @@ export default function Roznamcha() {
       };
 
       for (const j of allJournals) {
-        const trans = String(j.transaction_type) === "credit";
+        const trans = String(j.transaction_type || "").toLowerCase() === "credit";
         const isExchange = String(j.journal_type) === "exchange";
         const isCompanyRow = String(j.account || "") === String(company.uid);
         const recCcy = j.recieved_currency, recAmt = j.recieved_amount;
         const paidCcy = j.paid_currency, paidAmt = j.paid_amount;
         const desc = String(j.description || "").trim() || `${trans ? "رسید از" : "پرداخت به"} ${j.account_name || ""}`;
-        const d = String(j.journal_date || "");
+        const d = String(j.journal_date || "").slice(0, 10);
         const tm = String(j.sorting_date_time || j.created_at || "");
         if (!isExchange) {
           if (trans) { addEffect(d, recCcy, recAmt, 0); addRow("in", d, tm, "ژورنال", desc, recCcy, recAmt, j.user_name); }
@@ -244,7 +248,7 @@ export default function Roznamcha() {
       }
 
       for (const e of allExchanges) {
-        const d = String(e.exchange_date || "");
+        const d = String(e.exchange_date || "").slice(0, 10);
         const tm = String(e.sorting_date_time || e.created_at || "");
         const base = String(e.description || "").trim();
         if (num(e.purchase_amount)) {
@@ -260,7 +264,7 @@ export default function Roznamcha() {
       }
 
       for (const h of allSent) {
-        const d = String(h.hawala_date || "");
+        const d = String(h.hawala_date || "").slice(0, 10);
         const tm = String(h.sorting_date_time || h.created_at || "");
         const desc = `حواله ارسالی نقد #${h.hawala_num || ""} ${h.sender_name || ""} → ${h.reciever_name || ""} ${h.description || ""}`.trim();
         addEffect(d, h.send_currency, h.send_amount, 0);
@@ -268,7 +272,7 @@ export default function Roznamcha() {
       }
 
       for (const h of allRec) {
-        const d = String(h.status_date || h.rec_hawala_date || "");
+        const d = String(h.status_date || h.rec_hawala_date || "").slice(0, 10);
         const tm = String(h.sorting_date_time || h.created_at || "");
         const desc = `حواله دریافتی نقد اجرا #${h.rec_hawala_num || ""} ${h.sender_name || ""} → ${h.reciever_name || ""} ${h.description || ""}`.trim();
         addEffect(d, h.send_currency, 0, h.send_amount);
@@ -276,16 +280,54 @@ export default function Roznamcha() {
       }
 
       for (const e of allExpenses) {
-        const d = String(e.expense_date || "");
+        const d = String(e.expense_date || "").slice(0, 10);
         const tm = String(e.sorting_date_time || e.created_at || "");
         const desc = `مصرف: ${e.expense_title || ""} (${e.expense_category_name || e.expense_category || ""}) ${e.description || ""}`.trim();
+        const isIncome = String(e.expense_type || "").toLowerCase() === "income";
         for (const part of [
           [e.expense_currency_1, e.expense_amount_1],
           [e.expense_currency_2, e.expense_amount_2],
         ] as any[]) {
           if (!part[0] || !num(part[1])) continue;
-          addEffect(d, part[0], 0, part[1]);
-          addRow("out", d, tm, "مصرف", desc, part[0], part[1], e.user_name);
+          addEffect(d, part[0], isIncome ? part[1] : 0, isIncome ? 0 : part[1]);
+          addRow(isIncome ? "in" : "out", d, tm, "مصرف", desc, part[0], part[1], e.user_name);
+        }
+      }
+
+      // انتقالات و چک‌های پاس‌شده هم اگر یک طرفشان حساب شرکت باشد روی صندوق اثر دارند.
+      for (const t of allTransfers) {
+        const d = String(t.transaction_date || "").slice(0, 10);
+        const tm = String(t.sorting_date_time || t.created_at || "");
+        const fromCompany = isCompany(t.transaction_from_account) || isCompany(t.transaction_debit_account);
+        const toCompany = isCompany(t.transaction_to_account) || isCompany(t.transaction_credit_account);
+        if (fromCompany === toCompany) continue; // هر دو شرکت = جابه‌جایی داخلی؛ هیچ‌کدام = نقدی نیست
+        const desc = `انتقال #${t.transaction_num || ""} ${t.transaction_from_account_name || ""} → ${t.transaction_to_account_name || ""} ${t.description || ""}`.trim();
+        if (fromCompany) {
+          const ccy = t.transaction_debit_currency || t.transaction_currency;
+          const amt = num(t.transaction_debit_amount) || (num(t.transaction_amount) + num(t.transaction_from_commission));
+          addEffect(d, ccy, 0, amt);
+          addRow("out", d, tm, "انتقال", desc, ccy, amt, t.user_name);
+        } else {
+          const ccy = t.transaction_credit_currency || t.transaction_currency;
+          const amt = num(t.transaction_credit_amount) || (num(t.transaction_amount) + num(t.transaction_to_commission));
+          addEffect(d, ccy, amt, 0);
+          addRow("in", d, tm, "انتقال", desc, ccy, amt, t.user_name);
+        }
+      }
+
+      for (const q of allCheques) {
+        const d = String(q.cheque_date || "").slice(0, 10);
+        const tm = String(q.sorting_date_time || q.created_at || "");
+        const ccy = q.cheque_currency;
+        const amt = num(q.cheque_amount);
+        if (!ccy || !amt) continue;
+        const desc = `چک پاس‌شده #${q.cheque_num || ""} ${q.account_name || ""} ${q.description || ""}`.trim();
+        if (isCompany(q.cheque_account)) {
+          addEffect(d, ccy, 0, amt);
+          addRow("out", d, tm, "چک", desc, ccy, amt, q.user_name);
+        } else {
+          addEffect(d, ccy, amt, 0);
+          addRow("in", d, tm, "چک", desc, ccy, amt, q.user_name);
         }
       }
 
@@ -302,7 +344,7 @@ export default function Roznamcha() {
         }
         prior = [...prev.entries()].map(([currency, net]) => ({ currency, net }));
       }
-      const inRange = (d: string) => !scoped || (d >= start && d <= end);
+      const inRange = (d: string) => !scoped || (String(d).slice(0, 10) >= start && String(d).slice(0, 10) <= end);
       const rangeFlows = cashFlows.filter((f) => inRange(f.date));
       cashFlows.length = 0; cashFlows.push(...rangeFlows);
       const rangeEffects = effects.filter((f) => inRange(f.date));
@@ -372,7 +414,7 @@ export default function Roznamcha() {
     return `${e.description} ${e.debitAccount} ${e.creditAccount} ${e.module} ${e.user}`.toLowerCase().includes(needle);
   }), [entries, mode, module, onlyCcy, q]);
 
-  const ledgerRows = moduleFiltered.slice((ledgerPage - 1) * ledgerPageSize, ledgerPage * ledgerPageSize);
+  const ledgerRows = moduleFiltered.slice((ledgerPage - 1) * pageSize, ledgerPage * pageSize);
 
   const moduleSummary = useMemo(() => {
     const m = new Map<string, { module: ModuleKind; ccy: string; count: number; debit: number; credit: number }>();
@@ -465,6 +507,7 @@ export default function Roznamcha() {
           cards={cashCards} scope={scope} cashIn={cashIn} cashOut={cashOut}
           cashCcy={cashCcy} setCashCcy={setCashCcy} currencyCols={visibleCurrencies}
           cashTotals={cashTotals} dateIsToday={scope === "day" && date === todaySql()}
+          pageSize={pageSize} onPageSize={(n) => { setPageSize(n); }}
           onLedger={() => company.uid && navigate(`/customers/${company.uid}`)}
         />
       ) : view === "ledger" ? (
@@ -514,9 +557,9 @@ export default function Roznamcha() {
                   </tbody>
                 </table>
               </div>
-              <Pagination page={ledgerPage} pages={Math.max(1, Math.ceil(moduleFiltered.length / ledgerPageSize))}
+              <Pagination page={ledgerPage} pages={Math.max(1, Math.ceil(moduleFiltered.length / pageSize))}
                 total={moduleFiltered.length} onPage={setLedgerPage} label="ردیف"
-                pageSize={ledgerPageSize} onPageSize={setLedgerPageSize} pageSizes={[20, 40, 80, 120, 200]} />
+                pageSize={pageSize} onPageSize={(n) => { setPageSize(n); setLedgerPage(1); }} />
             </>
           ) : <Empty title="در این بازه معامله‌ای پیدا نشد" desc="بازه یا فیلتر را تغییر دهید" />}
         </div>
@@ -524,6 +567,7 @@ export default function Roznamcha() {
         <DailyClose
           cards={cashCards} scope={scope} moduleSummary={moduleSummary}
           entries={entries} cname={cname} csym={csym}
+          pageSize={pageSize} onPageSize={(n) => { setPageSize(n); }}
         />
       )}
     </>
@@ -531,12 +575,12 @@ export default function Roznamcha() {
 }
 
 function CashBook({
-  cards, scope, cashIn, cashOut, cashCcy, setCashCcy, currencyCols, cashTotals, dateIsToday, onLedger,
+  cards, scope, cashIn, cashOut, cashCcy, setCashCcy, currencyCols, cashTotals, dateIsToday, onLedger, pageSize, onPageSize,
 }: {
   cards: any[]; scope: Scope; cashIn: CashRow[]; cashOut: CashRow[];
   cashCcy: string; setCashCcy: (v: string) => void; currencyCols: any[];
   cashTotals: Map<string, { open: number; in: number; out: number; count: number }>;
-  dateIsToday: boolean; onLedger: () => void;
+  dateIsToday: boolean; onLedger: () => void; pageSize: number; onPageSize: (n: number) => void;
 }) {
   const before = scope === "day" ? (dateIsToday ? "کیش دیروز" : "کیش روز قبل")
     : scope === "month" ? "کیش ماه قبل" : "کیش دورهٔ قبل";
@@ -578,18 +622,18 @@ function CashBook({
       </div>
 
       <div className="roz-cash-split">
-        <CashTable kind="in" rows={cashIn} currencyCols={currencyCols} onLedger={onLedger} resetKey={cashCcy} />
-        <CashTable kind="out" rows={cashOut} currencyCols={currencyCols} onLedger={onLedger} resetKey={cashCcy} />
+        <CashTable kind="in" rows={cashIn} currencyCols={currencyCols} onLedger={onLedger} resetKey={cashCcy} pageSize={pageSize} onPageSize={onPageSize} />
+        <CashTable kind="out" rows={cashOut} currencyCols={currencyCols} onLedger={onLedger} resetKey={cashCcy} pageSize={pageSize} onPageSize={onPageSize} />
       </div>
     </div>
   );
 }
 
-function CashTable({ kind, rows, currencyCols, onLedger, resetKey }: {
+function CashTable({ kind, rows, currencyCols, onLedger, resetKey, pageSize, onPageSize }: {
   kind: "in" | "out"; rows: CashRow[]; currencyCols: any[]; onLedger: () => void; resetKey: string;
+  pageSize: number; onPageSize: (n: number) => void;
 }) {
   const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState(10);
   const pages = Math.max(1, Math.ceil(rows.length / pageSize));
   const current = Math.min(page, pages);
   const visible = rows.slice((current - 1) * pageSize, current * pageSize);
@@ -655,17 +699,17 @@ function CashTable({ kind, rows, currencyCols, onLedger, resetKey }: {
         </table>
       </div>
       <Pagination page={current} pages={pages} total={rows.length} onPage={setPage}
-        label={isIn ? "آمد" : "رفت"} pageSize={pageSize} onPageSize={setPageSize} />
+        label={isIn ? "آمد" : "رفت"} pageSize={pageSize} onPageSize={(n) => { onPageSize(n); setPage(1); }} />
     </div>
   );
 }
 
-function DailyClose({ cards, scope, moduleSummary, entries, cname, csym }: {
+function DailyClose({ cards, scope, moduleSummary, entries, cname, csym, pageSize, onPageSize }: {
   cards: any[]; scope: Scope; moduleSummary: Array<{ module: ModuleKind; ccy: string; count: number; debit: number; credit: number }>;
   entries: Entry[]; cname: (u: string) => string; csym: (u: string) => string;
+  pageSize: number; onPageSize: (n: number) => void;
 }) {
   const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState(20);
   const pages = Math.max(1, Math.ceil(moduleSummary.length / pageSize));
   const current = Math.min(page, pages);
   const visible = moduleSummary.slice((current - 1) * pageSize, current * pageSize);
@@ -712,7 +756,7 @@ function DailyClose({ cards, scope, moduleSummary, entries, cname, csym }: {
           </div>
         ) : <Empty title="در این بازه معامله‌ای نیست" desc="بازه را تغییر دهید" />}
         <Pagination page={current} pages={pages} total={moduleSummary.length} onPage={setPage}
-          label="ردیف" pageSize={pageSize} onPageSize={setPageSize} pageSizes={[10, 20, 50, 100]} />
+          label="ردیف" pageSize={pageSize} onPageSize={(n) => { onPageSize(n); setPage(1); }} />
       </div>
 
       <div className="notice info" style={{ marginTop: 14 }}>

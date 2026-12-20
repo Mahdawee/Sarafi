@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { Plus, Trash2, Wallet } from "lucide-react";
 import { useApp } from "../state/app";
-import { useAsync, useDebounced } from "../lib/hooks";
+import { useAsync, useDebounced, useTablePageSize } from "../lib/hooks";
 import { all, scalar } from "../db/database";
 import { createExpense } from "../db/accounting";
 import { run } from "../db/database";
@@ -27,6 +27,7 @@ export default function Expenses() {
   const [to, setTo] = useState("");
   const [currency, setCurrency] = useState("");
   const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useTablePageSize();
   const tableScope = useRef<HTMLDivElement>(null);
   const colLabels = ["شماره", "تاریخ", "عنوان", "مبلغ", "شاخه", "تفصیل", "ثبت‌کننده", "عملیات"];
   const cols = useColumnVisibility("expenses");
@@ -48,9 +49,9 @@ export default function Expenses() {
     const n = Number(await scalar<number>(`SELECT COUNT(*) FROM expenses e WHERE ${w}`, p) ?? 0);
     const rows = await all<any>(
       `SELECT e.*, c.name AS ccy, c.symbol AS sym, c2.name AS ccy2, c2.symbol AS sym2 FROM expenses e LEFT JOIN currencies c ON c.uid=e.expense_currency_1 LEFT JOIN currencies c2 ON c2.uid=e.expense_currency_2
-       WHERE ${w} ORDER BY e.expense_date DESC, e.id DESC LIMIT 25 OFFSET ?`, [...p, (page - 1) * 25]);
-    return { rows, total: n, pages: Math.max(1, Math.ceil(n / 25)) };
-  }, [dq, from, to, currency, page, revision]);
+       WHERE ${w} ORDER BY e.expense_date DESC, e.id DESC LIMIT ? OFFSET ?`, [...p, pageSize, (page - 1) * pageSize]);
+    return { rows, total: n, pages: Math.max(1, Math.ceil(n / pageSize)) };
+  }, [dq, from, to, currency, page, pageSize, revision]);
   const sorted = useSortable<any>(data?.rows || []);
 
   async function remove() {
@@ -111,7 +112,7 @@ export default function Expenses() {
                 </table>
               ) : <Empty title="مصرفی ثبت نشده" />}
             </div>
-            <Pagination page={page} pages={data.pages} total={data.total} onPage={setPage} label="مصرف" />
+            <Pagination page={page} pages={data.pages} total={data.total} onPage={setPage} label="مصرف" pageSize={pageSize} onPageSize={(n) => { setPageSize(n); setPage(1); }} />
           </>
         ) : null}
       </div>

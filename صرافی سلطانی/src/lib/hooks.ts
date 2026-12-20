@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { getPrefs, savePrefs } from "./prefs";
 
 export function useAsync<T>(fn: () => Promise<T>, deps: any[] = [], opts: { enabled?: boolean } = {}) {
   const [data, setData] = useState<T | null>(null);
@@ -65,4 +66,15 @@ export function pickFile(accept: string): Promise<File | null> {
     input.onchange = () => resolve(input.files?.[0] ?? null);
     input.click();
   });
+}
+
+/** تعداد سطرهای پیش‌فرض همهٔ جدول‌ها — ۱۰۰ و قابل تغییر از خود جدول */
+export function useTablePageSize(): [number, (n: number) => void] {
+  const [size, setSize] = useState(() => Number(getPrefs().tablePageSize) || 100);
+  const update = useCallback((n: number) => {
+    const next = [10, 20, 50, 100, 200].includes(Number(n)) ? Number(n) : 100;
+    setSize(next);
+    savePrefs({ tablePageSize: next });
+  }, []);
+  return [size, update];
 }

@@ -20,6 +20,7 @@ export interface Prefs {
   clock: ClockPref;
   timezone: string;
   zoom: number;
+  tablePageSize: number;
   roznamchaFilter: RoznamchaFilter;
   currencyOrder: string[];
 }
@@ -36,6 +37,7 @@ export const DEFAULT_PREFS: Prefs = {
   clock: "24",
   timezone: "Asia/Kabul",
   zoom: 100,
+  tablePageSize: 100,
   roznamchaFilter: "all",
   currencyOrder: [],
 };
@@ -51,6 +53,7 @@ export function getPrefs(): Prefs {
     if (merged.clock !== "12" && merged.clock !== "24") merged.clock = "24";
     if (!merged.timezone) merged.timezone = "Asia/Kabul";
     merged.zoom = Math.min(150, Math.max(60, Number(merged.zoom) || 100));
+    merged.tablePageSize = [10, 20, 50, 100, 200].includes(Number(merged.tablePageSize)) ? Number(merged.tablePageSize) : 100;
     if (!["all", "cash"].includes(merged.roznamchaFilter)) merged.roznamchaFilter = "all";
     merged.currencyOrder = Array.isArray(merged.currencyOrder)
       ? merged.currencyOrder.map((x) => String(x)).filter(Boolean)

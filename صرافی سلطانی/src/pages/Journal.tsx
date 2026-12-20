@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { Plus, ReceiptText, Trash2, Eye, Pencil, X, Filter, Download } from "lucide-react";
 import { useApp, loadCustomersForPicker } from "../state/app";
-import { useAsync, useDebounced } from "../lib/hooks";
+import { useAsync, useDebounced, useTablePageSize } from "../lib/hooks";
 import { journalList } from "../db/queries";
 import { createJournal, deleteByUid, round2, type JournalInput } from "../db/accounting";
 import {
@@ -34,6 +34,7 @@ export default function Journal() {
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
   const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useTablePageSize();
   const [open, setOpen] = useState(params.get("new") === "1");
   const [selected, setSelected] = useState<any>(null);
   const [deleting, setDeleting] = useState<any>(null);
@@ -44,8 +45,8 @@ export default function Journal() {
 
   const { data: customers } = useAsync(() => loadCustomersForPicker(), [], {});
   const { data, loading, error, reload } = useAsync(
-    () => journalList({ q: dq, type, currency, account, from, to, page, pageSize: 25 }),
-    [dq, type, currency, account, from, to, page, revision]
+    () => journalList({ q: dq, type, currency, account, from, to, page, pageSize }),
+    [dq, type, currency, account, from, to, page, pageSize, revision]
   );
   const sorted = useSortable<any>(data?.rows || []);
 
@@ -188,7 +189,7 @@ export default function Journal() {
                 </table>
               ) : <Empty title="سندی مطابق فلتر پیدا نشد" desc="فلترها را تغییر دهید یا سند جدید ثبت کنید" />}
             </div>
-            <Pagination page={page} pages={data.pages} total={data.total} onPage={setPage} label="سند" />
+            <Pagination page={page} pages={data.pages} total={data.total} onPage={setPage} label="سند" pageSize={pageSize} onPageSize={(n) => { setPageSize(n); setPage(1); }} />
           </>
         ) : null}
       </div>

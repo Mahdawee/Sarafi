@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { AlertTriangle, ArrowLeftRight, Check, Pencil, Plus, Printer, RotateCcw, Trash2, X, XCircle } from "lucide-react";
 import { useApp, loadCustomersForPicker } from "../state/app";
-import { useAsync, useDebounced } from "../lib/hooks";
+import { useAsync, useDebounced, useTablePageSize } from "../lib/hooks";
 import { all, scalar } from "../db/database";
 import { createTransactions, deleteByUid, nextNumber, setTransactionStatus } from "../db/accounting";
 import {
@@ -28,6 +28,7 @@ export default function Transactions() {
   const [currency, setCurrency] = useState("");
   const [account, setAccount] = useState("");
   const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useTablePageSize();
   const [open, setOpen] = useState(params.get("new") === "1");
   const [deleting, setDeleting] = useState<any>(null);
   const [editing, setEditing] = useState<any>(null);
@@ -50,9 +51,9 @@ export default function Transactions() {
     const n = Number(await scalar<number>(`SELECT COUNT(*) FROM transactions t WHERE ${w}`, p) ?? 0);
     const rows = await all<any>(
       `SELECT t.*, c.name AS ccy FROM transactions t LEFT JOIN currencies c ON c.uid=t.transaction_currency
-       WHERE ${w} ORDER BY t.transaction_date DESC, t.id DESC LIMIT 25 OFFSET ?`, [...p, (page - 1) * 25]);
-    return { rows, total: n, pages: Math.max(1, Math.ceil(n / 25)) };
-  }, [dq, status, from, to, currency, account, page, revision]);
+       WHERE ${w} ORDER BY t.transaction_date DESC, t.id DESC LIMIT ? OFFSET ?`, [...p, pageSize, (page - 1) * pageSize]);
+    return { rows, total: n, pages: Math.max(1, Math.ceil(n / pageSize)) };
+  }, [dq, status, from, to, currency, account, page, pageSize, revision]);
   const sorted = useSortable<any>(data?.rows || []);
 
   useEffect(() => {
@@ -146,7 +147,7 @@ export default function Transactions() {
                 </table>
               ) : <Empty title="انتقالی ثبت نشده" desc="اولین انتقال را ثبت کنید" />}
             </div>
-            <Pagination page={page} pages={data.pages} total={data.total} onPage={setPage} label="انتقال" />
+            <Pagination page={page} pages={data.pages} total={data.total} onPage={setPage} label="انتقال" pageSize={pageSize} onPageSize={(n) => { setPageSize(n); setPage(1); }} />
           </>
         ) : null}
       </div>

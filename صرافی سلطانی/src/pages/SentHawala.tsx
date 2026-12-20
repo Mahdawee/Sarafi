@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { ArrowUpFromLine, Download, Eye, Pencil, Plus, Printer, Send, Trash2, X, XCircle } from "lucide-react";
 import { useApp, loadCustomersForPicker } from "../state/app";
-import { useAsync, useDebounced } from "../lib/hooks";
+import { useAsync, useDebounced, useTablePageSize } from "../lib/hooks";
 import { hawalaList } from "../db/queries";
 import { cancelSentHawala, createSentHawala, deleteByUid, nextNumber, round2 } from "../db/accounting";
 import {
@@ -29,6 +29,7 @@ export default function SentHawala() {
   const [currency, setCurrency] = useState("");
   const [account, setAccount] = useState("");
   const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useTablePageSize();
   const [open, setOpen] = useState(params.get("new") === "1");
   const [selected, setSelected] = useState<any>(null);
   const [deleting, setDeleting] = useState<any>(null);
@@ -48,8 +49,8 @@ export default function SentHawala() {
 
   useEffect(() => { loadCustomersForPicker().then(setCustomers); }, [revision]);
   const { data, loading, error, reload } = useAsync(
-    () => hawalaList("sent", { q: dq, status, from, to, currency, account, page, pageSize: 25 }),
-    [dq, status, from, to, currency, account, page, revision]
+    () => hawalaList("sent", { q: dq, status, from, to, currency, account, page, pageSize }),
+    [dq, status, from, to, currency, account, page, pageSize, revision]
   );
   const sorted = useSortable<any>(data?.rows || []);
 
@@ -205,7 +206,7 @@ export default function SentHawala() {
                 </table>
               ) : <Empty title="حواله‌ای پیدا نشد" desc="با دکمهٔ حوالهٔ جدید شروع کنید" />}
             </div>
-            <Pagination page={page} pages={data.pages} total={data.total} onPage={setPage} label="حواله" />
+            <Pagination page={page} pages={data.pages} total={data.total} onPage={setPage} label="حواله" pageSize={pageSize} onPageSize={(n) => { setPageSize(n); setPage(1); }} />
           </>
         ) : null}
       </div>
