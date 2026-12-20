@@ -267,7 +267,7 @@ function RecModal({ open, onClose, currencies, customers, company, onSaved }: {
   const [queue, setQueue] = useState<any[]>([]);
   const defaultCcy = preferredCurrency(currencies);
   const blank = () => ({
-    date: todaySql(), status: "pending", hawalaIsRate: "simple", recHawalaType: "rec_hawala_with_account",
+    date: todaySql(), status: "pending", hawalaIsRate: "simple", recHawalaType: "rec_hawala_without_account",
     fromAccount: "", toAccount: "", hawalaNum: "", sender: "", receiver: "",
     sendCurrency: defaultCcy, sendAmount: "", recCurrency: defaultCcy, recAmount: "",
     rate: "1", formula: "multiply", commission: "", debitCommission: "",
@@ -342,7 +342,7 @@ function RecModal({ open, onClose, currencies, customers, company, onSaved }: {
           </Field>
           <Field label="نوعیت">
             <select className="select" value={f.recHawalaType} onChange={(e) => set("recHawalaType", e.target.value)}>
-              <option value="rec_hawala_with_account">نقده</option><option value="rec_hawala_without_account">حسابی</option>
+              <option value="rec_hawala_without_account">نقده</option><option value="rec_hawala_with_account">حسابی</option>
             </select>
           </Field>
           <Field label="ولایت"><input className="input" placeholder="ولایت" value={f.province} onChange={(e) => set("province", e.target.value)} /></Field>
