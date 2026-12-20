@@ -38,6 +38,13 @@ export default function SentHawala() {
   const tableScope = useRef<HTMLDivElement>(null);
   const colLabels = ["#", "تاریخ", "فرستنده", "گیرنده", "ولایت", "از حساب", "به حساب", "#حواله", "مبلغ", "نرخ", "مبلغ تبادله", "کمیشن", "کمیشن برد", "تفصیل", "سند", "اسناد", "معلومات", "وضعیت", "ثبت‌کننده", "عملیات"];
   const cols = useColumnVisibility("sent-hawala");
+  // ستون‌های پنهان نباید colspanهای جمع پایین جدول را به‌هم بریزند
+  const footSpan = (from: number, to: number, content: any = "", cls?: string, style?: any) => {
+    const n = Array.from({ length: to - from + 1 }, (_, k) => from + k).filter((i) => !cols.hidden.includes(i)).length;
+    return n ? <td colSpan={n} className={cls} style={style}>{content}</td> : null;
+  };
+  const footCell = (i: number, content: any, cls?: string, style?: any) =>
+    cols.hidden.includes(i) ? null : <td className={cls} style={style}>{content}</td>;
 
   useEffect(() => { loadCustomersForPicker().then(setCustomers); }, [revision]);
   const { data, loading, error, reload } = useAsync(
@@ -124,7 +131,7 @@ export default function SentHawala() {
             <ColumnHider scopeRef={tableScope} hidden={cols.hidden} />
             <div className="table-wrap" ref={tableScope}>
               {data.rows.length ? (
-                <table className="tbl">
+                <table className="tbl tbl-hawala">
                   <thead>
                     <tr>
                       <th style={{ width: 42 }}>#</th>
@@ -144,7 +151,7 @@ export default function SentHawala() {
                       <th>سند</th><th>اسناد</th><th>معلومات</th>
                       <SortTh label="وضعیت" col="status" sort={sorted.sort} onSort={sorted.toggle} />
                       <SortTh label="ثبت‌کننده" col="user_name" sort={sorted.sort} onSort={sorted.toggle} />
-                      <th style={{ width: 124 }}>عملیات</th>
+                      <th style={{ width: 104 }}>عملیات</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -186,13 +193,13 @@ export default function SentHawala() {
                   </tbody>
                   <tfoot>
                     <tr>
-                      <td colSpan={8} style={{ fontWeight: 900 }}>جمله</td>
-                      <td className="ltr" style={{ fontWeight: 900 }}>{fmt(data.rows.reduce((a: number, r: any) => a + num(r.send_amount), 0))}</td>
-                      <td />
-                      <td className="ltr" style={{ fontWeight: 900 }}>{fmt(data.rows.reduce((a: number, r: any) => a + num(r.recieved_amount), 0))}</td>
-                      <td className="ltr" style={{ fontWeight: 900 }}>{fmt(data.rows.reduce((a: number, r: any) => a + num(r.credit_commission), 0))}</td>
-                      <td className="ltr" style={{ fontWeight: 900 }}>{fmt(data.rows.reduce((a: number, r: any) => a + num(r.debit_commission), 0))}</td>
-                      <td colSpan={7} />
+                      {footSpan(0, 7, "جمله", undefined, { fontWeight: 900 })}
+                      {footCell(8, fmt(data.rows.reduce((a: number, r: any) => a + num(r.send_amount), 0)), "ltr", { fontWeight: 900 })}
+                      {footSpan(9, 9)}
+                      {footCell(10, fmt(data.rows.reduce((a: number, r: any) => a + num(r.recieved_amount), 0)), "ltr", { fontWeight: 900 })}
+                      {footCell(11, fmt(data.rows.reduce((a: number, r: any) => a + num(r.credit_commission), 0)), "ltr", { fontWeight: 900 })}
+                      {footCell(12, fmt(data.rows.reduce((a: number, r: any) => a + num(r.debit_commission), 0)), "ltr", { fontWeight: 900 })}
+                      {footSpan(13, 19)}
                     </tr>
                   </tfoot>
                 </table>

@@ -10,6 +10,7 @@
  */
 import { all, first, getMeta, run, scalar, transaction } from "./database";
 import { getSession } from "../state/session";
+import { sortCurrencies } from "../lib/prefs";
 import {
   insertRow, isYes, logActivity, nowSql, toNum, todaySql, uid, updateRow,
 } from "./util";
@@ -31,7 +32,7 @@ export function clearCurrencyCache() { currencyCache = null; }
 export async function currencies(force = false): Promise<Currency[]> {
   if (currencyCache && !force) return currencyCache;
   const rows = await all<any>(`SELECT uid, name, symbol, usd_rate, is_high, is_hide, is_afghani, db_rate FROM currencies ORDER BY is_high DESC, id`);
-  currencyCache = rows.map((r) => ({
+  currencyCache = sortCurrencies(rows.map((r) => ({
     uid: String(r.uid ?? ""),
     name: String(r.name ?? ""),
     symbol: String(r.symbol ?? r.name ?? ""),
@@ -40,7 +41,7 @@ export async function currencies(force = false): Promise<Currency[]> {
     is_hide: isYes(r.is_hide),
     is_afghani: isYes(r.is_afghani),
     db_rate: toNum(r.db_rate),
-  })) as Currency[];
+  })) as Currency[]);
   return currencyCache!;
 }
 

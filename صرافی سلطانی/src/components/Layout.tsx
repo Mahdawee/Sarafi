@@ -26,9 +26,9 @@ function navItems(): any[] {
     label: "روزنامچه",
     icon: BookOpen,
     items: [
-      { to: "/roznamcha?view=all", label: "روز نامچه 1", icon: BookOpen },
-      { to: "/roznamcha?view=single", label: "روزنامچه 2", icon: BookOpen },
-      { to: "/roznamcha?view=daily", label: "روزنامچه 3", icon: BookOpen },
+      { to: "/roznamcha?view=cash", label: "دخل و کیش", icon: Wallet },
+      { to: "/roznamcha?view=ledger", label: "دفتر معاملات", icon: BookOpen },
+      { to: "/roznamcha?view=daily", label: "بستن روز", icon: Scale },
     ],
   },
   {
@@ -38,7 +38,6 @@ function navItems(): any[] {
     items: [
       { to: "/sent", label: "حواله های ارسالی", icon: ArrowLeftRight },
       { to: "/received", label: "حواله های دریافتی", icon: BadgeDollarSign },
-      { to: "/received?status=cancelled", label: "حواله های لغوه شده", icon: X },
       { to: "/reports?tab=hawala-statement", label: "استیتمنت حواله ها", icon: FileSpreadsheet },
     ],
   },
@@ -50,9 +49,6 @@ function navItems(): any[] {
     items: [
       { to: "/customers/new", label: "ثبت مشتری جدید", icon: Users },
       { to: "/customers", label: "لیست مشتریان", icon: Users },
-      { to: "/customers?temp=1", label: "لیست مشتریان موقت", icon: Users },
-      { to: "/customers?type=bank", label: "لیست حساب های بانکی", icon: Landmark },
-      { to: "/customers?type=sarafy", label: "لیست حساب های صرافی", icon: CircleDollarSign },
     ],
   },
   { to: "/cheques", label: "چک ها", icon: CreditCard },

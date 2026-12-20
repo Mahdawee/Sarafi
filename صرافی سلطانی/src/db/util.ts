@@ -100,7 +100,9 @@ export async function logActivity(module: string, action: string, ref: string, d
 }
 
 export async function listCurrencies(): Promise<Record<string, any>[]> {
-  return all<Record<string, any>>(`SELECT * FROM currencies ORDER BY is_high DESC, id`);
+  const rows = await all<Record<string, any>>(`SELECT * FROM currencies ORDER BY is_high DESC, id`);
+  const { sortCurrencies } = await import("../lib/prefs");
+  return sortCurrencies(rows as Array<Record<string, any> & { uid: string }>);
 }
 
 export function isYes(v: any): boolean {

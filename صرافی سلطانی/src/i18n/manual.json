@@ -4898,5 +4898,301 @@
 "فایل‌های چندگیگابایتی به‌صورت جریانی روی دیسک نوشته می‌شوند و هرگز کل بکاپ در حافظهٔ برنامه ساخته نمی‌شود.": {
 "en": "Multi-gigabyte files are streamed to disk; the whole backup is never built in app memory.",
 "ps": "څو ګیګابایټه فایلونه په جریان سره ډیسک ته لیکل کیږي؛ ټول بیک اپ هېڅکله په اپ حافظه کې نه جوړیږي."
+},
+"+۵": {
+"en": "+5",
+"ps": "+۵"
+},
+"−۵": {
+"en": "−5",
+"ps": "−۵"
+},
+"· صفحه": {
+"en": "· page",
+"ps": "· مخه"
+},
+"آمد": {
+"en": "Inflow",
+"ps": "راغلی"
+},
+"آمد و رفت نقدی حساب شرکت، دخل امروز و دیروز برای سه ارز": {
+"en": "Company cash inflow and outflow, today's and yesterday's balance for three currencies",
+"ps": "د شرکت نغدي راغل او تلل، د نن او پرون عاید د دریو پیسو لپاره"
+},
+"آمدها": {
+"en": "Inflows",
+"ps": "راغلي"
+},
+"آمدی ثبت نشده": {
+"en": "No inflow recorded",
+"ps": "راغلی نه دی ثبت شوی"
+},
+"«آمد» جمع قیدهای بستانکار حساب شرکت و «رفت» جمع قیدهای بدهکار آن است.": {
+"en": "“Inflow” is the total credit entries of the company account and “outflow” the total debit entries.",
+"ps": "«راغلی» د شرکت حساب د بستانکار قیدونو مجموعه او «تلل» د هغه د بدهکار قیدونو مجموعه ده."
+},
+"اختلاف دخل امروز و دیروز همان خالص آمد و رفت امروز است.": {
+"en": "The difference between today's and yesterday's balance is today's net inflow/outflow.",
+"ps": "د نن او پرون د عاید توپیر همدا د نن خالص راغل او تلل دی."
+},
+"ارزی تنظیم نشده است": {
+"en": "No currency configured",
+"ps": "هیڅ پیسې نه دي تنظیم شوې"
+},
+"از / به حساب": {
+"en": "From / to account",
+"ps": "له / ته حساب"
+},
+"از صفحهٔ اسعار، ارزها را تنظیم کنید": {
+"en": "Set up currencies on the Currencies page",
+"ps": "له پیسو پاڼې، پیسې تنظیم کړئ"
+},
+"افزایش": {
+"en": "Increase",
+"ps": "زیاتوالی"
+},
+"با فلش‌های «ترتیب» جای ارزها را عوض کنید؛ همان ترتیب در همهٔ فرم‌ها، فیلترها و گزارش‌ها اعمال می‌شود.": {
+"en": "Use the order arrows to move currencies; the same order applies to all forms, filters and reports.",
+"ps": "د «ترتیب» غشي وکاروئ څو پیسې ځای پر ځای کړئ؛ همدا ترتیب په ټولو فورمونو، فلټرونو او راپورونو کې تطبیقیږي."
+},
+"بازه را تغییر دهید": {
+"en": "Change the range",
+"ps": "بازه بدله کړئ"
+},
+"بازه یا فیلتر را تغییر دهید": {
+"en": "Change the range or filter",
+"ps": "بازه یا فلټر بدل کړئ"
+},
+"برو به": {
+"en": "Go to",
+"ps": "لاړ شه"
+},
+"بستن روز": {
+"en": "Day close",
+"ps": "د ورځې بندول"
+},
+"ترتیب": {
+"en": "Order",
+"ps": "ترتیب"
+},
+"تعداد": {
+"en": "Count",
+"ps": "شمېر"
+},
+"تعداد و جمع بنام/جمع هر ماژول به تفکیک ارز": {
+"en": "Count and debit/credit total per module and currency",
+"ps": "د هر ماډل شمېر او د حساب/جمع مجموعې د پیسو له مخې"
+},
+"تفاوت": {
+"en": "Difference",
+"ps": "توپیر"
+},
+"تفاوت دخل‌ها": {
+"en": "Balance difference",
+"ps": "د عاید توپیر"
+},
+"جستجو در شرح، حساب یا کاربر…": {
+"en": "Search description, account or user…",
+"ps": "په شرح، حساب یا کارن کې پلټنه…"
+},
+"جمع ماژول‌ها": {
+"en": "Module totals",
+"ps": "د ماډلونو مجموعه"
+},
+"حساب‌های بانکی": {
+"en": "Bank accounts",
+"ps": "بانکي حسابونه"
+},
+"حساب‌های صرافی": {
+"en": "Sarafi accounts",
+"ps": "د صرافي حسابونه"
+},
+"حساب‌های مصرف": {
+"en": "Expense accounts",
+"ps": "د لګښت حسابونه"
+},
+"خالص": {
+"en": "Net",
+"ps": "خالص"
+},
+"خلاصهٔ بستن روز، تفاوت دخل و جمع ماژول‌ها": {
+"en": "Daily close summary, balance difference and module totals",
+"ps": "د ورځې بندولو لنډیز، د عاید توپیر او د ماډلونو مجموعه"
+},
+"دخل آخر ماه": {
+"en": "Month-end balance",
+"ps": "د میاشتې پای عاید"
+},
+"دخل آغاز دوره": {
+"en": "Opening balance",
+"ps": "د دورې پیل عاید"
+},
+"دخل امروز = دخل دیروز + آمد − رفت.": {
+"en": "Today's balance = yesterday's balance + inflow − outflow.",
+"ps": "د نن عاید = د پرون عاید + راغل − تلل."
+},
+"دخل اول ماه": {
+"en": "Month-start balance",
+"ps": "د میاشتې پیل عاید"
+},
+"دخل شروع": {
+"en": "Opening balance",
+"ps": "پیل عاید"
+},
+"دخل فعلی": {
+"en": "Current balance",
+"ps": "اوسنی عاید"
+},
+"دخل و کیش": {
+"en": "Cash book",
+"ps": "عاید او کیش"
+},
+"دخل پایان دوره": {
+"en": "Closing balance",
+"ps": "د دورې پای عاید"
+},
+"در این بازه معامله‌ای نیست": {
+"en": "No transactions in this range",
+"ps": "په دې بازه کې معامله نشته"
+},
+"در این بازه معامله‌ای پیدا نشد": {
+"en": "No transaction found in this range",
+"ps": "په دې بازه کې معامله ونه موندل شوه"
+},
+"در این بازه پولی از صندوق خارج نشده است": {
+"en": "No money left the cash box in this range",
+"ps": "په دې بازه کې له صندوق څخه پیسې نه دي وتلې"
+},
+"در این بازه پولی وارد صندوق نشده است": {
+"en": "No money entered the cash box in this range",
+"ps": "په دې بازه کې صندوق ته پیسې نه دي راغلې"
+},
+"در دفتر معاملات روزنامچه همین انتخاب در نوار ابزار است و با تغییر آن پیش‌فرض ذخیره می‌شود. «فقط نقدها» معاملات با یک طرف صندوق/حساب شرکت را نشان می‌دهد.": {
+"en": "The same choice is in the Roznamcha transaction-ledger toolbar; changing it saves the default. “Cash only” shows transactions with the company cash box/account on one side.",
+"ps": "په روزنامچه دفتر معاملات کې همدا انتخاب په وسیلې پټه کې دی او په بدلولو سره یې پیلنی خوندي کیږي. «یوازې نغدي» هغه معاملې ښیي چې یوه خوا یې د شرکت صندوق/حساب وي."
+},
+"دفتر معاملات": {
+"en": "Transaction ledger",
+"ps": "د معاملاتو دفتر"
+},
+"رفت": {
+"en": "Outflow",
+"ps": "تلل"
+},
+"رفتی ثبت نشده": {
+"en": "No outflow recorded",
+"ps": "تلل نه دي ثبت شوي"
+},
+"رفت‌ها": {
+"en": "Outflows",
+"ps": "تلل"
+},
+"روزنامچه ۱ — دخل و کیش": {
+"en": "Roznamcha 1 — Cash book",
+"ps": "روزنامچه ۱ — عاید او کیش"
+},
+"روزنامچه ۲ — دفتر معاملات": {
+"en": "Roznamcha 2 — Transaction ledger",
+"ps": "روزنامچه ۲ — د معاملاتو دفتر"
+},
+"روزنامچه ۳ — بستن روز": {
+"en": "Roznamcha 3 — Day close",
+"ps": "روزنامچه ۳ — د ورځې بندول"
+},
+"روزنامچه — همه یا فقط نقد": {
+"en": "Roznamcha — all or cash only",
+"ps": "روزنامچه — ټول یا یوازې نغدي"
+},
+"شعبه و نمایندگی": {
+"en": "Branches and representatives",
+"ps": "څانګه او استازیتوب"
+},
+"شماره صفحه": {
+"en": "Page number",
+"ps": "د مخ شمېره"
+},
+"صفحهٔ آخر": {
+"en": "Last page",
+"ps": "وروستی مخ"
+},
+"صفحهٔ اول": {
+"en": "First page",
+"ps": "لومړی مخ"
+},
+"صفحهٔ بعد": {
+"en": "Next page",
+"ps": "بل مخ"
+},
+"صفحهٔ قبل": {
+"en": "Previous page",
+"ps": "پخوانی مخ"
+},
+"فقط نقدها": {
+"en": "Cash only",
+"ps": "یوازې نغدي"
+},
+"قید": {
+"en": "Entry",
+"ps": "قید"
+},
+"مشتریان (حقیقی و حکمی)": {
+"en": "Customers (individual and corporate)",
+"ps": "پیریدونکي (حقیقي او حکمي)"
+},
+"مشتریان موقت": {
+"en": "Temporary customers",
+"ps": "موقت پیریدونکي"
+},
+"منطق بستن روز:": {
+"en": "Day-close logic:",
+"ps": "د ورځې بندولو منطق:"
+},
+"موردی نیست": {
+"en": "None",
+"ps": "هیڅ مورد نشته"
+},
+"نرخ‌ها و ترتیب اسعار ذخیره شدند": {
+"en": "Rates and currency order saved",
+"ps": "نرخونه او د پیسو ترتیب خوندي شول"
+},
+"نقد": {
+"en": "Cash",
+"ps": "نغدي"
+},
+"همه معاملات یا فقط نقد": {
+"en": "All transactions or cash only",
+"ps": "ټولې معاملې یا یوازې نغدي"
+},
+"همهٔ معاملات روزنامه با فیلتر همه یا فقط نقد": {
+"en": "All journal transactions with all/cash-only filter",
+"ps": "ټولې د روزنامچه معاملې د ټولو/یوازې نغدي فلټر سره"
+},
+"پایین": {
+"en": "Down",
+"ps": "ښکته"
+},
+"پنج صفحه بعد": {
+"en": "Five pages forward",
+"ps": "پنځه مخونه وروسته"
+},
+"پنج صفحه قبل": {
+"en": "Five pages back",
+"ps": "پنځه مخونه پخوا"
+},
+"پول خارج شده از صندوق / حساب شرکت": {
+"en": "Money that left the company cash box/account",
+"ps": "هغه پیسې چې د شرکت له صندوق/حساب څخه وتلې"
+},
+"پول وارد شده به صندوق / حساب شرکت": {
+"en": "Money that entered the company cash box/account",
+"ps": "هغه پیسې چې د شرکت صندوق/حساب ته راغلې"
+},
+"پیش‌فرض دفتر معاملات؛ در خود روزنامچه هم قابل تغییر است": {
+"en": "Default for the transaction ledger; also changeable inside Roznamcha",
+"ps": "د معاملاتو دفتر لپاره پیلنی؛ په خود روزنامچه کې هم بدلیدلی شي"
+},
+"کاهش": {
+"en": "Decrease",
+"ps": "کموالی"
 }
 }

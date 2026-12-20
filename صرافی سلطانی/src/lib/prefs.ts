@@ -6,7 +6,7 @@ export type Density = "comfortable" | "compact";
 export type Digits = "latin" | "persian";
 export type Theme = "light" | "dark" | "contrast";
 
-export type RoznamchaFilter = "all" | "journal" | "hawala" | "exchange" | "transfer" | "expense" | "cheque";
+export type RoznamchaFilter = "all" | "cash";
 export type CalendarPref = CalendarKind;
 export type ClockPref = ClockKind;
 
@@ -21,6 +21,7 @@ export interface Prefs {
   timezone: string;
   zoom: number;
   roznamchaFilter: RoznamchaFilter;
+  currencyOrder: string[];
 }
 
 const KEY = "soltani.prefs.v1";
@@ -36,6 +37,7 @@ export const DEFAULT_PREFS: Prefs = {
   timezone: "Asia/Kabul",
   zoom: 100,
   roznamchaFilter: "all",
+  currencyOrder: [],
 };
 
 export function getPrefs(): Prefs {
@@ -49,7 +51,10 @@ export function getPrefs(): Prefs {
     if (merged.clock !== "12" && merged.clock !== "24") merged.clock = "24";
     if (!merged.timezone) merged.timezone = "Asia/Kabul";
     merged.zoom = Math.min(150, Math.max(60, Number(merged.zoom) || 100));
-    if (!["all", "journal", "hawala", "exchange", "transfer", "expense", "cheque"].includes(merged.roznamchaFilter)) merged.roznamchaFilter = "all";
+    if (!["all", "cash"].includes(merged.roznamchaFilter)) merged.roznamchaFilter = "all";
+    merged.currencyOrder = Array.isArray(merged.currencyOrder)
+      ? merged.currencyOrder.map((x) => String(x)).filter(Boolean)
+      : [];
     return merged;
   } catch {
     return { ...DEFAULT_PREFS };
@@ -80,11 +85,29 @@ export function applyPrefs(prefs: Prefs = getPrefs()): void {
   } catch { /* ignore */ }
 }
 
-/** ارز پیش‌فرض فرم‌ها: انتخاب کاربر، وگرنه ارز اصلی (is_high) */
+/** ارز پیش‌فرض فرم‌ها: انتخاب کاربر، وگرنه اولین ارز در ترتیب سفارشی */
 export function preferredCurrency(currencies: any[]): string {
   const p = getPrefs().defaultCurrency;
-  if (p && currencies.some((c) => c.uid === p)) return p;
-  return currencies.find((c) => c.is_high)?.uid || currencies[0]?.uid || "";
+  if (p && currencies.some((c) => c.uid === p && !isCurrencyHidden(c))) return p;
+  return currencies.find((c) => !isCurrencyHidden(c))?.uid || currencies[0]?.uid || "";
+}
+
+export function isCurrencyHidden(c: any): boolean {
+  return c?.is_hide === true || c?.is_hide === "yes" || c?.is_hide === 1 || c?.is_hide === "1";
+}
+
+/** ترتیب اسعار را در همهٔ صفحه‌ها یکسان می‌کند؛ ارزهای بدون ترتیب بعد از آن‌ها می‌آیند. */
+export function sortCurrencies<T extends { uid: string }>(list: T[], order?: string[]): T[] {
+  const rank = new Map((order ?? getPrefs().currencyOrder).map((uid, i) => [uid, i]));
+  return [...list].sort((a, b) => {
+    const ra = rank.has(a.uid) ? rank.get(a.uid)! : Number.MAX_SAFE_INTEGER;
+    const rb = rank.has(b.uid) ? rank.get(b.uid)! : Number.MAX_SAFE_INTEGER;
+    if (ra !== rb) return ra - rb;
+    const ha = (a as any).is_high === true || (a as any).is_high === "yes" ? 0 : 1;
+    const hb = (b as any).is_high === true || (b as any).is_high === "yes" ? 0 : 1;
+    if (ha !== hb) return ha - hb;
+    return Number((a as any).id ?? 0) - Number((b as any).id ?? 0);
+  });
 }
 
 

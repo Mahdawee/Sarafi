@@ -2,6 +2,7 @@ import React, { createContext, useCallback, useContext, useEffect, useState } fr
 import { all, first } from "../db/database";
 import { clearCompanyCache, clearCurrencyCache, currencies as loadCurrencies, getCompany } from "../db/accounting";
 import { getSession, type SessionUser } from "./session";
+import { sortCurrencies } from "../lib/prefs";
 
 interface AppState {
   user: SessionUser | null;
@@ -30,7 +31,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       clearCurrencyCache();
       const c = await getCompany();
       setCompany(c);
-      setCurrencies(await loadCurrencies());
+      setCurrencies(sortCurrencies(await loadCurrencies()));
       const b = await first<any>(`SELECT uid, name FROM branches ORDER BY central DESC, id LIMIT 1`);
       if (b) { setBranchName(String(b.name || "شعبهٔ مرکزی")); setBranchId(String(b.uid || "")); }
     } catch (e) { console.error(e); }
@@ -55,9 +56,9 @@ export function useApp(): AppState {
 }
 
 /** مشتری‌ها برای انتخاب‌گرها (کش‌شده در هر رندر صفحه) */
-export async function loadCustomersForPicker(limit = 5000): Promise<any[]> {
+export async function loadCustomersForPicker(limit = 100000): Promise<any[]> {
   const rows = await all<any>(
-    `SELECT uid, firstname, lastname, account, type, is_safe_equalance, built_in,
+    `SELECT uid, firstname, lastname, phone, whatsapp, account, type, is_safe_equalance, built_in,
             TRIM(COALESCE(firstname,'') || ' ' || COALESCE(lastname,'')) AS name_full
      FROM customers
      ORDER BY (built_in='yes') DESC, id DESC LIMIT ?`,

@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { CircleDollarSign, Plus, Save } from "lucide-react";
+import { ChevronDown, ChevronUp, CircleDollarSign, Plus, Save } from "lucide-react";
 import { useApp } from "../state/app";
 import { useAsync } from "../lib/hooks";
 import { all, run } from "../db/database";
@@ -8,6 +8,7 @@ import { clearCurrencyCache } from "../db/accounting";
 import { insertRow, nowSql, uid, updateRow } from "../db/util";
 import { Field, Loading, Modal, PageHead, useToast } from "../components/ui";
 import { num } from "../lib/format";
+import { getPrefs, savePrefs, sortCurrencies } from "../lib/prefs";
 
 export default function Currencies() {
   const { revision, refresh } = useApp();
@@ -19,9 +20,20 @@ export default function Currencies() {
   const ratesOnly = params.get("tab") === "rates";
 
   const { data, loading, reload } = useAsync(() => all<any>(`SELECT * FROM currencies ORDER BY is_high DESC, id`), [revision]);
-  useEffect(() => { if (data) setRows(data.map((r) => ({ ...r }))); }, [data]);
+  useEffect(() => {
+    if (data) setRows(sortCurrencies(data.map((r) => ({ ...r })), getPrefs().currencyOrder));
+  }, [data]);
 
   const set = (i: number, k: string, v: any) => setRows((rs) => rs.map((r, idx) => idx === i ? { ...r, [k]: v } : r));
+  function move(i: number, delta: number) {
+    const j = i + delta;
+    if (j < 0 || j >= rows.length) return;
+    setRows((rs) => {
+      const next = [...rs];
+      [next[i], next[j]] = [next[j], next[i]];
+      return next;
+    });
+  }
 
   async function saveAll() {
     setBusy(true);
@@ -33,8 +45,9 @@ export default function Currencies() {
           balancesheet_rate: String(r.balancesheet_rate), max_limit: r.max_limit == null ? null : String(r.max_limit),
         });
       }
+      savePrefs({ currencyOrder: rows.map((r) => String(r.uid)) });
       clearCurrencyCache(); refresh();
-      toast.push("نرخ‌ها ذخیره شدند"); reload();
+      toast.push("نرخ‌ها و ترتیب اسعار ذخیره شدند"); reload();
     } catch (e: any) { toast.push(String(e?.message || e), "error"); } finally { setBusy(false); }
   }
 
@@ -72,6 +85,7 @@ export default function Currencies() {
           قرارداد نرخ: ارزهای «بالاتر از دالر» (مثل یورو) — نرخ = ارزش یک واحد به دالر و در محاسبه ضرب می‌شود.
           ارزهای پایین‌تر (افغانی، کلدار) — نرخ = تعداد واحد در یک دالر و تقسیم می‌شود.
           نرخ ترازنامه برای محاسبهٔ ارزش دفتری استفاده می‌گردد.
+          <b style={{ display: "block", marginTop: 4 }}>با فلش‌های «ترتیب» جای ارزها را عوض کنید؛ همان ترتیب در همهٔ فرم‌ها، فیلترها و گزارش‌ها اعمال می‌شود.</b>
         </div>
       </div>
 
@@ -81,14 +95,20 @@ export default function Currencies() {
             <table className="tbl">
               <thead>
                 <tr>
-                  <th style={{ width: 48 }}>شماره</th><th>نام ارز</th><th>علامت</th><th className="ltr">حداکثر حد</th><th>بالاتر از دالر</th><th>افغانی</th>
+                  <th style={{ width: 86 }}>ترتیب</th><th>نام ارز</th><th>علامت</th><th className="ltr">حداکثر حد</th><th>بالاتر از دالر</th><th>افغانی</th>
                   <th className="ltr">نرخ دالر</th><th className="ltr">نرخ دفتر</th><th className="ltr">نرخ ترازنامه</th><th>پنهان</th><th>ثبت‌کننده</th>
                 </tr>
               </thead>
               <tbody>
                 {rows.map((r, i) => (
                   <tr key={r.uid}>
-                    <td>{i + 1}</td>
+                    <td>
+                      <div className="tbl-act" style={{ justifyContent: "center" }}>
+                        <button type="button" className="act" title="بالا" disabled={i === 0} onClick={() => move(i, -1)}><ChevronUp /></button>
+                        <span style={{ fontSize: 10.5, color: "var(--muted)", minWidth: 14 }}>{i + 1}</span>
+                        <button type="button" className="act" title="پایین" disabled={i === rows.length - 1} onClick={() => move(i, 1)}><ChevronDown /></button>
+                      </div>
+                    </td>
                     <td><b>{r.name}</b></td>
                     <td><input className="input ltr" style={{ width: 80, height: 30 }} value={r.symbol || ""} onChange={(e) => set(i, "symbol", e.target.value)} /></td>
                     <td><input className="input ltr" style={{ width: 90, height: 30 }} value={r.max_limit || ""} onChange={(e) => set(i, "max_limit", e.target.value)} /></td>

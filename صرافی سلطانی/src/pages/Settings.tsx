@@ -183,21 +183,16 @@ function GeneralTab() {
       </div>
 
       <div className="card" style={{ gridColumn: "1 / -1" }}>
-        <div className="card-head"><div><h3>روزنامچه</h3><div className="sub">فیلتر پیش‌فرض روزنامچه؛ در خود روزنامچه هم قابل تغییر است</div></div></div>
+        <div className="card-head"><div><h3>روزنامچه — همه یا فقط نقد</h3><div className="sub">پیش‌فرض دفتر معاملات؛ در خود روزنامچه هم قابل تغییر است</div></div></div>
         <div className="card-body">
           <div className="grid grid-3" style={{ alignItems: "end" }}>
             <div className="field"><label>نمایش پیش‌فرض</label>
               <select className="select" value={prefs.roznamchaFilter} onChange={(e) => update({ roznamchaFilter: e.target.value as any })}>
                 <option value="all">همه معاملات</option>
-                <option value="hawala">فقط حواله‌ها</option>
-                <option value="journal">فقط ژورنال</option>
-                <option value="exchange">فقط تبادله</option>
-                <option value="transfer">فقط انتقالات</option>
-                <option value="expense">فقط مصارف</option>
-                <option value="cheque">فقط چک‌ها</option>
+                <option value="cash">فقط نقدها</option>
               </select>
             </div>
-            <div className="muted-note" style={{ gridColumn: "span 2" }}>در روزنامچه هم همین فیلتر در نوار ابزار قرار دارد و با تغییر آن، پیش‌فرض ذخیره می‌شود.</div>
+            <div className="muted-note" style={{ gridColumn: "span 2" }}>در دفتر معاملات روزنامچه همین انتخاب در نوار ابزار است و با تغییر آن پیش‌فرض ذخیره می‌شود. «فقط نقدها» معاملات با یک طرف صندوق/حساب شرکت را نشان می‌دهد.</div>
           </div>
         </div>
       </div>

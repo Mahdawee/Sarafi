@@ -22,16 +22,26 @@ function customerTypes() {
   ];
 }
 
+const FILTER_TYPES = [
+  { value: "customer", label: "مشتریان (حقیقی و حکمی)" },
+  { value: "temporary", label: "مشتریان موقت" },
+  { value: "sarafy", label: "حساب‌های صرافی" },
+  { value: "bank", label: "حساب‌های بانکی" },
+  { value: "branch", label: "شعبه و نمایندگی" },
+  { value: "employee", label: "کارمندان" },
+  { value: "expense", label: "حساب‌های مصرف" },
+];
+
 export default function Customers() {
   const TYPES = customerTypes();
   const { revision, refresh, company } = useApp();
   const toast = useToast();
   const navigate = useNavigate();
-  const [params] = useSearchParams();
+  const [params, setParams] = useSearchParams();
+  const initialType = params.get("type") || (params.get("temp") === "1" ? "temporary" : "");
   const [q, setQ] = useState(params.get("q") || "");
   const dq = useDebounced(q);
-  const [type, setType] = useState(params.get("type") || "");
-  const [temp, setTemp] = useState(params.get("temp") === "1");
+  const [type, setType] = useState(initialType);
   const [page, setPage] = useState(1);
   const tableScope = useRef<HTMLDivElement>(null);
   const colLabels = ["#", "نام", "نام خانوادگی", "موبایل", "حساب", "آدرس", "استیتمنت", "اسکان شعبت", "By", "عمل"];
@@ -41,11 +51,23 @@ export default function Customers() {
 
   useEffect(() => { if (params.get("q")) { setQ(params.get("q")!); setPage(1); } }, [params]);
   useEffect(() => { if (params.get("new") === "1") setOpen(true); }, [params]);
-  useEffect(() => { setType(params.get("type") || ""); setTemp(params.get("temp") === "1"); }, [params]);
+  useEffect(() => {
+    setType(params.get("type") || (params.get("temp") === "1" ? "temporary" : ""));
+    setPage(1);
+  }, [params]);
+
+  function changeType(v: string) {
+    setType(v);
+    setPage(1);
+    const next = new URLSearchParams(params);
+    if (v) next.set("type", v); else next.delete("type");
+    next.delete("temp");
+    setParams(next, { replace: true });
+  }
 
   const { data, loading, error, reload } = useAsync(
-    () => customerList({ q: dq, type, temp, page, pageSize: 25 }),
-    [dq, type, temp, page, revision]
+    () => customerList({ q: dq, type, page, pageSize: 25 }),
+    [dq, type, page, revision]
   );
   const sorted = useSortable<any>(data?.rows || []);
 
@@ -56,13 +78,13 @@ export default function Customers() {
       <div className="card">
         <div className="toolbar">
           <SearchInput value={q} onChange={(v) => { setQ(v); setPage(1); }} placeholder="نام، شماره حساب، تلیفون یا کد مشتری…" style={{ flex: 1, minWidth: 220 }} />
-          <select className="select" value={type} onChange={(e) => { setType(e.target.value); setPage(1); }} style={{ width: 170 }}>
+          <select className="select" value={type} onChange={(e) => changeType(e.target.value)} style={{ width: 210 }}>
             <option value="">همه انواع حساب</option>
-            {TYPES.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
+            {FILTER_TYPES.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
           </select>
           <ColumnMenu labels={colLabels} hidden={cols.hidden} onToggle={cols.toggle} onReset={cols.reset} />
           <ExportTools scopeRef={tableScope} filename="customers" title="مشتریان" />
-          {(q || type) && <button className="btn btn-sm btn-ghost" onClick={() => { setQ(""); setType(""); setPage(1); }}><X size={13} /> پاک کردن</button>}
+          {(q || type) && <button className="btn btn-sm btn-ghost" onClick={() => { setQ(""); changeType(""); }}><X size={13} /> پاک کردن</button>}
           <div style={{ marginRight: "auto", fontSize: 10.5, color: "var(--muted-2)" }}>مانده‌ها به دالر معادل‌سازی شده‌اند</div>
         </div>
         {error && <ErrorBox error={error} onRetry={reload} />}

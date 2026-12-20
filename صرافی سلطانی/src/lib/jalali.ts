@@ -98,9 +98,14 @@ export function todayJalali(): string {
   return formatCalendarDate(todayIso());
 }
 
-/** اولین/آخرین روز ماه جاری (بر اساس تقویم انتخاب‌شده) به شکل YYYY-MM-DD میلادی */
-export function monthRange(_d = new Date()): [string, string] {
-  return calendarMonthRange();
+/** اولین/آخرین روز ماهِ تاریخ داده‌شده (بر اساس تقویم انتخاب‌شده) به شکل YYYY-MM-DD میلادی */
+export function monthRange(d: Date | string = new Date()): [string, string] {
+  const iso = typeof d === "string" ? d.slice(0, 10) : `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  const t = isoToCalendar(iso) || todayCalendar();
+  return [
+    calendarToIso({ y: t.y, m: t.m, d: 1 }),
+    calendarToIso({ y: t.y, m: t.m, d: monthLength(t.y, t.m) }),
+  ];
 }
 
 export function addDays(iso: string, days: number): string {

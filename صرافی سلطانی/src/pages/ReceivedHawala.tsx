@@ -39,6 +39,13 @@ export default function ReceivedHawala() {
   const tableScope = useRef<HTMLDivElement>(null);
   const colLabels = ["#", "تاریخ", "تاریخ پاس", "نمبر حواله", "فرستنده", "گیرنده", "از کانال", "به کانال", "ولایت", "مبلغ", "نرخ", "مبلغ تبادله", "تذکره", "موبایل", "سند", "حوالهٔ ارسالی", "وضعیت", "انتقال", "به حساب", "کمیشن کانال", "کمیشن شعبه", "کمیشن پاس", "ثبت‌کننده", "عملیات"];
   const cols = useColumnVisibility("rec-hawala");
+  // ستون‌های پنهان نباید colspanهای جمع پایین جدول را به‌هم بریزند
+  const footSpan = (from: number, to: number, content: any = "", cls?: string, style?: any) => {
+    const n = Array.from({ length: to - from + 1 }, (_, k) => from + k).filter((i) => !cols.hidden.includes(i)).length;
+    return n ? <td colSpan={n} className={cls} style={style}>{content}</td> : null;
+  };
+  const footCell = (i: number, content: any, cls?: string, style?: any) =>
+    cols.hidden.includes(i) ? null : <td className={cls} style={style}>{content}</td>;
 
   useEffect(() => { loadCustomersForPicker().then(setCustomers); }, [revision]);
   const { data, loading, error, reload } = useAsync(
@@ -122,7 +129,7 @@ export default function ReceivedHawala() {
             <ColumnHider scopeRef={tableScope} hidden={cols.hidden} />
             <div className="table-wrap" ref={tableScope}>
               {data.rows.length ? (
-                <table className="tbl">
+                <table className="tbl tbl-hawala">
                   <thead>
                     <tr>
                       <th style={{ width: 42 }}>#</th>
@@ -144,7 +151,7 @@ export default function ReceivedHawala() {
                       <SortTh label="کمیشن شعبه" col="debit_commission" sort={sorted.sort} onSort={sorted.toggle} className="ltr" />
                       <SortTh label="کمیشن پاس" col="pass_commission" sort={sorted.sort} onSort={sorted.toggle} className="ltr" />
                       <SortTh label="ثبت‌کننده" col="user_name" sort={sorted.sort} onSort={sorted.toggle} />
-                      <th style={{ width: 124 }}>عملیات</th>
+                      <th style={{ width: 104 }}>عملیات</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -190,15 +197,15 @@ export default function ReceivedHawala() {
                   </tbody>
                   <tfoot>
                     <tr>
-                      <td colSpan={9} style={{ fontWeight: 900 }}>جمله</td>
-                      <td className="ltr" style={{ fontWeight: 900 }}>{fmt(data.rows.reduce((a: number, r: any) => a + num(r.rec_amount), 0))}</td>
-                      <td />
-                      <td className="ltr" style={{ fontWeight: 900 }}>{fmt(data.rows.reduce((a: number, r: any) => a + num(r.send_amount), 0))}</td>
-                      <td colSpan={7} />
-                      <td className="ltr" style={{ fontWeight: 900 }}>{fmt(data.rows.reduce((a: number, r: any) => a + num(r.credit_commission), 0))}</td>
-                      <td className="ltr" style={{ fontWeight: 900 }}>{fmt(data.rows.reduce((a: number, r: any) => a + num(r.debit_commission), 0))}</td>
-                      <td className="ltr" style={{ fontWeight: 900 }}>{fmt(data.rows.reduce((a: number, r: any) => a + num(r.pass_commission), 0))}</td>
-                      <td colSpan={2} />
+                      {footSpan(0, 8, "جمله", undefined, { fontWeight: 900 })}
+                      {footCell(9, fmt(data.rows.reduce((a: number, r: any) => a + num(r.rec_amount), 0)), "ltr", { fontWeight: 900 })}
+                      {footSpan(10, 10)}
+                      {footCell(11, fmt(data.rows.reduce((a: number, r: any) => a + num(r.send_amount), 0)), "ltr", { fontWeight: 900 })}
+                      {footSpan(12, 18)}
+                      {footCell(19, fmt(data.rows.reduce((a: number, r: any) => a + num(r.credit_commission), 0)), "ltr", { fontWeight: 900 })}
+                      {footCell(20, fmt(data.rows.reduce((a: number, r: any) => a + num(r.debit_commission), 0)), "ltr", { fontWeight: 900 })}
+                      {footCell(21, fmt(data.rows.reduce((a: number, r: any) => a + num(r.pass_commission), 0)), "ltr", { fontWeight: 900 })}
+                      {footSpan(22, 23)}
                     </tr>
                   </tfoot>
                 </table>

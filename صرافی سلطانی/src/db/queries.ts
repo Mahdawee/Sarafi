@@ -224,10 +224,14 @@ export async function customerList(opts: { q?: string; type?: string; temp?: boo
   const params: any[] = [];
   if (opts.q) {
     const like = `%${opts.q}%`;
-    where.push(`(c.firstname LIKE ? OR c.lastname LIKE ? OR c.phone LIKE ? OR CAST(c.account AS TEXT) LIKE ? OR c.uid LIKE ? OR c.business_name LIKE ?)`);
-    params.push(like, like, like, like, like, like);
+    where.push(`(c.firstname LIKE ? OR c.lastname LIKE ? OR (COALESCE(c.firstname,'') || ' ' || COALESCE(c.lastname,'')) LIKE ? OR c.phone LIKE ? OR c.whatsapp LIKE ? OR c.email LIKE ? OR CAST(c.account AS TEXT) LIKE ? OR c.uid LIKE ? OR c.business_name LIKE ? OR c.tazkira LIKE ?)`);
+    params.push(like, like, like, like, like, like, like, like, like, like);
   }
-  if (opts.type) { where.push(`c.type=?`); params.push(opts.type); }
+  if (opts.type === "temporary") where.push(`c.is_temporary='yes'`);
+  else if (opts.type === "customer") { where.push(`COALESCE(c.type,'') IN ('customer','general','hakiki','hokmy','')`); }
+  else if (opts.type === "sarafy") { where.push(`COALESCE(c.type,'') IN ('sarafy','sarafi')`); }
+  else if (opts.type === "branch") { where.push(`COALESCE(c.type,'') IN ('branch','rep')`); }
+  else if (opts.type) { where.push(`c.type=?`); params.push(opts.type); }
   if (opts.temp) where.push(`c.is_temporary='yes'`);
   const w = where.join(" AND ");
   const total = Number(await scalar<number>(`SELECT COUNT(*) FROM customers c WHERE ${w}`, params) ?? 0);
@@ -287,10 +291,13 @@ export async function trialBalance(opts: { from?: string; to?: string } = {}) {
   );
   const cs = await currencies();
   const cmap = new Map(cs.map((c) => [c.uid, c]));
-  return rows.map((r) => {
-    const c = cmap.get(String(r.currency));
-    return { ...r, d: toNum(r.d), c: toNum(r.c), usd_d: toUsd(toNum(r.d), c), usd_c: toUsd(toNum(r.c), c), cur: c };
-  });
+  const rank = new Map(cs.map((c, i) => [c.uid, i]));
+  return rows
+    .map((r) => {
+      const c = cmap.get(String(r.currency));
+      return { ...r, d: toNum(r.d), c: toNum(r.c), usd_d: toUsd(toNum(r.d), c), usd_c: toUsd(toNum(r.c), c), cur: c };
+    })
+    .sort((a, b) => (rank.get(String(a.currency)) ?? 999) - (rank.get(String(b.currency)) ?? 999));
 }
 
 export async function moduleTotals(from?: string, to?: string) {

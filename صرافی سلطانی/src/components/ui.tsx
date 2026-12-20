@@ -1,7 +1,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import {
-  AlertTriangle, CalendarDays, Check, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, Inbox, Info,
+  AlertTriangle, CalendarDays, Check, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, Inbox, Info,
   Loader2, Search, X, XCircle,
 } from "lucide-react";
 import {
@@ -329,19 +329,43 @@ export function ErrorBox({ error, onRetry }: { error: string; onRetry?: () => vo
 export function Pagination({ page, pages, total, onPage, label = "ردیف" }: {
   page: number; pages: number; total: number; onPage: (p: number) => void; label?: string;
 }) {
+  const last = Math.max(1, pages);
+  const current = Math.min(last, Math.max(1, page));
+  const [jump, setJump] = useState("");
   const list: number[] = [];
-  const start = Math.max(1, page - 2);
-  const end = Math.min(pages, start + 4);
+  let start = Math.max(1, current - 2);
+  let end = Math.min(last, start + 4);
+  start = Math.max(1, end - 4);
   for (let i = start; i <= end; i++) list.push(i);
+  const go = (p: number) => onPage(Math.min(last, Math.max(1, p)));
+  function submitJump() {
+    const n = Number(jump.replace(/[^0-9]/g, ""));
+    if (n) go(n);
+    setJump("");
+  }
   return (
     <div className="pagination">
-      <span>{total.toLocaleString("fa-AF")} {label}</span>
+      <span className="pager-info">
+        {total.toLocaleString("fa-AF")} {label} · صفحه {current.toLocaleString("fa-AF")} از {last.toLocaleString("fa-AF")}
+      </span>
       <div className="grow" />
-      <button onClick={() => onPage(page - 1)} disabled={page <= 1}><ChevronRight size={14} /></button>
+      <button type="button" title="صفحهٔ اول" aria-label="صفحهٔ اول" onClick={() => go(1)} disabled={current <= 1}><ChevronsRight size={14} /></button>
+      <button type="button" className="page-step" title="پنج صفحه قبل" aria-label="پنج صفحه قبل" onClick={() => go(current - 5)} disabled={current <= 1}>−۵</button>
+      <button type="button" title="صفحهٔ قبل" aria-label="صفحهٔ قبل" onClick={() => go(current - 1)} disabled={current <= 1}><ChevronRight size={14} /></button>
       {list.map((p) => (
-        <button key={p} className={p === page ? "active" : ""} onClick={() => onPage(p)}>{p.toLocaleString("fa-AF")}</button>
+        <button key={p} type="button" className={p === current ? "active" : ""} onClick={() => go(p)}>{p.toLocaleString("fa-AF")}</button>
       ))}
-      <button onClick={() => onPage(page + 1)} disabled={page >= pages}><ChevronLeft size={14} /></button>
+      <button type="button" title="صفحهٔ بعد" aria-label="صفحهٔ بعد" onClick={() => go(current + 1)} disabled={current >= last}><ChevronLeft size={14} /></button>
+      <button type="button" className="page-step" title="پنج صفحه بعد" aria-label="پنج صفحه بعد" onClick={() => go(current + 5)} disabled={current >= last}>+۵</button>
+      <button type="button" title="صفحهٔ آخر" aria-label="صفحهٔ آخر" onClick={() => go(last)} disabled={current >= last}><ChevronsLeft size={14} /></button>
+      {last > 7 && (
+        <label className="page-jump">
+          برو به
+          <input value={jump} inputMode="numeric" onChange={(e) => setJump(e.target.value)}
+            onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); submitJump(); } }}
+            onBlur={submitJump} aria-label="شماره صفحه" />
+        </label>
+      )}
     </div>
   );
 }
@@ -559,8 +583,13 @@ export function CustomerPicker({
   const filtered = customers.filter((c) => {
     if (!needle) return true;
     const label = (c.name_full || `${c.firstname ?? ""} ${c.lastname ?? ""}`).toLowerCase();
-    return label.includes(needle) || String(c.account ?? "").toLowerCase().includes(needle);
-  }).slice(0, 50);
+    return label.includes(needle)
+      || String(c.account ?? "").toLowerCase().includes(needle)
+      || String(c.phone ?? "").includes(needle)
+      || String(c.whatsapp ?? "").includes(needle)
+      || String(c.uid ?? "").toLowerCase().includes(needle)
+      || String(c.type_label ?? "").toLowerCase().includes(needle);
+  });
 
   useEffect(() => { setActive(0); }, [needle, open]);
   useEffect(() => {
