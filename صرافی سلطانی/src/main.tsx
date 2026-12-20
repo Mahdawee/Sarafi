@@ -3,7 +3,7 @@ import ReactDOM from "react-dom/client";
 import App from "./App";
 import { initI18n } from "./i18n/runtime";
 import "./styles/app.css";
-import "./styles/mastersoft.css";
+import "./styles/theme.css";
 
 initI18n();
 

@@ -473,7 +473,7 @@ export default function Reports() {
               <div className="grid grid-3" style={{ marginBottom: 16 }}>
                 <div className="stat"><div className="label">عواید کمیشن</div><div className="value" dir="ltr">${fmt(data.commissionUSD)}</div><div className="foot">کمیشن حواله‌ها و انتقالات</div></div>
                 <div className="stat"><div className="label">مصارف</div><div className="value" dir="ltr">${fmt(data.expenses)}</div><div className="foot">{data.counts.expenses} قید مصرف</div></div>
-                <div className="stat hero"><div className="label">سود / زیان خالص</div><div className="value" dir="ltr" style={{ color: netProfitAfterTax >= 0 ? "#f7e2b0" : "#ffb4a8" }}>${fmt(Math.abs(netProfitAfterTax))}</div><div className="foot">{netProfitAfterTax >= 0 ? "سود دوره" : "زیان دوره"}</div></div>
+                <div className="stat hero"><div className="label">سود / زیان خالص</div><div className="value" dir="ltr" style={{ color: netProfitAfterTax >= 0 ? "#c7d2fe" : "#fca5a5" }}>${fmt(Math.abs(netProfitAfterTax))}</div><div className="foot">{netProfitAfterTax >= 0 ? "سود دوره" : "زیان دوره"}</div></div>
               </div>
               <div className="card">
                 <div className="card-head"><h3>صورت سود و زیان</h3></div>

@@ -72,7 +72,7 @@ it("صفحهٔ اصلی و داشبورد رندر می‌شود", async () => {
 
 it("همهٔ صفحات بدون خطا باز می‌شوند", async () => {
   const routes = ["#/journal", "#/sent", "#/received", "#/exchange", "#/transactions", "#/customers", "#/customers/new",
-    "#/cheques", "#/expenses", "#/accounts", "#/currencies", "#/branches", "#/users", "#/activity",
+    "#/cheques", "#/expenses", "#/accounts", "#/currencies", "#/activity",
     "#/roznamcha", "#/reports", "#/settings",
     "#/reports?tab=statement", "#/reports?tab=dollar", "#/reports?tab=branches",
     "#/reports?tab=mashkok", "#/reports?tab=hawala", "#/reports?tab=daily"];
@@ -137,7 +137,7 @@ it("زبان رابط کاربری از نوار بالا به انگلیسی و
   await go("#/reports");
   expect(document.body.textContent || "").toContain(t("ترازنامه عمومی"));
   await go("#/settings");
-  expect(document.body.textContent || "").toContain(t("تنظیمات و بکاپ"));
+  expect(document.body.textContent || "").toContain(t("تنظیمات"));
   await go("#/customers");
   expect(document.body.textContent || "").toContain(t("لیست مشتریان"));
 

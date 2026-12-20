@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64" role="img" aria-label="صرافی سلطانی">
+  <defs>
+    <linearGradient id="g" x1="8" y1="4" x2="58" y2="62" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#6366F1"/>
+      <stop offset="1" stop-color="#4338CA"/>
+    </linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="17" fill="url(#g)"/>
+  <path d="M41 22.5c0-4.6-4-7.7-9-7.7s-9 3.1-9 7.7 4 6.6 9 7.8 9 3.2 9 7.9-4 7.8-9 7.8-9-3.1-9-7.8"
+        fill="none" stroke="#fff" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="41.5" cy="44" r="2.4" fill="#C7D2FE"/>
+</svg>

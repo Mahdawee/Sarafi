@@ -353,12 +353,15 @@ export function CustomerPicker({
 export function Logo({ size = 40 }: { size?: number }) {
   return (
     <svg width={size} height={size} viewBox="0 0 64 64" fill="none" aria-hidden="true">
-      <rect width="64" height="64" rx="12" fill="#181c32" />
-      <rect x="1" y="1" width="62" height="62" rx="11" stroke="#1bc5bd" strokeOpacity=".75" />
-      <path d="M17 44c0-9.5 6.7-15 15-15s15 5.5 15 15" stroke="#1bc5bd" strokeWidth="3.4" strokeLinecap="round" />
-      <path d="M22 24h20M22 17h20" stroke="#ffffff" strokeWidth="3.4" strokeLinecap="round" />
-      <path d="M32 44v10" stroke="#1bc5bd" strokeWidth="3.4" strokeLinecap="round" />
-      <circle cx="32" cy="32" r="2.3" fill="#ffffff" />
+      <defs>
+        <linearGradient id="soltani-logo" x1="8" y1="4" x2="58" y2="62" gradientUnits="userSpaceOnUse">
+          <stop stopColor="#6366F1" />
+          <stop offset="1" stopColor="#4338CA" />
+        </linearGradient>
+      </defs>
+      <rect width="64" height="64" rx="17" fill="url(#soltani-logo)" />
+      <path d="M41 22.5c0-4.6-4-7.7-9-7.7s-9 3.1-9 7.7 4 6.6 9 7.8 9 3.2 9 7.9-4 7.8-9 7.8-9-3.1-9-7.8" stroke="#ffffff" strokeWidth="4.2" strokeLinecap="round" strokeLinejoin="round" />
+      <circle cx="41.5" cy="44" r="2.4" fill="#C7D2FE" />
     </svg>
   );
 }

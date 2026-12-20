@@ -3778,5 +3778,141 @@
 "— جمع روز": {
 "en": "— daily total",
 "ps": "— ورځنی ټول"
+},
+"اطلاعات برنامه": {
+"en": "App information",
+"ps": "د اپلیکیشن معلومات"
+},
+"انتخاب حساب…": {
+"en": "Select account…",
+"ps": "حساب وټاکئ…"
+},
+"انتخاب نشده": {
+"en": "Not selected",
+"ps": "نه دی ټاکل شوی"
+},
+"انتخاب‌شده": {
+"en": "Selected",
+"ps": "ټاکل شوی"
+},
+"این گزینه تعیین می‌کند روزنامچه در شروع کار چه سندهایی را نشان دهد. از خود صفحهٔ روزنامچه هم قابل تغییر است.": {
+"en": "This option sets which records the daybook shows by default. It can also be changed from the daybook page itself.",
+"ps": "دا انتخاب ټاکي چې ورځنیز په پیل کې کوم اسناد وښیي. دا د ورځنیز له پاڼې هم بدلېدای شي."
+},
+"برای ادامه، نام کاربری و رمز عبور خود را وارد کنید": {
+"en": "Enter your username and password to continue",
+"ps": "د دوام لپاره خپل کارن‌نوم او پټ‌نوم ولیکئ"
+},
+"ترجیحات پرکاربرد": {
+"en": "Common preferences",
+"ps": "عامې غوره‌تیاوې"
+},
+"تغییر فوری زبان و جهت صفحه": {
+"en": "Change the language and page direction instantly",
+"ps": "ژبه او د پاڼې لوری سمدلاسه بدل کړئ"
+},
+"تنظیمات برنامه": {
+"en": "App settings",
+"ps": "د اپلیکیشن تنظیمات"
+},
+"تنظیمات ذخیره شد": {
+"en": "Settings saved",
+"ps": "تنظیمات خوندي شول"
+},
+"ثبت سریع": {
+"en": "Quick entry",
+"ps": "چټک ثبت"
+},
+"حساب هزینه ذخیره شد": {
+"en": "Expense account saved",
+"ps": "د لګښت حساب خوندي شو"
+},
+"حسابی که مصارف از آن پرداخت می‌شود": {
+"en": "The account expenses are paid from",
+"ps": "هغه حساب چې لګښتونه ترې ورکول کېږي"
+},
+"حساب‌ها، حواله‌ها، اسعار و گزارش‌ها — همه در یک جای امن و کاملاً آفلاین.": {
+"en": "Accounts, hawalas, currencies and reports — all in one safe, fully offline place.",
+"ps": "حسابونه، حوالې، اسعار او راپورونه — ټول په یو خوندي او په بشپړه توګه آفلاین ځای کې."
+},
+"دری، پښتو یا English": {
+"en": "Dari, Pashto or English",
+"ps": "دري، پښتو یا انګلیسي"
+},
+"دسکتاپ (SQLite)": {
+"en": "Desktop (SQLite)",
+"ps": "ډیسکټاپ (SQLite)"
+},
+"دقیق، سریع و آرام.": {
+"en": "Precise, fast and calm.",
+"ps": "دقیق، چټک او آرام."
+},
+"زبان برنامه": {
+"en": "App language",
+"ps": "د اپلیکیشن ژبه"
+},
+"زبان و حساب هزینه": {
+"en": "Language and expense account",
+"ps": "ژبه او د لګښت حساب"
+},
+"سامانه مدیریت صرافی": {
+"en": "Exchange management system",
+"ps": "د صرافي مدیریت سیستم"
+},
+"سندهای پیش‌فرض صفحهٔ روزنامچه": {
+"en": "Default records for the daybook page",
+"ps": "د ورځنیز پاڼې لپاره اصلي اسناد"
+},
+"ظاهر، زبان و ترجیحات برنامه": {
+"en": "Appearance, language and app preferences",
+"ps": "ښکارېدل، ژبه او غوره‌تیاوې"
+},
+"فقط نقد": {
+"en": "Cash only",
+"ps": "یوازې نغدي"
+},
+"متن دری مرجع است و هر عبارت به‌صورت خودکار به پشتو و انگلیسی ترجمه می‌شود.\n            تغییر زبان فوری است، جهت صفحه (RTL/LTR) خودکار عوض می‌شود و انتخاب شما روی همین دستگاه ذخیره می‌ماند.": {
+"en": "Dari is the source language and every phrase is translated automatically to Pashto and English. Language changes instantly, page direction (RTL/LTR) switches automatically, and your choice stays saved on this device.",
+"ps": "دري اصلي ژبه ده او هره جمله په اتوماتیک ډول پښتو او انګلیسي ته ژباړل کېږي. ژبه سمدلاسه بدلېږي، د پاڼې لوری (RTL/LTR) په اتوماتیک ډول بدلېږي او ستاسو انتخاب په همدې وسیله کې خوندي پاتې کېږي."
+},
+"مدیریت حرفه‌ای صرافی": {
+"en": "Professional exchange management",
+"ps": "مسلکي صرافي مدیریت"
+},
+"مرورگر (IndexedDB)": {
+"en": "Browser (IndexedDB)",
+"ps": "براوزر (IndexedDB)"
+},
+"مشاهدهٔ دفتر روزانه": {
+"en": "View the daily ledger",
+"ps": "ورځنی دفتر وګورئ"
+},
+"منو": {
+"en": "Menu",
+"ps": "مینو"
+},
+"نسخهٔ ۱.۰ · داده‌ها فقط روی دستگاه شما": {
+"en": "Version 1.0 · Data stays on your device",
+"ps": "نسخه ۱.۰ · معلومات یوازې ستاسو په وسیله کې"
+},
+"نمایش روزنامچه": {
+"en": "Daybook display",
+"ps": "د ورځنیز ښکارېدل"
+},
+"همهٔ اسناد": {
+"en": "All records",
+"ps": "ټول اسناد"
+},
+"ورود": {
+"en": "Sign in",
+"ps": "ننوتل"
+},
+"ورود به حساب": {
+"en": "Sign in to your account",
+"ps": "خپل حساب ته ننوځئ"
+},
+"کاملاً محلی و آفلاین": {
+"en": "Fully local and offline",
+"ps": "په بشپړه توګه محلي او آفلاین"
 }
 }

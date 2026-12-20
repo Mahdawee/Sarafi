@@ -24,11 +24,8 @@ import Accounts from "./pages/Accounts";
 import Currencies from "./pages/Currencies";
 import Reports from "./pages/Reports";
 import Roznamcha from "./pages/Roznamcha";
-import Users from "./pages/Users";
 import Settings from "./pages/Settings";
 import Activity from "./pages/Activity";
-import Branches from "./pages/Branches";
-import Directory from "./pages/Directory";
 
 function Boot({ progress, error, onRetry }: { progress: string; error?: string | null; onRetry?: () => void }) {
   const p = Math.min(100, Math.max(4, Number(progress.match(/(\d+)/)?.[1] ?? 12)));
@@ -90,15 +87,8 @@ function Shell() {
       <Route path="/accounts" element={<Protected><Accounts /></Protected>} />
       <Route path="/currencies" element={<Protected><Currencies /></Protected>} />
       <Route path="/reports" element={<Protected><Reports /></Protected>} />
-      <Route path="/branches" element={<Protected><Branches /></Protected>} />
-      <Route path="/users" element={<Protected><Users /></Protected>} />
       <Route path="/settings" element={<Protected><Settings /></Protected>} />
       <Route path="/activity" element={<Protected><Activity /></Protected>} />
-      <Route path="/employees" element={<Protected><Directory /></Protected>} />
-      <Route path="/shareholders" element={<Protected><Directory /></Protected>} />
-      <Route path="/channels" element={<Protected><Directory /></Protected>} />
-      <Route path="/partners" element={<Protected><Directory /></Protected>} />
-      <Route path="/agents" element={<Protected><Directory /></Protected>} />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   );

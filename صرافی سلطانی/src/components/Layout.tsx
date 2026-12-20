@@ -38,7 +38,6 @@ function navItems(): any[] {
       { to: "/received", label: "حواله های دریافتی", icon: BadgeDollarSign },
       { to: "/received?status=cancelled", label: "حواله های لغوه شده", icon: X },
       { to: "/reports?tab=hawala-statement", label: "استیتمنت حواله ها", icon: FileSpreadsheet },
-      { to: "/received?channel=1", label: "فکس", icon: FileSpreadsheet },
     ],
   },
   { to: "/exchange", label: "تبادله اسعار", icon: ArrowDownUp },
@@ -56,15 +55,6 @@ function navItems(): any[] {
   },
   { to: "/cheques", label: "چک ها", icon: CreditCard },
   { to: "/transactions", label: "لیست انتقالات", icon: ArrowLeftRight },
-  {
-    key: "office",
-    label: "تشکیلات اداری",
-    icon: Building2,
-    items: [
-      { to: "/employees", label: "ثبت و لیست کارمند ها", icon: Users },
-      { to: "/shareholders", label: "ثبت و لیست سهم داران", icon: Users },
-    ],
-  },
   {
     key: "balance",
     label: "تراز نامه",
@@ -102,28 +92,8 @@ function navItems(): any[] {
       { to: "/expenses?tab=categories", label: "شاخه های مصارف", icon: Wallet },
     ],
   },
-  {
-    key: "system",
-    label: "تنظیمات سیستم",
-    icon: Settings,
-    items: [
-      { to: "/settings?tab=data", label: "انتقالات دیتا حواله ها", icon: Settings },
-      { to: "/settings?tab=backup", label: "ایمپورت/ایکسپورت بیکپ", icon: Settings },
-      { to: "/settings?tab=languages", label: "زبان", icon: Settings },
-      { to: "/settings?tab=font", label: "تنظیم سایز فونت و رنگ", icon: Settings },
-      { to: "/channels", label: "چینل های حوالجات", icon: Settings },
-      { to: "/settings?tab=expense-account", label: "حساب خرج", icon: Wallet },
-      { to: "/branches", label: "مدیریت شعبات", icon: Building2 },
-      { to: "/settings?tab=sync", label: "معلومات سینک کردن", icon: Settings },
-      { to: "/currencies", label: "اسعار", icon: CircleDollarSign },
-      { to: "/currencies?tab=rates", label: "تعین نرخ گل صبح", icon: CalendarDays },
-      { to: "/users", label: "یوزرها", icon: UserCog },
-      { to: "/settings?tab=calendar", label: "تقویم", icon: CalendarDays },
-      { to: "/partners", label: "شرکا", icon: Users },
-      { to: "/agents", label: "نماینده گان", icon: Building2 },
-      { to: "/settings?tab=backup", label: "پشتیبان/Backup", icon: Settings },
-    ],
-  },
+  { to: "/currencies", label: "اسعار و نرخ‌ها", icon: CircleDollarSign },
+  { to: "/settings", label: "تنظیمات", icon: Settings },
   ];
 }
 
@@ -143,14 +113,7 @@ function titles(): Record<string, { title: string; crumb: string }> {
   "/reports": { title: "ترازنامه و سود و زیان", crumb: "گزارش‌های مالی" },
   "/activity": { title: "فعالیت‌ها", crumb: "گزارش عملیات کاربران" },
   "/currencies": { title: "اسعار و نرخ‌ها", crumb: "مدیریت ارزها" },
-  "/branches": { title: "شعبات", crumb: "مدیریت شعبات" },
-  "/users": { title: "کاربران", crumb: "دسترسی‌ها" },
-  "/settings": { title: "تنظیمات و بکاپ", crumb: "پایگاه‌داده و سیستم" },
-  "/employees": { title: "کارمندان", crumb: "تشکیلات اداری" },
-  "/shareholders": { title: "سهم داران", crumb: "تشکیلات اداری" },
-  "/channels": { title: "چینل های حوالجات", crumb: "تنظیمات سیستم" },
-  "/partners": { title: "شرکا", crumb: "تنظیمات سیستم" },
-  "/agents": { title: "نماینده گان", crumb: "تنظیمات سیستم" },
+  "/settings": { title: "تنظیمات", crumb: "تنظیمات برنامه" },
   };
 }
 
@@ -247,8 +210,11 @@ export function Layout({ children }: { children: React.ReactNode }) {
     <div className="app">
       <aside className={`sidebar ${open ? "open" : ""}`}>
         <div className="sidebar-head">
-          <img src="/nlogo.png" alt="صرافی سلطانی" className="logo-img" />
-          <span className="sr-only">صرافی سلطانی</span>
+          <img src="/logo-mark.svg" alt="صرافی سلطانی" className="logo-img" />
+          <div className="brand-copy">
+            <b>صرافی سلطانی</b>
+            <span>سامانه مدیریت صرافی</span>
+          </div>
           <button className="icon-btn sidebar-close" onClick={() => setOpen(false)} aria-label="بستن منو"><X size={16} /></button>
         </div>
         <div className="sidebar-branch">
@@ -275,6 +241,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
                 <button type="button" className={`nav-group-head ${isClosed ? "closed" : ""} ${groupActive ? "group-active" : ""}`}
                   onClick={() => toggleGroup(groupKey)} aria-expanded={!isClosed}>
                   <span>{entry.label}</span>
+                  <ChevronDown className="chev" />
                 </button>
                 {!isClosed && (
                   <div className="nav-group-items">
@@ -308,16 +275,10 @@ export function Layout({ children }: { children: React.ReactNode }) {
       {open && <div className="mobile-scrim" onClick={() => setOpen(false)} />}
 
       <header className="topbar">
-        <div className="ms-welcome">
-          <h1>خوش آمدید {user?.name || "کاربر"} به {branchName || "صرافی سلطانی"}</h1>
-        </div>
-        <div className="ms-shortcuts" title="ثبت معاملات">
-          <button type="button" className="ms-shortcut pulse-warning" title="مشتری جدید" onClick={() => navigate("/customers/new")}><UserPlus /></button>
-          <button type="button" className="ms-shortcut pulse-info" title="رسید/برد" onClick={() => navigate("/journal?new=1")}><ReceiptText /></button>
-          <button type="button" className="ms-shortcut pulse-danger" title="ثبت تبادله" onClick={() => navigate("/exchange?new=1")}><Scale /></button>
-          <button type="button" className="ms-shortcut pulse-success" title="ثبت انتقالات حساب ها" onClick={() => navigate("/transactions?new=1")}><Grid3X3 /></button>
-          <button type="button" className="ms-shortcut pulse-warning" title="ثبت حواله ارسالی" onClick={() => navigate("/sent?new=1")}><ArrowRightLeft /></button>
-          <button type="button" className="ms-shortcut pulse-success" title="ثبت حواله دریافتی" onClick={() => navigate("/received?new=1")}><BadgeDollarSign /></button>
+        <button className="icon-btn hamburger" onClick={() => setOpen(true)} aria-label="منو"><Menu /></button>
+        <div className="topbar-title">
+          <h2>{info.title}</h2>
+          <div className="crumb">{info.crumb} · {todayJalali()}</div>
         </div>
         <div className="topbar-search" title="جستجوی مشتری — انتخاب مشتری بیلانس او را باز می‌کند">
           <Search className="topbar-search-icon" />
@@ -325,31 +286,20 @@ export function Layout({ children }: { children: React.ReactNode }) {
             customers={customers}
             value=""
             allowEmpty={false}
-            placeholder="جستجو"
+            placeholder="جستجوی مشتری…"
             onChange={(uid, c) => { if (uid) openBalance(uid, c); }}
           />
         </div>
-        <button className="topbar-scroll" title="رفتن به پایین صفحه"
-          onClick={() => window.scrollTo({ top: document.body.scrollHeight, behavior: "smooth" })}>
-          To Bottom 1 <ArrowDown size={13} />
-        </button>
+        <div className="topbar-spacer" />
         <LanguageSwitch />
-        <div className="topbar-icons">
-          <button className="icon-btn" title="داشبورد" onClick={() => navigate("/")}><LayoutDashboard /></button>
-          <button className="icon-btn" title="روزنامچه" onClick={() => navigate("/roznamcha")}><CalendarDays /></button>
-          <button className="icon-btn" title="اعلان‌ها" onClick={() => navigate("/activity")}><Bell /><span className="ping" /></button>
-          <button className="icon-btn" title="گزارش‌ها" onClick={() => navigate("/reports")}><Download /></button>
-          <button className="icon-btn" title="منوی ثبت سریع" onClick={() => setQuickOpen((v) => !v)}><Grid3X3 /></button>
-          <button className="icon-btn" title="فعالیت‌ها" onClick={() => navigate("/activity")}><MessageSquare /></button>
-        </div>
-        <div className="topbar-title">
-          <h2>{info.title}</h2>
-          <div className="crumb">{info.crumb} · {todayJalali()}</div>
-        </div>
-        <button className="topbar-user" title="پروفایل" onClick={() => navigate("/settings")}>
+        <button className="icon-btn topbar-add" title="ثبت سریع" onClick={() => setQuickOpen((v) => !v)}><Plus /></button>
+        <button className="topbar-user" title="تنظیمات" onClick={() => navigate("/settings")}>
           <span className="avatar">{initials(user?.name || "م")}</span>
+          <span className="topbar-user-meta">
+            <b>{user?.name || "کاربر"}</b>
+            <span>{user?.role === "admin" ? "مدیر سیستم" : user?.role === "viewer" ? "بیننده" : "مدیر"}</span>
+          </span>
         </button>
-        <button className="icon-btn hamburger" onClick={() => setOpen(true)}><Menu /></button>
       </header>
       {quickOpen && <div className="quick-scrim" onClick={() => setQuickOpen(false)} />}
       {quickOpen && (

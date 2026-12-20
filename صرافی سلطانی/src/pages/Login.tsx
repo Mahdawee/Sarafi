@@ -5,6 +5,7 @@ import { useApp } from "../state/app";
 import { getMeta } from "../db/database";
 import { LanguageSwitch } from "../components/LanguageSwitch";
 import { useI18n, t } from "../i18n/runtime";
+import { Logo } from "../components/ui";
 
 export default function Login() {
   const [username, setUsername] = useState("");
@@ -37,30 +38,38 @@ export default function Login() {
 
   return (
     <div className="ms-login">
-      <aside className="ms-login-aside" style={{ backgroundImage: "url(/banner_login.jpg)" }} />
+      <aside className="ms-login-aside">
+        <div className="ms-login-brand"><Logo size={42} /><b>صرافی سلطانی</b></div>
+        <div className="ms-login-hero">
+          <span className="eyebrow">مدیریت حرفه‌ای صرافی</span>
+          <h1>دقیق، سریع و آرام.</h1>
+          <p>حساب‌ها، حواله‌ها، اسعار و گزارش‌ها — همه در یک جای امن و کاملاً آفلاین.</p>
+        </div>
+        <div className="ms-login-foot">نسخهٔ ۱.۰ · داده‌ها فقط روی دستگاه شما</div>
+      </aside>
       <section className="ms-login-content">
         <div className="ms-login-lang"><LanguageSwitch variant="inline" /></div>
         <div className="ms-login-form">
-          <a href="#" onClick={(e) => e.preventDefault()} className="ms-login-logo">
-            <img src="/loginlogo.png" alt="SarafMaster" />
-          </a>
-          <h3>Welcom to SarafMaster</h3>
-          <p className="ms-login-sub">Sarafy &amp; MSP Advenced ERP Software</p>
+          <div className="ms-login-logo">
+            <Logo size={56} />
+          </div>
+          <h3>ورود به حساب</h3>
+          <p className="ms-login-sub">برای ادامه، نام کاربری و رمز عبور خود را وارد کنید</p>
 
           {error && <div className="ms-login-error">{t(error)}</div>}
 
           <form onSubmit={submit} className="ms-login-body">
             <div className="form-group">
               <input className="input ms-login-input ltr" value={username} onChange={(e) => setUsername(e.target.value)}
-                placeholder="Username" autoComplete="username" autoFocus />
+                placeholder="نام کاربری" autoComplete="username" autoFocus />
             </div>
             <div className="form-group">
               <input className="input ms-login-input ltr" type="password" value={password} onChange={(e) => setPassword(e.target.value)}
-                placeholder="Password" autoComplete="current-password" />
+                placeholder="رمز عبور" autoComplete="current-password" />
             </div>
             <div className="ms-login-action">
               <button type="submit" className="btn btn-gold ms-login-btn" disabled={busy}>
-                {busy ? "..." : "Login"}
+                {busy ? "..." : "ورود"}
               </button>
             </div>
           </form>
