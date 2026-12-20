@@ -11,7 +11,7 @@ import {
   databaseSize, first, getMeta, initDatabase, isTauri, resetDatabase, scalar, setMeta,
 } from "../db/database";
 import { importSqlFile, type ImportProgress, type ImportResult } from "../db/sql-import";
-import { buildJsonDump, buildSqlDump, databaseStats, saveBlob } from "../db/export";
+import { databaseStats, exportJsonBackup, exportSqlBackup } from "../db/export";
 import { ensureDefaultAdmin } from "../db/auth";
 import { CustomerPicker, DatePicker, Logo, Notice, PageHead, SearchSelect, useToast } from "../components/ui";
 import { fmt } from "../lib/format";
@@ -20,6 +20,8 @@ import { TABLES } from "../db/schema.generated";
 import { LANGS, translationStats, useI18n } from "../i18n/runtime";
 import { applyPrefs, DEFAULT_PREFS, getPrefs, savePrefs, type Accent, type Density, type Prefs, type Theme } from "../lib/prefs";
 import { nowClock, TIMEZONE_IDS, todayIso, todayJalali } from "../lib/jalali";
+import { getLetterhead, resetLetterhead, saveLetterhead } from "../lib/letterhead";
+import { LetterheadBlock } from "../components/Letterhead";
 
 type TabId = "general" | "appearance" | "accounting" | "backup" | "system";
 
@@ -93,10 +95,19 @@ function GeneralTab() {
   const { lang, setLang, t } = useI18n();
   const [prefs, setPrefs] = useState<Prefs>(getPrefs());
   const [sampleDate, setSampleDate] = useState(todayIso());
+  const [lh, setLh] = useState(getLetterhead());
   const stats = translationStats();
   const pct = (n: number) => Math.round((n / Math.max(1, stats.total)) * 100);
 
   function update(patch: Partial<Prefs>) { setPrefs(savePrefs(patch)); }
+  function patchLh(patch: Partial<typeof lh>) { setLh(saveLetterhead(patch)); }
+  function pickLogo(file?: File | null) {
+    if (!file) return;
+    if (file.size > 400 * 1024) { alert("حجم لوگو باید کمتر از ۴۰۰ کیلوبایت باشد"); return; }
+    const reader = new FileReader();
+    reader.onload = () => patchLh({ logo: String(reader.result || "") });
+    reader.readAsDataURL(file);
+  }
 
   return (
     <div className="grid grid-2">
@@ -170,6 +181,51 @@ function GeneralTab() {
           </div>
         </div>
       </div>
+
+      <div className="card" style={{ gridColumn: "1 / -1" }}>
+        <div className="card-head"><div><h3>روزنامچه</h3><div className="sub">فیلتر پیش‌فرض روزنامچه؛ در خود روزنامچه هم قابل تغییر است</div></div></div>
+        <div className="card-body">
+          <div className="grid grid-3" style={{ alignItems: "end" }}>
+            <div className="field"><label>نمایش پیش‌فرض</label>
+              <select className="select" value={prefs.roznamchaFilter} onChange={(e) => update({ roznamchaFilter: e.target.value as any })}>
+                <option value="all">همه معاملات</option>
+                <option value="hawala">فقط حواله‌ها</option>
+                <option value="journal">فقط ژورنال</option>
+                <option value="exchange">فقط تبادله</option>
+                <option value="transfer">فقط انتقالات</option>
+                <option value="expense">فقط مصارف</option>
+                <option value="cheque">فقط چک‌ها</option>
+              </select>
+            </div>
+            <div className="muted-note" style={{ gridColumn: "span 2" }}>در روزنامچه هم همین فیلتر در نوار ابزار قرار دارد و با تغییر آن، پیش‌فرض ذخیره می‌شود.</div>
+          </div>
+        </div>
+      </div>
+
+      <div className="card" style={{ gridColumn: "1 / -1" }}>
+        <div className="card-head">
+          <div><h3>سربرگ چاپ و استیتمنت</h3><div className="sub">همین سربرگ در چاپ، PDF، Excel و بالای استیتمنت مشتری استفاده می‌شود</div></div>
+          <button className="btn btn-sm btn-ghost" onClick={() => { setLh(resetLetterhead()); }}>بازگشت به پیش‌فرض</button>
+        </div>
+        <div className="card-body">
+          <div className="letterhead-preview"><LetterheadBlock title="استیتمنت حساب" subtitle={lh.subtitle} /></div>
+          <div className="grid grid-3" style={{ gap: 10 }}>
+            <div className="field"><label>نام صرافی</label><input className="input" value={lh.name} onChange={(e) => patchLh({ name: e.target.value })} /></div>
+            <div className="field"><label>عنوان / شعار</label><input className="input" value={lh.subtitle} onChange={(e) => patchLh({ subtitle: e.target.value })} /></div>
+            <div className="field"><label>شماره تماس</label><input className="input ltr" value={lh.phone} onChange={(e) => patchLh({ phone: e.target.value })} /></div>
+            <div className="field" style={{ gridColumn: "span 2" }}><label>آدرس</label><input className="input" value={lh.address} onChange={(e) => patchLh({ address: e.target.value })} /></div>
+            <div className="field"><label>ایمیل</label><input className="input ltr" value={lh.email} onChange={(e) => patchLh({ email: e.target.value })} /></div>
+            <div className="field" style={{ gridColumn: "1 / -1" }}><label>متن پایین سند</label><input className="input" value={lh.footer} onChange={(e) => patchLh({ footer: e.target.value })} /></div>
+            <div className="field">
+              <label>لوگوی صرافی</label>
+              <label className="ms-file"><Upload size={15} /><span>{lh.logo ? "لوگو انتخاب شده" : "انتخاب تصویر (PNG/JPG)"}</span>
+                <input type="file" accept="image/png,image/jpeg,image/webp" onChange={(e) => pickLogo(e.target.files?.[0])} />
+              </label>
+            </div>
+            {lh.logo && <div className="field"><label>پیش‌نمایش لوگو</label><img src={lh.logo} alt="" style={{ width: 48, height: 48, objectFit: "contain", borderRadius: 10, border: "1px solid var(--line)" }} /><button className="btn btn-sm btn-ghost" style={{ marginTop: 6 }} onClick={() => patchLh({ logo: "" })}>حذف لوگو</button></div>}
+          </div>
+        </div>
+      </div>
     </div>
   );
 }
@@ -219,6 +275,14 @@ function AppearanceTab() {
             <button className={prefs.density === "compact" ? "active" : ""} onClick={() => update({ density: "compact" } as Partial<Prefs>)}>فشرده</button>
           </div>
           <p className="muted-note">چگالی فشرده برای نمایش جدول‌های بزرگ و صفحه‌های کوچک مناسب‌تر است.</p>
+          <div className="section-title" style={{ marginTop: 22 }}>بزرگ‌نمایی برنامه</div>
+          <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+            <input type="range" min={60} max={150} step={5} value={prefs.zoom}
+              onChange={(e) => update({ zoom: Number(e.target.value) })}
+              style={{ flex: 1, accentColor: "var(--accent)" }} aria-label="بزرگ‌نمایی" />
+            <button className="btn btn-sm" style={{ minWidth: 58 }} onClick={() => update({ zoom: 100 })}>{prefs.zoom}٪</button>
+          </div>
+          <p className="muted-note">با Ctrl + چرخ ماوس یا Ctrl + / − هم در هر صفحه تغییر می‌کند.</p>
         </div>
       </div>
 
@@ -332,6 +396,7 @@ function BackupTab() {
   const [mode, setMode] = useState<"replace" | "merge">("replace");
   const [busy, setBusy] = useState(false);
   const [progress, setProgress] = useState<ImportProgress | null>(null);
+  const [xprogress, setXProgress] = useState<{ percent: number; message: string } | null>(null);
   const [result, setResult] = useState<ImportResult | null>(null);
   const [counts, setCounts] = useState<Record<string, number> | null>(null);
   const [exporting, setExporting] = useState("");
@@ -381,24 +446,21 @@ function BackupTab() {
   async function exportSql() {
     setExporting("sql");
     try {
-      const blob = await buildSqlDump((done, total, table) => setProgress({
-        phase: "data", percent: Math.round((done / Math.max(1, total)) * 100), rows: done, totalRows: total, message: `آماده‌سازی ${table}…`,
-      }));
       const name = `sarafi-soltani-backup-${new Date().toISOString().slice(0, 10)}.sql`;
-      await saveBlob(blob, name);
-      toast.push(`بکاپ ذخیره شد (${(blob.size / 1024 / 1024).toFixed(1)} MB)`);
+      const saved = await exportSqlBackup(name, (p) => setXProgress({ percent: p.percent, message: p.message }));
+      if (saved) toast.push("بکاپ کامل با موفقیت ذخیره شد");
     } catch (e: any) { toast.push(String(e?.message || e), "error"); }
-    finally { setExporting(""); setProgress(null); }
+    finally { setExporting(""); setXProgress(null); }
   }
 
   async function exportJson() {
     setExporting("json");
     try {
-      const blob = await buildJsonDump();
-      await saveBlob(blob, `sarafi-soltani-data-${new Date().toISOString().slice(0, 10)}.json`);
-      toast.push("خروجی JSON ذخیره شد");
+      const name = `sarafi-soltani-data-${new Date().toISOString().slice(0, 10)}.json`;
+      const saved = await exportJsonBackup(name, (p) => setXProgress({ percent: p.percent, message: p.message }));
+      if (saved) toast.push("خروجی JSON کامل ذخیره شد");
     } catch (e: any) { toast.push(String(e?.message || e), "error"); }
-    finally { setExporting(""); }
+    finally { setExporting(""); setXProgress(null); }
   }
 
   return (
@@ -479,6 +541,15 @@ function BackupTab() {
                 {exporting === "json" ? <Loader2 className="spin" size={16} /> : <FileJson size={16} />} خروجی JSON
               </button>
             </div>
+            {!!exporting && xprogress && (
+              <div style={{ marginTop: 12 }}>
+                <div className="progress-meta"><span>{xprogress.message}</span><span>{xprogress.percent}٪</span></div>
+                <div className="progress"><i style={{ width: `${Math.max(2, xprogress.percent)}%` }} /></div>
+              </div>
+            )}
+            <p className="muted-note">
+              فایل‌های چندگیگابایتی به‌صورت جریانی روی دیسک نوشته می‌شوند و هرگز کل بکاپ در حافظهٔ برنامه ساخته نمی‌شود.
+            </p>
             <Notice kind="info" title="نگهداری ایمن">
               بکاپ شامل معلومات هویتی مشتریان است؛ آن را در جای امن نگه دارید و در کانال عمومی منتشر نکنید.
             </Notice>

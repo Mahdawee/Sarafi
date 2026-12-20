@@ -95,7 +95,7 @@ export default function CustomerNew() {
     <>
       <PageHead title="ثبت مشتری جدید" desc="مشتریان › ثبت مشتری جدید"
         actions={<button className="btn" onClick={() => navigate("/customers")}>بازگشت</button>} />
-      <div className="card">
+      <div className="card customer-form">
         <div className="card-body">
           <div className="entry-grid-4">
             <div className="field"><label>نام</label><input className="input" value={f.firstname} onChange={(e) => set("firstname", e.target.value)} /></div>
@@ -104,7 +104,7 @@ export default function CustomerNew() {
             <div className="field"><label>نمبر وتساپ</label><input className="input ltr" placeholder="+93 7x xxx xxxx" value={f.whatsapp} onChange={(e) => set("whatsapp", e.target.value)} /></div>
             <div className="field"><label>ایمیل</label><input className="input ltr" value={f.email} onChange={(e) => set("email", e.target.value)} /></div>
             <div className="field"><label>حساب</label><input className="input ltr" placeholder="xxx-xxx" value={f.account} onChange={(e) => set("account", e.target.value)} /></div>
-            <div className="field"><label>ادرس مشتری</label><input className="input" value={f.address} onChange={(e) => set("address", e.target.value)} /></div>
+            <div className="field" style={{ gridColumn: "span 2" }}><label>ادرس مشتری</label><input className="input" value={f.address} onChange={(e) => set("address", e.target.value)} /></div>
             <div className="field"><label>نوعیت مشتری</label>
               <select className="select" value={f.type} onChange={(e) => set("type", e.target.value)}>
                 <option value="">انتخاب نوعیت</option>
@@ -147,7 +147,7 @@ export default function CustomerNew() {
                 <option value="no">نه</option><option value="yes">بلی</option>
               </select>
             </div>
-            <div className="field"><label>ادرس نمایندگی</label><input className="input" placeholder="کابل یا دیگر" value={f.branch_address} onChange={(e) => set("branch_address", e.target.value)} /></div>
+            <div className="field" style={{ gridColumn: "span 2" }}><label>ادرس نمایندگی</label><input className="input" placeholder="کابل یا دیگر" value={f.branch_address} onChange={(e) => set("branch_address", e.target.value)} /></div>
           </div>
 
           <div className="entry-grid-4" style={{ marginTop: 14 }}>

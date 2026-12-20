@@ -222,9 +222,9 @@ export function ExportTools({ scopeRef, filename, title, showPrint = true }: {
   }
   return (
     <span className="export-tools">
-      {showPrint && <button type="button" className="btn btn-sm" onClick={() => window.print()} title="چاپ"><Printer size={13} /></button>}
-      <button type="button" className="btn btn-sm" onClick={csv} title="CSV"><Download size={13} /></button>
-      <button type="button" className="btn btn-sm" onClick={xls} title="Excel"><FileSpreadsheet size={13} /></button>
+      {showPrint && <button type="button" className="btn btn-sm" onClick={() => window.print()} title="چاپ همین جدول"><Printer size={13} /> چاپ</button>}
+      <button type="button" className="btn btn-sm" onClick={csv} title="خروجی CSV از ستون‌های نمایش‌داده‌شده"><Download size={13} /> CSV</button>
+      <button type="button" className="btn btn-sm" onClick={xls} title="خروجی Excel با سربرگ صرافی"><FileSpreadsheet size={13} /> Excel</button>
     </span>
   );
 }

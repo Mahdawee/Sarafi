@@ -19,7 +19,28 @@ import { fmt, num } from "../lib/format";
 import { exportCsv, exportExcel } from "../lib/csv";
 import { ColumnHider, ColumnMenu, SortTh, useColumnVisibility, useSortable } from "../components/DataTools";
 import { formatCalendarTime, todayJalali } from "../lib/jalali";
+import { LetterheadBlock, LetterheadFooter } from "../components/Letterhead";
+import { getLetterhead } from "../lib/letterhead";
 import { todaySql } from "../db/util";
+
+const MARK_COLORS = [
+  { value: "#ffffff", label: "بدون رنگ" },
+  { value: "#ef4444", label: "سرخ" },
+  { value: "#f59e0b", label: "نارنجی" },
+  { value: "#22c55e", label: "سبز" },
+  { value: "#3b82f6", label: "آبی" },
+  { value: "#a855f7", label: "بنفش" },
+  { value: "#64748b", label: "خاکی" },
+];
+function markColor(v?: string | null) {
+  return MARK_COLORS.find((c) => c.value === (v || "#ffffff")) || MARK_COLORS[0];
+}
+function markTint(v?: string | null) {
+  const hex = (v || "").replace("#", "");
+  if (!/^[0-9a-f]{6}$/i.test(hex)) return undefined;
+  const n = parseInt(hex, 16);
+  return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, .10)`;
+}
 
 function typeLabels(): Record<string, string> {
   return {
@@ -32,7 +53,7 @@ export default function CustomerProfile() {
   const TYPE_LABEL = typeLabels();
   const { id = "" } = useParams();
   const navigate = useNavigate();
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const { revision, refresh, currencies: ccys } = useApp();
   const toast = useToast();
   const [tab, setTab] = useState("statement");
@@ -69,6 +90,36 @@ export default function CustomerProfile() {
     return list.map((r) => ({ ...r, ccy: cmap.find((c) => c.uid === r.currency) }));
   }, [id, currency, module, from, to, kw, direction, revision]);
 
+  function changeCurrency(v: string) {
+    setCurrency(v);
+    const next = new URLSearchParams(searchParams);
+    if (v) next.set("currency", v); else next.delete("currency");
+    setSearchParams(next, { replace: true });
+  }
+
+  async function setMark(row: any, color: string) {
+    try {
+      await updateRow("statement", row.id, { color_code_statement: color === "#ffffff" ? "" : color });
+      await reloadRows();
+    } catch (e: any) { toast.push(String(e?.message || e), "error"); }
+  }
+
+  async function setChecked(row: any, yes: boolean) {
+    try {
+      await updateRow("statement", row.id, { check_status: yes ? "yes" : "no" });
+      await reloadRows();
+    } catch (e: any) { toast.push(String(e?.message || e), "error"); }
+  }
+
+  async function hideRow(row: any) {
+    if (!confirm("این ردیف از استیتمنت پنهان شود؟")) return;
+    try {
+      await updateRow("statement", row.id, { hide: "yes" });
+      await reloadRows();
+      toast.push("ردیف از استیتمنت پنهان شد");
+    } catch (e: any) { toast.push(String(e?.message || e), "error"); }
+  }
+
   const defaultCurrency = useMemo(() => {
     const b = (balances || []).find((x) => Math.abs(x.net) > 0);
     return b?.uid || ccys.find((c) => c.is_high)?.uid || ccys[0]?.uid || "";
@@ -90,6 +141,11 @@ export default function CustomerProfile() {
   }, [displayRows]);
   const sortedRows = useSortable<any>(displayRows);
 
+  const currentCcyName = (ccys || []).find((c: any) => c.uid === currency)?.name || "";
+  const ccyTabs = useMemo(() => (ccys || [])
+    .filter((c: any) => !c.is_hide)
+    .map((c: any) => ({ uid: c.uid, name: c.name, net: (balances || []).find((b) => b.uid === c.uid)?.net || 0 })), [ccys, balances]);
+
   const netUSD = useMemo(() => {
     return (balances || []).reduce((s, b) => s + b.usd, 0);
   }, [balances]);
@@ -106,10 +162,16 @@ export default function CustomerProfile() {
       { key: "debit", title: "بنام" },
       { key: "running", title: "مانده حساب" },
       { key: "currency_name", title: "ارز", value: (r: any) => r.ccy?.name || "" },
+      { key: "mark", title: "رنگ", value: (r: any) => markColor(r.color_code_statement).label },
+      { key: "checked", title: "ملاحظه شد", value: (r: any) => r.check_status === "yes" ? "بلی" : "نه" },
     ];
     const base = `statement-${customer?.account || id}-${new Date().toISOString().slice(0, 10)}`;
-    if (kind === "csv") await exportCsv(base, columns, displayRows);
-    else await exportExcel(base, columns, displayRows, "استیتمنت حساب");
+    if (kind === "csv") await exportCsv(base, columns, displayRows, { title: "استیتمنت حساب", subtitle: `${name} — حساب ${customer?.account || id}${primary?.name ? ` — ${primary.name}` : ""}` });
+    else await exportExcel(base, columns, displayRows, {
+      title: "استیتمنت حساب",
+      subtitle: `${name} — حساب ${customer?.account || id}${primary?.name ? ` — ${primary.name}` : ""}`,
+      footer: getLetterhead().footer,
+    });
     toast.push(kind === "csv" ? "خروجی CSV ذخیره شد" : "خروجی Excel ذخیره شد");
   }
 
@@ -150,7 +212,9 @@ export default function CustomerProfile() {
         <div className="balances">
           <div><span>مانده خالص (معادل دالر)</span><b className={netUSD >= 0 ? "pos" : "neg"} dir="ltr">{netUSD >= 0 ? "+" : "−"}${fmt(Math.abs(netUSD))}</b></div>
           {(balances || []).filter((b) => Math.abs(b.net) > 0).slice(0, 4).map((b) => (
-            <div key={b.uid}>
+            <div key={b.uid} role="button" tabIndex={0} title="نمایش استیتمنت این ارز"
+              onClick={() => changeCurrency(b.uid)}
+              onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); changeCurrency(b.uid); } }}>
               <span>{b.name} — {b.net >= 0 ? "بنام" : "جمع"}</span>
               <b className={b.net >= 0 ? "pos" : "neg"} dir="ltr">{fmt(Math.abs(b.net))}</b>
             </div>
@@ -177,7 +241,7 @@ export default function CustomerProfile() {
               </div>
               <div className="stmt-filter">
                 <label>واحد پول</label>
-                <select className="select" value={currency} onChange={(e) => setCurrency(e.target.value)}>
+                <select className="select" value={currency} onChange={(e) => changeCurrency(e.target.value)}>
                   <option value="">همه ارزها</option>
                   {ccys.map((c: any) => <option key={c.uid} value={c.uid}>{c.name}</option>)}
                 </select>
@@ -225,9 +289,23 @@ export default function CustomerProfile() {
               </div>
               <div className="stmt-party-side">
                 <span>تاریخ: <b>{todayJalali()}</b></span>
-                <span>واحد پول: <b>{primary?.name || "—"}</b></span>
+                <span>واحد پول: <b>{primary?.name || currentCcyName || "همهٔ ارزها"}</b></span>
                 <span>حساب: <b dir="ltr">{customer.account ?? "—"}</b></span>
               </div>
+            </div>
+
+            <div className="stmt-letterhead">
+              <LetterheadBlock title="استیتمنت حساب" subtitle={`${name} — ${primary?.name || currentCcyName || "همهٔ ارزها"}`} />
+            </div>
+
+            <div className="stmt-ccy-tabs" role="tablist" aria-label="استیتمنت بر اساس ارز">
+              {ccyTabs.map((b) => (
+                <button key={b.uid} role="tab" aria-selected={currency === b.uid}
+                  className={currency === b.uid ? "active" : ""} onClick={() => changeCurrency(b.uid)}>
+                  <b>{b.name}</b>
+                  <span dir="ltr">{fmt(Math.abs(b.net))}</span>
+                </button>
+              ))}
             </div>
 
             <div className="stmt-summary">
@@ -256,7 +334,8 @@ export default function CustomerProfile() {
                       {sortedRows.rows.map((r, index) => {
                         const time = r.sorting_date_time ? formatCalendarTime(r.sorting_date_time) : "";
                         return (
-                          <tr key={r.uid + r.id}>
+                          <tr key={r.uid + r.id}
+                            style={r.color_code_statement && r.color_code_statement !== "#ffffff" ? { background: markTint(r.color_code_statement) } : undefined}>
                             <td className="stmt-idx">{index + 1}</td>
                             <td className="stmt-date">
                               <b><DateText value={r.statement_date} /></b>
@@ -269,9 +348,15 @@ export default function CustomerProfile() {
                             <td className={`ltr money ${toNum(r.credit) ? "pos" : "zero"}`}>{toNum(r.credit) ? fmt(r.credit) : "0"} <small>{r.ccy?.name || ""}</small></td>
                             <td className={`ltr money ${toNum(r.debit) ? "neg" : "zero"}`}>{toNum(r.debit) ? `${fmt(r.debit)}-` : "0"} <small>{r.ccy?.name || ""}</small></td>
                             <td className={`ltr money ${r.running < 0 ? "neg" : r.running > 0 ? "pos" : "zero"}`}>{fmt(Math.abs(r.running))}{r.running < 0 ? "-" : ""} <small>{r.ccy?.name || ""}</small></td>
-                            <td className="stmt-check"><input type="checkbox" aria-label="ملاحظه شد" /></td>
-                            <td><span className="color-cell" /></td>
-                            <td><button className="act danger" title="حذف" type="button"><Trash2 size={12} /></button></td>
+                            <td className="stmt-check"><input type="checkbox" aria-label="ملاحظه شد" checked={r.check_status === "yes"} onChange={(e) => setChecked(r, e.target.checked)} /></td>
+                            <td>
+                              <select className="stmt-color-select" aria-label="رنگ علامت"
+                                value={r.color_code_statement || "#ffffff"} onChange={(e) => setMark(r, e.target.value)}
+                                style={{ borderColor: markColor(r.color_code_statement).value }}>
+                                {MARK_COLORS.map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}
+                              </select>
+                            </td>
+                            <td><button className="act danger" title="پنهان‌کردن ردیف" type="button" onClick={() => hideRow(r)}><Trash2 size={12} /></button></td>
                           </tr>
                         );
                       })}
@@ -297,6 +382,7 @@ export default function CustomerProfile() {
                 ) : <Empty title="گردش حسابی وجود ندارد" desc="برای این فلتر قیدی پیدا نشد" />}
               </div>
             )}
+            <div className="stmt-letterhead-footer"><LetterheadFooter /></div>
           </>
         )}
 

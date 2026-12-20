@@ -4,7 +4,7 @@ import {
   ArrowDown, ArrowLeftRight, BadgeDollarSign, BarChart3, Bell, BookOpen, CalendarDays,
   ChevronDown, CreditCard, Download, FileSpreadsheet, Grid3X3, Landmark, LayoutDashboard, LogOut, Menu,
   MessageSquare, ReceiptText, Search, Settings, SlidersHorizontal, Users, Wallet, X,
-  Building2, CircleDollarSign, ArrowDownUp, UserCog, Clock3, UserPlus, Scale, ArrowRightLeft, Plus,
+  Building2, CircleDollarSign, ArrowDownUp, UserCog, Clock3, UserPlus, Scale, ArrowRightLeft, Plus, Minus,
 } from "lucide-react";
 import { useApp, loadCustomersForPicker } from "../state/app";
 import { logout } from "../db/auth";
@@ -13,6 +13,8 @@ import { CustomerPicker, Logo, Modal } from "./ui";
 import { LanguageSwitch } from "./LanguageSwitch";
 import { fmt, initials } from "../lib/format";
 import { todayDisplayTime } from "../lib/jalali";
+import { currentZoom, setZoom } from "../lib/prefs";
+import { LetterheadBlock } from "./Letterhead";
 import { useI18n } from "../i18n/runtime";
 
 function navItems(): any[] {
@@ -85,6 +87,22 @@ function navItems(): any[] {
   { to: "/currencies", label: "اسعار و نرخ‌ها", icon: CircleDollarSign },
   { to: "/settings", label: "تنظیمات", icon: Settings },
   ];
+}
+
+function ZoomControl() {
+  const [z, setZ] = useState(currentZoom());
+  useEffect(() => {
+    const fn = (e: Event) => setZ(Number((e as CustomEvent).detail) || currentZoom());
+    window.addEventListener("soltani:zoom", fn);
+    return () => window.removeEventListener("soltani:zoom", fn);
+  }, []);
+  return (
+    <div className="zoom-ctrl" title="بزرگ‌نمایی برنامه — Ctrl + چرخ ماوس">
+      <button type="button" onClick={() => setZoom(z - 10)} aria-label="کوچک‌تر"><Minus size={13} /></button>
+      <button type="button" className="zoom-val" onClick={() => setZoom(100)} title="بازگشت به ۱۰۰٪">{z}٪</button>
+      <button type="button" onClick={() => setZoom(z + 10)} aria-label="بزرگ‌تر"><Plus size={13} /></button>
+    </div>
+  );
 }
 
 function titles(): Record<string, { title: string; crumb: string }> {
@@ -197,6 +215,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
     return TITLES[location.pathname] || { title: "صرافی سلطانی", crumb: "" };
   }, [location.pathname]);
 
+  const printTitle = location.pathname.startsWith("/customers/") ? "استیتمنت حساب" : info.title;
   const balanceTotal = -(balanceRows || []).reduce((s, r) => s + r.usd, 0);
   const money2 = (n: number) => `${Math.abs(n).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}${n < 0 ? "-" : ""}`;
 
@@ -310,6 +329,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
           />
         </div>
         <div className="topbar-spacer" />
+        <ZoomControl />
         <LanguageSwitch />
         <button ref={quickBtnRef} className="icon-btn topbar-add" title="ثبت سریع" onClick={toggleQuick}><Plus /></button>
         <button className="topbar-user" title="تنظیمات" onClick={() => navigate("/settings")}>
@@ -340,9 +360,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
       )}
         <main className={`page page-${location.pathname.split("/")[1] || "dashboard"}`}>
           <div className="print-head">
-            <img src="/logo-mark.svg" alt="" />
-            <div><b>صرافی سلطانی</b><span>{info.title} — {info.crumb}</span></div>
-            <div className="print-meta"><span>{todayDisplayTime()}</span><span>سامانه مدیریت صرافی</span></div>
+            <LetterheadBlock title={printTitle} subtitle={info.crumb} />
           </div>
           {children}
         </main>
