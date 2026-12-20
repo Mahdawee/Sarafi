@@ -244,7 +244,10 @@ export function calendarMonthNames(): string[] {
 
 export function monthLength(y: number, m: number): number {
   if (DISPLAY.calendar === "gregorian") return new Date(Date.UTC(y, m, 0)).getUTCDate();
-  if (DISPLAY.calendar === "hijri") return islamicToJdn(y, m + 1, 1) - islamicToJdn(y, m, 1);
+  if (DISPLAY.calendar === "hijri") {
+    const next = m === 12 ? islamicToJdn(y + 1, 1, 1) : islamicToJdn(y, m + 1, 1);
+    return next - islamicToJdn(y, m, 1);
+  }
   if (m <= 6) return 31;
   if (m <= 11) return 30;
   const g = jalaliToGregorian(y, 12, 30);

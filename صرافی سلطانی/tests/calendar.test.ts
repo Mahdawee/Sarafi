@@ -38,6 +38,12 @@ describe("تنظیم تقویم و ساعت", () => {
     setDisplaySettings({ calendar: "gregorian" });
     expect(monthLength(2024, 2)).toBe(29);
     expect(monthLength(2025, 2)).toBe(28);
+    setDisplaySettings({ calendar: "hijri" });
+    for (const y of [1445, 1446, 1447]) {
+      const total = Array.from({ length: 12 }, (_, i) => monthLength(y, i + 1)).reduce((a, b) => a + b, 0);
+      expect([354, 355]).toContain(total);
+      expect(Array.from({ length: 12 }, (_, i) => monthLength(y, i + 1)).every((n) => n === 29 || n === 30)).toBe(true);
+    }
   });
 
   it("ساعت ۱۲/۲۴ و منطقهٔ زمانی را در قالب اعمال می‌کند", () => {
