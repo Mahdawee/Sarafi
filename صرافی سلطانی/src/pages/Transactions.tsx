@@ -55,6 +55,17 @@ export default function Transactions() {
     return { rows, total: n, pages: Math.max(1, Math.ceil(n / pageSize)) };
   }, [dq, status, from, to, currency, account, page, pageSize, revision]);
   const sorted = useSortable<any>(data?.rows || []);
+  useEffect(() => {
+    const editUid = params.get("edit");
+    if (!editUid) return;
+    all<any>(`SELECT * FROM transactions WHERE uid=?`, [editUid]).then((rs) => {
+      if (rs[0]) {
+        setEditing(rs[0]);
+        params.delete("edit");
+        setParams(params, { replace: true });
+      }
+    });
+  }, [params]);
 
   useEffect(() => {
     if (params.get("new") === "1") { setOpen(true); params.delete("new"); setParams(params, { replace: true }); }

@@ -1980,9 +1980,9 @@ table.tbl.tbl-roz { width: 100%; }
 .pagination .page-size select { height: 28px; min-width: 52px; border: 1px solid var(--line); border-radius: 7px; background: var(--card); color: var(--ink-2); font: inherit; padding: 0 5px; }
 @media (max-width: 700px) { .pagination .page-size { order: 3; margin-inline-start: 0; } }
 
-/* جدول آمد/رفت روزنامچه: ماتریس ارزها با تفصیلات */
-.roz-cash-table-wrap { max-height: none; overflow: auto; }
-table.tbl.roz-cash-tbl { width: 100%; min-width: 580px; table-layout: auto; }
+/* جدول آمد/رفت روزنامچه: چیدمان ثابت هفت‌ستونی و بدون اسکرول افقی */
+.roz-cash-table-wrap { max-height: none; overflow-x: hidden; overflow-y: auto; }
+table.tbl.roz-cash-tbl { width: 100%; min-width: 0; table-layout: fixed; }
 table.tbl.roz-cash-tbl th, table.tbl.roz-cash-tbl td { padding-inline: 6px; }
 table.tbl.roz-cash-tbl th { font-size: 9.5px; white-space: nowrap; }
 table.tbl.roz-cash-tbl td { padding-top: 7px; padding-bottom: 7px; vertical-align: middle; }
@@ -2002,7 +2002,7 @@ table.tbl.roz-cash-tbl tfoot td { background: var(--paper-2); border-top: 1px so
 .roz-cash-tbl tfoot tr.tot-in td:first-child,
 .roz-cash-tbl tfoot tr.tot-out td:first-child { color: var(--ink-2); }
 
-.roz-cash-detail { max-width: 320px; }
+.roz-cash-detail { max-width: none; min-width: 0; }
 .roz-cash-detail > b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* ------------------------------------------------------------------ */
@@ -2058,3 +2058,24 @@ table.tbl.roz-cash-tbl tfoot td { background: var(--paper-2); border-top: 1px so
 .stmt-row-off { display: none; }
 @media print { .stmt-row-off { display: table-row !important; } }
 .stmt-tbl tbody tr.stmt-new-day td { border-top: 2px solid var(--line); }
+
+.roz-cash-actions { display: flex; align-items: center; gap: 1px; }
+.roz-cash-actions .act { width: 24px; height: 24px; }
+.roz-cash-totals { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+.roz-cash-totals small { font-size: 8.5px; color: var(--muted-2); }
+.roz-cash-tbl td.roz-cash-detail > b { max-width: 100%; }
+
+/* Round 23: دکمهٔ شناور پرش به بالا/پایین صفحه — سراسری */
+.scroll-jump {
+  position: fixed; right: 22px; bottom: 24px; z-index: 46;
+  width: 42px; height: 42px; border-radius: 50%;
+  display: grid; place-items: center;
+  border: 1px solid var(--line);
+  background: var(--card); color: var(--ink-2);
+  box-shadow: 0 8px 22px rgba(15, 23, 42, .16);
+  transition: transform .15s, box-shadow .15s, background .15s;
+}
+.scroll-jump:hover { transform: translateY(-2px); box-shadow: 0 12px 26px rgba(15, 23, 42, .22); background: var(--paper-2); color: var(--ink); }
+.scroll-jump:active { transform: translateY(0); }
+@media (max-width: 760px) { .scroll-jump { right: 14px; bottom: 78px; width: 40px; height: 40px; } }
+@media print { .scroll-jump { display: none !important; } }

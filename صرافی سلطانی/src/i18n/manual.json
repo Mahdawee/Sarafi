@@ -5378,4 +5378,53 @@
 "en": "All opening-balance rows of this customer are posted with this date.",
 "ps": "د دې پیرودونکي ټول افتتاحیه قیدونه په همدې نېټه ثبت کیږي."
 }
+,
+"آیا قید": {
+"en": "Delete entry",
+"ps": "قید حذف"
+},
+"حذف شود؟ قیدهای استیتمنت مرتبط نیز حذف می‌شوند.": {
+"en": "be deleted? Related statement entries will also be deleted.",
+"ps": "حذف شي؟ اړوند استیتمنت قیدونه هم حذف کیږي."
+},
+"حذف قید نقدی": {
+"en": "Delete cash entry",
+"ps": "نغدي قید حذف"
+},
+"حذف همین قید": {
+"en": "Delete this entry",
+"ps": "همدا قید حذف کړه"
+},
+"قید نقدی و قیدهای استیتمنت آن حذف شد": {
+"en": "Cash entry and its statement entries were deleted",
+"ps": "نغدي قید او استیتمنت قیدونه یې حذف شول"
+},
+"ویرایش همین قید": {
+"en": "Edit this entry",
+"ps": "همدا قید سم کړه"
+},
+"رفتن به بالای صفحه": {
+"en": "Go to top of page",
+"ps": "د پاڼې سر ته لاړ شه"
+},
+"رفتن به پایین صفحه": {
+"en": "Go to bottom of page",
+"ps": "د پاڼې پای ته لاړ شه"
+},
+"مصرف ویرایش شد": {
+"en": "Expense updated",
+"ps": "مصرف سم شو"
+},
+"ویرایش مصرف": {
+"en": "Edit expense",
+"ps": "مصرف سم کړه"
+},
+"ویرایش چک": {
+"en": "Edit cheque",
+"ps": "چک سم کړه"
+},
+"چک ویرایش شد": {
+"en": "Cheque updated",
+"ps": "چک سم شو"
+}
 }

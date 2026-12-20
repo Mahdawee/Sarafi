@@ -4,6 +4,7 @@ import { Plus, ReceiptText, Trash2, Eye, Pencil, X, Filter, Download } from "luc
 import { useApp, loadCustomersForPicker } from "../state/app";
 import { useAsync, useDebounced, useTablePageSize } from "../lib/hooks";
 import { journalList } from "../db/queries";
+import { all } from "../db/database";
 import { createJournal, deleteByUid, round2, type JournalInput } from "../db/accounting";
 import {
   Confirm, CurrencySelect, CustomerPicker, DateText, Empty, ErrorBox, Field, Loading, Modal, Money,
@@ -49,6 +50,17 @@ export default function Journal() {
     [dq, type, currency, account, from, to, page, pageSize, revision]
   );
   const sorted = useSortable<any>(data?.rows || []);
+  useEffect(() => {
+    const editUid = params.get("edit");
+    if (!editUid) return;
+    all<any>(`SELECT * FROM journal WHERE uid=?`, [editUid]).then((rs) => {
+      if (rs[0]) {
+        setEditing(rs[0]);
+        params.delete("edit");
+        setParams(params, { replace: true });
+      }
+    });
+  }, [params]);
 
   useEffect(() => { if (params.get("new") === "1") { setOpen(true); params.delete("new"); setParams(params, { replace: true }); } }, []);
 

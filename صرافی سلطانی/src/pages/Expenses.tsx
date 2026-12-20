@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { Plus, Trash2, Wallet } from "lucide-react";
+import { Pencil, Plus, Trash2, Wallet } from "lucide-react";
 import { useApp } from "../state/app";
 import { useAsync, useDebounced, useTablePageSize } from "../lib/hooks";
 import { all, scalar } from "../db/database";
-import { createExpense } from "../db/accounting";
+import { createExpense, updateExpense } from "../db/accounting";
 import { run } from "../db/database";
 import { insertRow, nowSql, uid, num } from "../db/util";
 import {
@@ -32,11 +32,18 @@ export default function Expenses() {
   const colLabels = ["شماره", "تاریخ", "عنوان", "مبلغ", "شاخه", "تفصیل", "ثبت‌کننده", "عملیات"];
   const cols = useColumnVisibility("expenses");
   const [open, setOpen] = useState(false);
+  const [editing, setEditing] = useState<any>(null);
   const [catOpen, setCatOpen] = useState(false);
   const [deleting, setDeleting] = useState<any>(null);
-  const [params] = useSearchParams();
+  const [params, setParams] = useSearchParams();
   useEffect(() => {
     if (params.get("tab") === "categories" || params.get("tab") === "accounts") setCatOpen(true);
+    const editUid = params.get("edit");
+    if (editUid) {
+      all<any>(`SELECT * FROM expenses WHERE uid=?`, [editUid]).then((rs) => {
+        if (rs[0]) { setEditing(rs[0]); setOpen(true); params.delete("edit"); setParams(params, { replace: true }); }
+      });
+    }
   }, [params]);
 
   const { data, loading, error, reload } = useAsync(async () => {
@@ -105,7 +112,7 @@ export default function Expenses() {
                         <td><span className="chip amber">{e.expense_category_name || e.expense_category || "—"}</span></td>
                         <td style={{ maxWidth: 260, fontSize: 10.5, color: "var(--muted)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }} title={e.description || ""}>{e.description || "—"}</td>
                         <td style={{ fontSize: 10.5, color: "var(--muted)" }}>{e.user_name || "—"}</td>
-                        <td><button className="act danger" onClick={() => setDeleting(e)}><Trash2 /></button></td>
+                        <td><div style={{ display: "flex", gap: 4 }}><button className="act" title="ویرایش" onClick={() => { setEditing(e); setOpen(true); }}><Pencil /></button><button className="act danger" title="حذف" onClick={() => setDeleting(e)}><Trash2 /></button></div></td>
                       </tr>
                     ))}
                   </tbody>
@@ -117,7 +124,7 @@ export default function Expenses() {
         ) : null}
       </div>
 
-      <ExpenseModal open={open} onClose={() => setOpen(false)} currencies={currencies}
+      <ExpenseModal open={open} initial={editing} onClose={() => { setOpen(false); setEditing(null); }} currencies={currencies}
         onSaved={() => { reload(); refresh(); }} />
       <CategoriesModal open={catOpen} onClose={() => setCatOpen(false)} />
       <Confirm open={!!deleting} onClose={() => setDeleting(null)} onConfirm={remove}
@@ -126,7 +133,7 @@ export default function Expenses() {
   );
 }
 
-function ExpenseModal({ open, onClose, currencies, onSaved }: any) {
+function ExpenseModal({ open, initial, onClose, currencies, onSaved }: any) {
   const toast = useToast();
   const [busy, setBusy] = useState(false);
   const [cats, setCats] = useState<string[]>([]);
@@ -135,30 +142,46 @@ function ExpenseModal({ open, onClose, currencies, onSaved }: any) {
 
   useEffect(() => {
     if (!open) return;
-    setF((x: any) => ({ ...x, date: todaySql(), amount: "", description: "", recipient: "" }));
+    if (initial) {
+      setF({
+        date: initial.expense_date || todaySql(),
+        type: initial.expense_type === "exchange_expense" ? "exchange_expense" : "simple_expense",
+        category: initial.expense_category_name || initial.expense_category || "",
+        currency: initial.expense_currency_1 || preferredCurrency(currencies),
+        amount: initial.expense_amount_1 != null ? String(initial.expense_amount_1) : "",
+        currency2: initial.expense_currency_2 || "",
+        amount2: initial.expense_amount_2 != null ? String(initial.expense_amount_2) : "",
+        description: initial.description || "",
+        recipient: initial.expense_title || "",
+      });
+    } else {
+      setF((x: any) => ({ ...x, date: todaySql(), amount: "", description: "", recipient: "" }));
+    }
     all<any>(`SELECT name FROM expense_categories ORDER BY id`).then((rs) => {
       const names = rs.map((r) => String(r.name)).filter(Boolean);
       setCats(names);
-      setF((x: any) => ({ ...x, category: x.category || names[0] || "متفرقه" }));
+      if (!initial) setF((x: any) => ({ ...x, category: x.category || names[0] || "متفرقه" }));
     });
-  }, [open]);
+  }, [open, initial]);
 
   async function submit() {
     setBusy(true);
     try {
-      await createExpense({
+      const payload = {
         date: f.date, category: f.category, currency: f.currency, amount: num(f.amount),
         description: f.description, recipient: f.recipient, expenseType: f.type,
         currency2: f.type === "exchange_expense" ? f.currency2 : undefined,
         amount2: f.type === "exchange_expense" ? num(f.amount2) : undefined,
-      });
-      toast.push("مصرف ثبت شد"); onSaved(); onClose();
+      };
+      if (initial) { await updateExpense(initial.uid, payload); toast.push("مصرف ویرایش شد"); }
+      else { await createExpense(payload); toast.push("مصرف ثبت شد"); }
+      onSaved(); onClose();
     } catch (e: any) { toast.push(String(e?.message || e), "error"); } finally { setBusy(false); }
   }
 
   return (
-    <Modal open={open} onClose={onClose} title="ثبت مصرف" sub="هزینه از صندوق شرکت"
-      footer={<><button className="btn btn-primary" disabled={busy} onClick={submit}>{busy ? <span className="spinner light" /> : <Wallet size={15} />} ثبت مصرف</button><button className="btn" onClick={onClose}>انصراف</button></>}>
+    <Modal open={open} onClose={onClose} title={initial ? "ویرایش مصرف" : "ثبت مصرف"} sub="هزینه از صندوق شرکت"
+      footer={<><button className="btn btn-primary" disabled={busy} onClick={submit}>{busy ? <span className="spinner light" /> : <Wallet size={15} />} {initial ? "ذخیره تغییرات" : "ثبت مصرف"}</button><button className="btn" onClick={onClose}>انصراف</button></>}>
       <div className="grid grid-3" style={{ marginBottom: 12 }}>
         <Field label="ساده/تبادله؟">
           <select className="select" value={f.type} onChange={(e) => set("type", e.target.value)}>

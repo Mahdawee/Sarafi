@@ -3,7 +3,7 @@ import { NavLink, useLocation, useNavigate } from "react-router-dom";
 import {
   ArrowDown, ArrowLeftRight, BadgeDollarSign, BarChart3, Bell, BookOpen, CalendarDays,
   ChevronDown, CreditCard, Download, FileSpreadsheet, Grid3X3, Landmark, LayoutDashboard, LogOut, Menu,
-  MessageSquare, ReceiptText, Search, Settings, SlidersHorizontal, Users, Wallet, X,
+  MessageSquare, ReceiptText, Search, Settings, SlidersHorizontal, Users, Wallet, X, ArrowUp,
   Building2, CircleDollarSign, ArrowDownUp, UserCog, Clock3, UserPlus, Scale, ArrowRightLeft, Plus, Minus,
 } from "lucide-react";
 import { useApp, loadCustomersForPicker } from "../state/app";
@@ -98,6 +98,32 @@ function ZoomControl() {
       <button type="button" className="zoom-val" onClick={() => setZoom(100)} title="بازگشت به ۱۰۰٪">{z}٪</button>
       <button type="button" onClick={() => setZoom(z + 10)} aria-label="بزرگ‌تر"><Plus size={13} /></button>
     </div>
+  );
+}
+
+/** دکمهٔ شناور پرش بین بالای صفحه و پایین صفحه — در همهٔ صفحات کار می‌کند */
+function ScrollJump() {
+  const [atBottom, setAtBottom] = useState(false);
+  useEffect(() => {
+    const onScroll = () => {
+      const d = document.scrollingElement || document.documentElement;
+      setAtBottom(d.scrollTop + window.innerHeight >= d.scrollHeight - 90);
+    };
+    window.addEventListener("scroll", onScroll, { passive: true });
+    window.addEventListener("resize", onScroll);
+    onScroll();
+    return () => { window.removeEventListener("scroll", onScroll); window.removeEventListener("resize", onScroll); };
+  }, []);
+  function jump() {
+    const d = document.scrollingElement || document.documentElement;
+    window.scrollTo({ top: atBottom ? 0 : d.scrollHeight, behavior: "smooth" });
+  }
+  return (
+    <button type="button" className="scroll-jump" onClick={jump}
+      title={atBottom ? "رفتن به بالای صفحه" : "رفتن به پایین صفحه"}
+      aria-label={atBottom ? "رفتن به بالای صفحه" : "رفتن به پایین صفحه"}>
+      {atBottom ? <ArrowUp size={18} /> : <ArrowDown size={18} />}
+    </button>
   );
 }
 
@@ -402,6 +428,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
           <div className="bal-popup-hint">برای دیدن استیتمنت هر ارز، روی همان ردیف کلیک کنید.</div>
         </div>
       </Modal>
+      <ScrollJump />
       <nav className="bottom-nav">
         <NavLink to="/" end><LayoutDashboard /><span>داشبورد</span></NavLink>
         <NavLink to="/journal"><ReceiptText /><span>ژورنال</span></NavLink>

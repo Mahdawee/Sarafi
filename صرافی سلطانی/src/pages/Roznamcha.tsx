@@ -1,15 +1,16 @@
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import {
-  ArrowDownLeft, ArrowUpRight, BookOpen, CalendarDays, ChefHat, Printer, Scale, Wallet, X,
+  ArrowDownLeft, ArrowUpRight, BookOpen, CalendarDays, ChefHat, Pencil, Printer, Scale, Trash2, Wallet, X,
 } from "lucide-react";
 import { useApp } from "../state/app";
 import { t } from "../i18n/runtime";
 import { useAsync, useTablePageSize } from "../lib/hooks";
 import { all } from "../db/database";
-import { DatePicker, DateText, Empty, ErrorBox, Loading, PageHead, Pagination, SearchInput } from "../components/ui";
+import { Confirm, DatePicker, DateText, Empty, ErrorBox, Loading, PageHead, Pagination, SearchInput, useToast } from "../components/ui";
 import { fmt, num } from "../lib/format";
 import { todaySql } from "../db/util";
+import { deleteByUid } from "../db/accounting";
 import { addDays, formatCalendarTime, monthRange, toJalaliLong } from "../lib/jalali";
 import { getPrefs, isCurrencyHidden, savePrefs, type RoznamchaFilter } from "../lib/prefs";
 
@@ -25,9 +26,18 @@ interface Entry {
 }
 
 interface CashRow {
-  key: string; date: string; time: string; module: string; description: string;
-  ccy: string; inAmount: number; outAmount: number; user: string; raw: any;
+  key: string; date: string; time: string; module: string; kind: ModuleKind; uid: string;
+  description: string; ccy: string; inAmount: number; outAmount: number; user: string; raw: any;
 }
+
+const CASH_MODULE: Record<ModuleKind, string> = {
+  journal: "Journal", sent: "Sent Hawala", received: "Rec Hawala", exchange: "Exchange",
+  transfer: "Transaction", expense: "Expense", cheque: "Cheque",
+};
+const CASH_EDIT_ROUTE: Record<ModuleKind, string> = {
+  journal: "/journal", sent: "/sent", received: "/received", exchange: "/exchange",
+  transfer: "/transactions", expense: "/expenses", cheque: "/cheques",
+};
 
 const MODULE_LABEL: Record<ModuleKind, string> = {
   journal: "ژورنال",
@@ -51,7 +61,8 @@ function viewFromParam(v: string | null): View {
 }
 
 export default function Roznamcha() {
-  const { currencies, revision, company } = useApp();
+  const { currencies, revision, company, refresh } = useApp();
+  const toast = useToast();
   const navigate = useNavigate();
   const [params] = useSearchParams();
   const view = viewFromParam(params.get("view"));
@@ -62,6 +73,7 @@ export default function Roznamcha() {
   const [module, setModule] = useState<string>("");
   const [onlyCcy, setOnlyCcy] = useState("");
   const [cashCcy, setCashCcy] = useState("all");
+  const [cashDeleting, setCashDeleting] = useState<CashRow | null>(null);
   const [ledgerPage, setLedgerPage] = useState(1);
   const [pageSize, setPageSize] = useTablePageSize();
 
@@ -210,12 +222,12 @@ export default function Roznamcha() {
         if (!c || (!i && !o)) return;
         effects.push({ date, ccy: c, inAmount: i, outAmount: o });
       };
-      const addRow = (kind: "in" | "out", date: string, time: string, module: string, description: string, ccy: any, amount: any, user: any) => {
+      const addRow = (kind: "in" | "out", date: string, time: string, module: string, description: string, ccy: any, amount: any, user: any, sourceKind: ModuleKind, sourceUid: string) => {
         const c = String(ccy || ""), a = num(amount);
         if (!c || a <= 0) return;
         cashFlows.push({
-          key: `${module}-${date}-${time}-${cashFlows.length}`,
-          date, time, module, description: description.trim(), ccy: c,
+          key: `${module}-${sourceUid}-${date}-${time}-${cashFlows.length}`,
+          date, time, module, kind: sourceKind, uid: sourceUid, description: description.trim(), ccy: c,
           inAmount: kind === "in" ? a : 0, outAmount: kind === "out" ? a : 0,
           user: String(user || ""), raw: null,
         });
@@ -231,19 +243,19 @@ export default function Roznamcha() {
         const d = String(j.journal_date || "").slice(0, 10);
         const tm = String(j.sorting_date_time || j.created_at || "");
         if (!isExchange) {
-          if (trans) { addEffect(d, recCcy, recAmt, 0); addRow("in", d, tm, "ژورنال", desc, recCcy, recAmt, j.user_name); }
-          else { addEffect(d, paidCcy, 0, paidAmt); addRow("out", d, tm, "ژورنال", desc, paidCcy, paidAmt, j.user_name); }
+          if (trans) { addEffect(d, recCcy, recAmt, 0); addRow("in", d, tm, "ژورنال", desc, recCcy, recAmt, j.user_name, "journal", j.uid); }
+          else { addEffect(d, paidCcy, 0, paidAmt); addRow("out", d, tm, "ژورنال", desc, paidCcy, paidAmt, j.user_name, "journal", j.uid); }
         } else if (isCompanyRow) {
           // نقد صندوق: هر دو طرف اثر می‌گذارند؛ در جدول (مانند Mastersoft) طرف خروج نمایش داده می‌شود.
           addEffect(d, recCcy, recAmt, 0);
           addEffect(d, paidCcy, 0, paidAmt);
-          addRow("out", d, tm, "ژورنال", desc, paidCcy, paidAmt, j.user_name);
+          addRow("out", d, tm, "ژورنال", desc, paidCcy, paidAmt, j.user_name, "journal", j.uid);
         } else if (trans) {
           addEffect(d, paidCcy, paidAmt, 0);
-          addRow("in", d, tm, "ژورنال", desc, paidCcy, paidAmt, j.user_name);
+          addRow("in", d, tm, "ژورنال", desc, paidCcy, paidAmt, j.user_name, "journal", j.uid);
         } else {
           addEffect(d, recCcy, 0, recAmt);
-          addRow("out", d, tm, "ژورنال", desc, recCcy, recAmt, j.user_name);
+          addRow("out", d, tm, "ژورنال", desc, recCcy, recAmt, j.user_name, "journal", j.uid);
         }
       }
 
@@ -254,12 +266,12 @@ export default function Roznamcha() {
         if (num(e.purchase_amount)) {
           const desc = `تبادله خرید (نقد) ${e.purchase_account_name || ""} ${base}`.trim();
           addEffect(d, e.purchase_currency, e.purchase_amount, 0);
-          addRow("in", d, tm, "تبادله", desc, e.purchase_currency, e.purchase_amount, e.user_name);
+          addRow("in", d, tm, "تبادله", desc, e.purchase_currency, e.purchase_amount, e.user_name, "exchange", e.uid);
         }
         if (num(e.sale_amount)) {
           const desc = `تبادله فروش (نقد) ${e.sale_account_name || ""} ${base}`.trim();
           addEffect(d, e.sale_currency, 0, e.sale_amount);
-          addRow("out", d, tm, "تبادله", desc, e.sale_currency, e.sale_amount, e.user_name);
+          addRow("out", d, tm, "تبادله", desc, e.sale_currency, e.sale_amount, e.user_name, "exchange", e.uid);
         }
       }
 
@@ -268,7 +280,7 @@ export default function Roznamcha() {
         const tm = String(h.sorting_date_time || h.created_at || "");
         const desc = `حواله ارسالی نقد #${h.hawala_num || ""} ${h.sender_name || ""} → ${h.reciever_name || ""} ${h.description || ""}`.trim();
         addEffect(d, h.send_currency, h.send_amount, 0);
-        addRow("in", d, tm, "حوالهٔ ارسالی", desc, h.send_currency, h.send_amount, h.user_name);
+        addRow("in", d, tm, "حوالهٔ ارسالی", desc, h.send_currency, h.send_amount, h.user_name, "sent", h.uid);
       }
 
       for (const h of allRec) {
@@ -276,7 +288,7 @@ export default function Roznamcha() {
         const tm = String(h.sorting_date_time || h.created_at || "");
         const desc = `حواله دریافتی نقد اجرا #${h.rec_hawala_num || ""} ${h.sender_name || ""} → ${h.reciever_name || ""} ${h.description || ""}`.trim();
         addEffect(d, h.send_currency, 0, h.send_amount);
-        addRow("out", d, tm, "حوالهٔ دریافتی", desc, h.send_currency, h.send_amount, h.user_name);
+        addRow("out", d, tm, "حوالهٔ دریافتی", desc, h.send_currency, h.send_amount, h.user_name, "received", h.uid);
       }
 
       for (const e of allExpenses) {
@@ -290,7 +302,7 @@ export default function Roznamcha() {
         ] as any[]) {
           if (!part[0] || !num(part[1])) continue;
           addEffect(d, part[0], isIncome ? part[1] : 0, isIncome ? 0 : part[1]);
-          addRow(isIncome ? "in" : "out", d, tm, "مصرف", desc, part[0], part[1], e.user_name);
+          addRow(isIncome ? "in" : "out", d, tm, "مصرف", desc, part[0], part[1], e.user_name, "expense", e.uid);
         }
       }
 
@@ -306,12 +318,12 @@ export default function Roznamcha() {
           const ccy = t.transaction_debit_currency || t.transaction_currency;
           const amt = num(t.transaction_debit_amount) || (num(t.transaction_amount) + num(t.transaction_from_commission));
           addEffect(d, ccy, 0, amt);
-          addRow("out", d, tm, "انتقال", desc, ccy, amt, t.user_name);
+          addRow("out", d, tm, "انتقال", desc, ccy, amt, t.user_name, "transfer", t.uid);
         } else {
           const ccy = t.transaction_credit_currency || t.transaction_currency;
           const amt = num(t.transaction_credit_amount) || (num(t.transaction_amount) + num(t.transaction_to_commission));
           addEffect(d, ccy, amt, 0);
-          addRow("in", d, tm, "انتقال", desc, ccy, amt, t.user_name);
+          addRow("in", d, tm, "انتقال", desc, ccy, amt, t.user_name, "transfer", t.uid);
         }
       }
 
@@ -324,10 +336,10 @@ export default function Roznamcha() {
         const desc = `چک پاس‌شده #${q.cheque_num || ""} ${q.account_name || ""} ${q.description || ""}`.trim();
         if (isCompany(q.cheque_account)) {
           addEffect(d, ccy, 0, amt);
-          addRow("out", d, tm, "چک", desc, ccy, amt, q.user_name);
+          addRow("out", d, tm, "چک", desc, ccy, amt, q.user_name, "cheque", q.uid);
         } else {
           addEffect(d, ccy, amt, 0);
-          addRow("in", d, tm, "چک", desc, ccy, amt, q.user_name);
+          addRow("in", d, tm, "چک", desc, ccy, amt, q.user_name, "cheque", q.uid);
         }
       }
 
@@ -357,6 +369,24 @@ export default function Roznamcha() {
   function setModeAndSave(v: RoznamchaFilter) {
     setMode(v);
     savePrefs({ roznamchaFilter: v });
+  }
+
+  function editCashRow(r: CashRow) {
+    if (!r?.uid) return;
+    navigate(`${CASH_EDIT_ROUTE[r.kind]}?edit=${encodeURIComponent(r.uid)}`);
+  }
+
+  async function removeCashRow() {
+    if (!cashDeleting?.uid) return;
+    try {
+      await deleteByUid(CASH_MODULE[cashDeleting.kind], cashDeleting.uid);
+      toast.push("قید نقدی و قیدهای استیتمنت آن حذف شد");
+      setCashDeleting(null);
+      reload();
+      refresh();
+    } catch (e: any) {
+      toast.push(String(e?.message || e), "error");
+    }
   }
 
   const entries = data?.entries || [];
@@ -508,6 +538,7 @@ export default function Roznamcha() {
           cashCcy={cashCcy} setCashCcy={setCashCcy} currencyCols={visibleCurrencies}
           cashTotals={cashTotals} dateIsToday={scope === "day" && date === todaySql()}
           pageSize={pageSize} onPageSize={(n) => { setPageSize(n); }}
+          onEdit={editCashRow} onDelete={setCashDeleting}
           onLedger={() => company.uid && navigate(`/customers/${company.uid}`)}
         />
       ) : view === "ledger" ? (
@@ -570,17 +601,21 @@ export default function Roznamcha() {
           pageSize={pageSize} onPageSize={(n) => { setPageSize(n); }}
         />
       )}
+      <Confirm open={!!cashDeleting} onClose={() => setCashDeleting(null)} onConfirm={removeCashRow}
+        title="حذف قید نقدی"
+        text={<>آیا قید <b>{cashDeleting?.description || cashDeleting?.module}</b> با مبلغ <b dir="ltr">{cashDeleting ? fmt(cashDeleting.outAmount || cashDeleting.inAmount) : ""}</b> حذف شود؟ قیدهای استیتمنت مرتبط نیز حذف می‌شوند.</>} />
     </>
   );
 }
 
 function CashBook({
-  cards, scope, cashIn, cashOut, cashCcy, setCashCcy, currencyCols, cashTotals, dateIsToday, onLedger, pageSize, onPageSize,
+  cards, scope, cashIn, cashOut, cashCcy, setCashCcy, currencyCols, cashTotals, dateIsToday, onLedger, pageSize, onPageSize, onEdit, onDelete,
 }: {
   cards: any[]; scope: Scope; cashIn: CashRow[]; cashOut: CashRow[];
   cashCcy: string; setCashCcy: (v: string) => void; currencyCols: any[];
   cashTotals: Map<string, { open: number; in: number; out: number; count: number }>;
   dateIsToday: boolean; onLedger: () => void; pageSize: number; onPageSize: (n: number) => void;
+  onEdit: (r: CashRow) => void; onDelete: (r: CashRow) => void;
 }) {
   const before = scope === "day" ? (dateIsToday ? "کیش دیروز" : "کیش روز قبل")
     : scope === "month" ? "کیش ماه قبل" : "کیش دورهٔ قبل";
@@ -622,16 +657,17 @@ function CashBook({
       </div>
 
       <div className="roz-cash-split">
-        <CashTable kind="in" rows={cashIn} currencyCols={currencyCols} onLedger={onLedger} resetKey={cashCcy} pageSize={pageSize} onPageSize={onPageSize} />
-        <CashTable kind="out" rows={cashOut} currencyCols={currencyCols} onLedger={onLedger} resetKey={cashCcy} pageSize={pageSize} onPageSize={onPageSize} />
+        <CashTable kind="in" rows={cashIn} currencyCols={currencyCols} onLedger={onLedger} resetKey={cashCcy} pageSize={pageSize} onPageSize={onPageSize} onEdit={onEdit} onDelete={onDelete} />
+        <CashTable kind="out" rows={cashOut} currencyCols={currencyCols} onLedger={onLedger} resetKey={cashCcy} pageSize={pageSize} onPageSize={onPageSize} onEdit={onEdit} onDelete={onDelete} />
       </div>
     </div>
   );
 }
 
-function CashTable({ kind, rows, currencyCols, onLedger, resetKey, pageSize, onPageSize }: {
+function CashTable({ kind, rows, currencyCols, onLedger, resetKey, pageSize, onPageSize, onEdit, onDelete }: {
   kind: "in" | "out"; rows: CashRow[]; currencyCols: any[]; onLedger: () => void; resetKey: string;
   pageSize: number; onPageSize: (n: number) => void;
+  onEdit: (r: CashRow) => void; onDelete: (r: CashRow) => void;
 }) {
   const [page, setPage] = useState(1);
   const pages = Math.max(1, Math.ceil(rows.length / pageSize));
@@ -639,7 +675,12 @@ function CashTable({ kind, rows, currencyCols, onLedger, resetKey, pageSize, onP
   const visible = rows.slice((current - 1) * pageSize, current * pageSize);
   useEffect(() => { setPage(1); }, [rows.length, pageSize, resetKey]);
   const amountOf = (r: CashRow) => kind === "in" ? r.inAmount : r.outAmount;
-  const totalOf = (c: any) => rows.reduce((sum, r) => sum + (String(r.ccy) === String(c.uid) ? amountOf(r) : 0), 0);
+  const ccyOf = (uid: string) => currencyCols.find((c: any) => String(c.uid) === String(uid));
+  const totals = useMemo(() => {
+    const m = new Map<string, number>();
+    for (const r of rows) m.set(String(r.ccy), (m.get(String(r.ccy)) || 0) + amountOf(r));
+    return [...m.entries()];
+  }, [rows, kind]);
   const isIn = kind === "in";
   return (
     <div className={`card roz-panel ${kind}`}>
@@ -654,12 +695,13 @@ function CashTable({ kind, rows, currencyCols, onLedger, resetKey, pageSize, onP
         <table className="tbl roz-cash-tbl">
           <thead>
             <tr>
-              <th style={{ width: 30 }}>#</th>
-              <th style={{ width: 84 }}>تاریخ</th>
+              <th style={{ width: 26 }}>#</th>
+              <th style={{ width: 72 }}>تاریخ</th>
               <th>تفصیلات</th>
-              {currencyCols.map((c: any) => <th key={c.uid} className="ltr" style={{ width: 82 }}>{c.name}</th>)}
-              <th style={{ width: 78 }}>توسط</th>
-              <th style={{ width: 34 }}>دفتر</th>
+              <th className="ltr" style={{ width: 84 }}>مبلغ</th>
+              <th style={{ width: 52 }}>ارز</th>
+              <th style={{ width: 64 }}>توسط</th>
+              <th style={{ width: 82 }}>عملیات</th>
             </tr>
           </thead>
           <tbody>
@@ -670,29 +712,38 @@ function CashTable({ kind, rows, currencyCols, onLedger, resetKey, pageSize, onP
                   <DateText value={r.date} />
                   <small className="roz-row-time">{formatCalendarTime(r.time)}</small>
                 </td>
-                <td className="roz-cash-detail" style={{ fontSize: 11, minWidth: 160 }} title={r.description || r.module || "قید نقدی"}>
+                <td className="roz-cash-detail" style={{ fontSize: 11 }} title={r.description || r.module || "قید نقدی"}>
                   <b style={{ fontWeight: 600 }}>{r.description || r.module || "قید نقدی"}</b>
                   {r.module && <small className="roz-row-module">{r.module}</small>}
                 </td>
-                {currencyCols.map((c: any) => (
-                  <td key={c.uid} className="ltr money" style={{ fontSize: 11 }}>
-                    {String(r.ccy) === String(c.uid) ? <b className={isIn ? "pos" : "neg"}>{fmt(amountOf(r))}</b> : <span style={{ color: "var(--muted-2)" }}>—</span>}
-                  </td>
-                ))}
-                <td style={{ fontSize: 10, color: "var(--muted-2)" }}>{r.user || "—"}</td>
+                <td className="ltr money" style={{ fontSize: 11, whiteSpace: "nowrap" }}>
+                  <b className={isIn ? "pos" : "neg"}>{fmt(amountOf(r))}</b>
+                </td>
+                <td style={{ fontSize: 9.5, color: "var(--muted-2)", whiteSpace: "nowrap" }}>{ccyOf(r.ccy)?.symbol || ccyOf(r.ccy)?.name || "—"}</td>
+                <td style={{ fontSize: 9.5, color: "var(--muted-2)", overflow: "hidden", textOverflow: "ellipsis" }} title={r.user || ""}>{r.user || "—"}</td>
                 <td>
-                  <button type="button" className="act act-view" title="دفتر حساب شرکت" onClick={onLedger}><BookOpen size={13} /></button>
+                  <div className="roz-cash-actions">
+                    <button type="button" className="act act-view" title="دفتر حساب شرکت" onClick={onLedger}><BookOpen size={12} /></button>
+                    <button type="button" className="act act-view" title="ویرایش همین قید" onClick={() => onEdit(r)}><Pencil size={12} /></button>
+                    <button type="button" className="act danger" title="حذف همین قید" onClick={() => onDelete(r)}><Trash2 size={12} /></button>
+                  </div>
                 </td>
               </tr>
             ))}
             {!visible.length && (
-              <tr><td colSpan={5 + currencyCols.length}><div className="roz-cash-empty">{isIn ? "آمدی ثبت نشده است" : "رفتی ثبت نشده است"}</div></td></tr>
+              <tr><td colSpan={7}><div className="roz-cash-empty">{isIn ? "آمدی ثبت نشده است" : "رفتی ثبت نشده است"}</div></td></tr>
             )}
           </tbody>
           <tfoot>
             <tr className={isIn ? "tot-in" : "tot-out"}>
               <td colSpan={3} style={{ fontWeight: 900 }}>جمع</td>
-              {currencyCols.map((c: any) => <td key={c.uid} className="ltr" style={{ fontWeight: 900 }}>{fmt(totalOf(c))}</td>)}
+              <td colSpan={2} className="ltr" style={{ fontWeight: 900 }}>
+                <div className="roz-cash-totals">
+                  {totals.length ? totals.map(([ccy, v]) => (
+                    <span key={ccy}>{fmt(v)} <small>{ccyOf(ccy)?.symbol || ccyOf(ccy)?.name || ""}</small></span>
+                  )) : <span>۰</span>}
+                </div>
+              </td>
               <td colSpan={2} />
             </tr>
           </tfoot>

@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from "react";
-import { Check, CreditCard, Plus, Trash2, X } from "lucide-react";
+import { Check, CreditCard, Pencil, Plus, Trash2, X } from "lucide-react";
+import { useSearchParams } from "react-router-dom";
 import { useApp, loadCustomersForPicker } from "../state/app";
 import { useAsync, useDebounced, useTablePageSize } from "../lib/hooks";
 import { all, scalar } from "../db/database";
-import { createCheque, deleteByUid, setChequeStatus } from "../db/accounting";
+import { createCheque, deleteByUid, setChequeStatus, updateCheque } from "../db/accounting";
 import {
   Confirm, CustomerPicker, DateText, Empty, ErrorBox, Field, Loading, Modal, PageHead,
   Pagination, SearchInput, useToast,
@@ -28,10 +29,20 @@ export default function Cheques() {
   const colLabels = ["شماره", "تاریخ", "مبلغ", "حساب", "نمبر چک", "تفصیل", "تصویر چک", "وضعیت", "ثبت‌کننده", "عملیات"];
   const cols = useColumnVisibility("cheques");
   const [open, setOpen] = useState(false);
+  const [editing, setEditing] = useState<any>(null);
+  const [params, setParams] = useSearchParams();
   const [deleting, setDeleting] = useState<any>(null);
   const [customers, setCustomers] = useState<any[]>([]);
 
   useEffect(() => { loadCustomersForPicker().then(setCustomers); }, [revision]);
+  useEffect(() => {
+    const editUid = params.get("edit");
+    if (editUid) {
+      all<any>(`SELECT * FROM cheques WHERE uid=?`, [editUid]).then((rs) => {
+        if (rs[0]) { setEditing(rs[0]); setOpen(true); params.delete("edit"); setParams(params, { replace: true }); }
+      });
+    }
+  }, [params]);
   const { data, loading, error, reload } = useAsync(async () => {
     const where = ["1=1"];
     const p: any[] = [];
@@ -108,6 +119,7 @@ export default function Cheques() {
                           <div className="tbl-act">
                             {ch.status !== "passed" && <button className="act" title="پاس شد" onClick={() => change(ch, "passed")}><Check /></button>}
                             {ch.status === "pending" && <button className="act" title="برگشت" onClick={() => change(ch, "cancelled")}><X /></button>}
+                            <button className="act" title="ویرایش" onClick={() => { setEditing(ch); setOpen(true); }}><Pencil /></button>
                             <button className="act danger" title="حذف" onClick={() => setDeleting(ch)}><Trash2 /></button>
                           </div>
                         </td>
@@ -122,7 +134,7 @@ export default function Cheques() {
         ) : null}
       </div>
 
-      <ChequeModal open={open} onClose={() => setOpen(false)} currencies={currencies} customers={customers}
+      <ChequeModal open={open} initial={editing} onClose={() => { setOpen(false); setEditing(null); }} currencies={currencies} customers={customers}
         onSaved={() => { reload(); refresh(); }} />
       <Confirm open={!!deleting} onClose={() => setDeleting(null)} onConfirm={remove}
         text={<>چک <b>{deleting?.cheque_num}</b> حذف شود؟</>} />
@@ -130,25 +142,43 @@ export default function Cheques() {
   );
 }
 
-function ChequeModal({ open, onClose, currencies, customers, onSaved }: any) {
+function ChequeModal({ open, initial, onClose, currencies, customers, onSaved }: any) {
   const toast = useToast();
   const [busy, setBusy] = useState(false);
   const [f, setF] = useState<any>({ date: todaySql(), num: "", account: "", currency: preferredCurrency(currencies), amount: "", description: "", status: "pending", img: "", });
   const set = (k: string, v: any) => setF((x: any) => ({ ...x, [k]: v }));
-  useEffect(() => { if (open) setF((x: any) => ({ ...x, date: todaySql(), num: "", account: "", amount: "", description: "", img: "" })); }, [open]);
+  useEffect(() => {
+    if (!open) return;
+    if (initial) {
+      setF({
+        date: initial.cheque_date || todaySql(),
+        num: initial.cheque_num || "",
+        account: initial.cheque_account || "",
+        currency: initial.cheque_currency || preferredCurrency(currencies),
+        amount: initial.cheque_amount != null ? String(initial.cheque_amount) : "",
+        description: initial.description || "",
+        status: initial.status || "pending",
+        img: initial.cheque_img || "",
+      });
+    } else {
+      setF((x: any) => ({ ...x, date: todaySql(), num: "", account: "", amount: "", description: "", img: "" }));
+    }
+  }, [open, initial]);
 
   async function submit() {
     if (!f.account || !f.amount) { toast.push("حساب و مبلغ ضروری است", "error"); return; }
     setBusy(true);
     try {
-      await createCheque({ date: f.date, num: f.num, account: f.account, currency: f.currency, amount: num(f.amount), description: f.description, status: f.status, img: f.img });
-      toast.push("چک ثبت شد"); onSaved(); onClose();
+      const payload = { date: f.date, num: f.num, account: f.account, currency: f.currency, amount: num(f.amount), description: f.description, status: f.status, img: f.img };
+      if (initial) { await updateCheque(initial.uid, payload); toast.push("چک ویرایش شد"); }
+      else { await createCheque(payload); toast.push("چک ثبت شد"); }
+      onSaved(); onClose();
     } catch (e: any) { toast.push(String(e?.message || e), "error"); } finally { setBusy(false); }
   }
 
   return (
-    <Modal open={open} onClose={onClose} title="ثبت چک" sub="چک دریافتنی/پرداختنی"
-      footer={<><button className="btn btn-primary" disabled={busy} onClick={submit}>{busy ? <span className="spinner light" /> : <CreditCard size={15} />} ثبت چک</button><button className="btn" onClick={onClose}>انصراف</button></>}>
+    <Modal open={open} onClose={onClose} title={initial ? "ویرایش چک" : "ثبت چک"} sub="چک دریافتنی/پرداختنی"
+      footer={<><button className="btn btn-primary" disabled={busy} onClick={submit}>{busy ? <span className="spinner light" /> : <CreditCard size={15} />} {initial ? "ذخیره تغییرات" : "ثبت چک"}</button><button className="btn" onClick={onClose}>انصراف</button></>}>
       <div className="grid grid-3" style={{ marginBottom: 12 }}>
         <Field label="تاریخ"><DatePicker className="input" value={f.date} onChange={(e) => set("date", e.target.value)} /></Field>
         <Field label="بررسی #"><input className="input ltr" value={f.num} onChange={(e) => set("num", e.target.value)} /></Field>

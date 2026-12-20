@@ -4,6 +4,7 @@ import { ArrowUpFromLine, Download, Eye, Pencil, Plus, Printer, Send, Trash2, X,
 import { useApp, loadCustomersForPicker } from "../state/app";
 import { useAsync, useDebounced, useTablePageSize } from "../lib/hooks";
 import { hawalaList } from "../db/queries";
+import { all } from "../db/database";
 import { cancelSentHawala, createSentHawala, deleteByUid, nextNumber, round2 } from "../db/accounting";
 import {
   Confirm, CurrencySelect, CustomerPicker, DateText, Empty, ErrorBox, Field, Loading, Modal, PageHead,
@@ -53,6 +54,17 @@ export default function SentHawala() {
     [dq, status, from, to, currency, account, page, pageSize, revision]
   );
   const sorted = useSortable<any>(data?.rows || []);
+  useEffect(() => {
+    const editUid = params.get("edit");
+    if (!editUid) return;
+    all<any>(`SELECT * FROM sent_hawala WHERE uid=?`, [editUid]).then((rs) => {
+      if (rs[0]) {
+        setEditing(rs[0]);
+        params.delete("edit");
+        setParams(params, { replace: true });
+      }
+    });
+  }, [params]);
 
   useEffect(() => {
     if (params.get("new") === "1") { setOpen(true); params.delete("new"); setParams(params, { replace: true }); }

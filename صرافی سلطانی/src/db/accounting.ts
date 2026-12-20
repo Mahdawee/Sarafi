@@ -987,6 +987,44 @@ export async function createCheque(input: {
   return 1;
 }
 
+/** ویرایش چک؛ قیدهای استیتمنت قبلی حذف و در صورت پاس‌شدن دوباره ثبت می‌شوند */
+export async function updateCheque(chequeUid: string, input: {
+  date: string; num: string; account: string; currency: string; amount: number;
+  description?: string; status?: string; img?: string;
+}): Promise<void> {
+  const row = await first<any>(`SELECT * FROM cheques WHERE uid=?`, [chequeUid]);
+  if (!row) throw new Error("چک پیدا نشد");
+  const sess = getSession();
+  const company = await getCompany();
+  const cmap = await currencyMap();
+  const status = input.status || "pending";
+  await transaction(async () => {
+    await run(`DELETE FROM statement WHERE module_uid=?`, [chequeUid]);
+    await updateRow("cheques", row.id, {
+      cheque_date: input.date,
+      cheque_num: input.num,
+      cheque_account: input.account,
+      account_name: await customerName(input.account),
+      cheque_currency: input.currency,
+      currency_symbol: cmap.get(input.currency)?.symbol || null,
+      currency_name: cmap.get(input.currency)?.name || null,
+      cheque_amount: String(input.amount),
+      description: input.description || "",
+      status,
+      cheque_img: input.img || row.cheque_img || null,
+      user_id: sess?.uid || null,
+      user_name: sess?.name || null,
+    });
+    if (status === "passed") {
+      await postStatements([
+        { date: input.date, customer: input.account, currency: input.currency, debit: input.amount, moduleUid: chequeUid, moduleName: "Cheque", link: `cheques/edit/${chequeUid}`, description: input.description || "", crossCheck: `cheque_debit_${chequeUid}` },
+        { date: input.date, customer: company.uid, currency: input.currency, credit: input.amount, hide: true, moduleUid: chequeUid, moduleName: "Cheque", link: `cheques/edit/${chequeUid}`, description: input.description || "", crossCheck: `cheque_company_${chequeUid}` },
+      ]);
+    }
+  });
+  await logActivity("Cheque", "Edit", chequeUid, input.num, sess || {});
+}
+
 /** حساب مصرف: انتخاب فرم، سپس تنظیمات، سپس جدول expense_account */
 async function expenseAccountUid(): Promise<string> {
   const meta = await getMeta("expense_account");
@@ -1044,6 +1082,55 @@ export async function createExpense(input: {
   await postStatements(entries);
   await logActivity("Expense", "New", eUid, `مصرف ${postAmount}`, sess || {});
   return 1;
+}
+
+/** ویرایش مصرف؛ قیدهای استیتمنت قبلی حذف و دوباره ثبت می‌شوند */
+export async function updateExpense(expenseUid: string, input: {
+  date: string; category: string; account?: string; currency: string; amount: number;
+  description?: string; recipient?: string; expenseType?: string;
+  currency2?: string; amount2?: number;
+}): Promise<void> {
+  const row = await first<any>(`SELECT * FROM expenses WHERE uid=?`, [expenseUid]);
+  if (!row) throw new Error("مصرف پیدا نشد");
+  const sess = getSession();
+  const company = await getCompany();
+  const cmap = await currencyMap();
+  const isExchangeExpense = input.expenseType === "exchange_expense";
+  const postCurrency = isExchangeExpense && input.currency2 && toNum(input.amount2) > 0 ? input.currency2 : input.currency;
+  const postAmount = isExchangeExpense && input.currency2 && toNum(input.amount2) > 0 ? toNum(input.amount2) : toNum(input.amount);
+  const postAccount = input.account || await expenseAccountUid();
+  const cur = cmap.get(input.currency);
+  await transaction(async () => {
+    await run(`DELETE FROM statement WHERE module_uid=?`, [expenseUid]);
+    await updateRow("expenses", row.id, {
+      expense_type: input.expenseType || "normal",
+      account: input.account || null,
+      expense_date: input.date,
+      expense_title: input.recipient || input.category || "مصرف",
+      expense_category: input.category,
+      expense_category_name: input.category,
+      expense_amount_1: input.amount,
+      expense_currency_1: input.currency,
+      expense_currency_symbol_1: cur?.symbol,
+      expense_currency_name_1: cur?.name,
+      expense_amount_2: input.amount2 ? String(input.amount2) : null,
+      expense_currency_2: input.currency2 || null,
+      expense_currency_symbol_2: input.currency2 ? cmap.get(input.currency2)?.symbol : null,
+      expense_currency_name_2: input.currency2 ? cmap.get(input.currency2)?.name : null,
+      description: input.description || "",
+      paid: "yes",
+      user_id: sess?.uid || null,
+      user_name: sess?.name || null,
+    });
+    const entries: StatementInput[] = [
+      { date: input.date, customer: company.uid, currency: postCurrency, credit: postAmount, hide: true, moduleUid: expenseUid, moduleName: "Expense", link: `expenses/edit/${expenseUid}`, description: input.description || "", crossCheck: `expense_company_${expenseUid}` },
+    ];
+    if (postAccount) {
+      entries.push({ date: input.date, customer: postAccount, currency: postCurrency, debit: postAmount, moduleUid: expenseUid, moduleName: "Expense", link: `expenses/edit/${expenseUid}`, description: input.description || "", crossCheck: `expense_account_${expenseUid}` });
+    }
+    await postStatements(entries);
+  });
+  await logActivity("Expense", "Edit", expenseUid, `مصرف ${postAmount}`, sess || {});
 }
 
 /** ثبت/به‌روزرسانی ماندهٔ افتتاحیه مشتری (هم در جدول مخصوص و هم در statement) */
