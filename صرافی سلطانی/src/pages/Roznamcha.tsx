@@ -10,7 +10,7 @@ import { all } from "../db/database";
 import { DatePicker, DateText, Empty, ErrorBox, Loading, PageHead, Pagination, SearchInput } from "../components/ui";
 import { fmt, num } from "../lib/format";
 import { todaySql } from "../db/util";
-import { addDays, formatCalendarTime, monthRange, toJalaliLong } from "../lib/jalali";
+import { formatCalendarTime, monthRange, toJalaliLong } from "../lib/jalali";
 import { getPrefs, isCurrencyHidden, savePrefs, type RoznamchaFilter } from "../lib/prefs";
 
 type View = "cash" | "ledger" | "daily";
@@ -345,7 +345,7 @@ export default function Roznamcha() {
       {error && <ErrorBox error={error} onRetry={reload} />}
       {loading && !data ? <Loading /> : view === "cash" ? (
         <CashBook
-          cards={cashCards} scope={scope} cashRows={cashRows} cashIn={cashIn} cashOut={cashOut}
+          cards={cashCards} scope={scope} cashIn={cashIn} cashOut={cashOut}
           cashCcy={cashCcy} setCashCcy={setCashCcy} topCurrencies={topCurrencies}
           panelTotals={panelTotals} cashTotals={cashTotals} cname={cname} csym={csym}
         />
@@ -404,7 +404,7 @@ export default function Roznamcha() {
       ) : (
         <DailyClose
           cards={cashCards} scope={scope} moduleSummary={moduleSummary}
-          entries={entries} cashRows={cashRows} cname={cname} csym={csym}
+          entries={entries} cname={cname} csym={csym}
         />
       )}
     </>
@@ -414,7 +414,7 @@ export default function Roznamcha() {
 function CashBook({
   cards, scope, cashIn, cashOut, cashCcy, setCashCcy, topCurrencies, panelTotals, cashTotals, cname, csym,
 }: {
-  cards: any[]; scope: Scope; cashRows: CashRow[]; cashIn: CashRow[]; cashOut: CashRow[];
+  cards: any[]; scope: Scope; cashIn: CashRow[]; cashOut: CashRow[];
   cashCcy: string; setCashCcy: (v: string) => void; topCurrencies: any[];
   panelTotals: (rows: CashRow[], field: "inAmount" | "outAmount") => [string, number][];
   cashTotals: Map<string, { open: number; in: number; out: number; count: number }>;
@@ -509,7 +509,7 @@ function CashLine({ row, amount, ccy, kind, csym }: {
 
 function DailyClose({ cards, scope, moduleSummary, entries, cname, csym }: {
   cards: any[]; scope: Scope; moduleSummary: Array<{ module: ModuleKind; ccy: string; count: number; debit: number; credit: number }>;
-  entries: Entry[]; cashRows: CashRow[]; cname: (u: string) => string; csym: (u: string) => string;
+  entries: Entry[]; cname: (u: string) => string; csym: (u: string) => string;
 }) {
   const before = scope === "day" ? "دخل دیروز" : "دخل آغاز دوره";
   const after = scope === "day" ? "دخل امروز" : "دخل پایان دوره";
