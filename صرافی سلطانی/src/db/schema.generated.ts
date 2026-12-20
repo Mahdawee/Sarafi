@@ -148,6 +148,9 @@ export function sqliteDdl(t: TableDef): string {
 
 export const INDEXES: string[] = [
   `CREATE INDEX IF NOT EXISTS idx_statement_cust_cur_date ON statement(customer, currency, statement_date)`,
+  // Round 24: ایندکس‌های مکمل برای استیتمنت بدون ارز و محاسبهٔ بیلانس به تفکیک ارز
+  `CREATE INDEX IF NOT EXISTS idx_statement_cust_date ON statement(customer, statement_date)`,
+  `CREATE INDEX IF NOT EXISTS idx_statement_currency_cover ON statement(currency, debit, credit)`,
   `CREATE INDEX IF NOT EXISTS idx_statement_module ON statement(module_uid)`,
   `CREATE INDEX IF NOT EXISTS idx_statement_entry_type ON statement(entry_type)`,
   `CREATE INDEX IF NOT EXISTS idx_statement_date ON statement(statement_date)`,

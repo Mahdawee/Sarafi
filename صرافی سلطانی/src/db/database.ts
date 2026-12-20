@@ -191,6 +191,8 @@ class TauriAdapter implements SqlAdapter {
       await db.execute("PRAGMA temp_store=MEMORY;");
       await db.execute("PRAGMA foreign_keys=OFF;");
       await db.execute("PRAGMA busy_timeout=10000;");
+      // خواندن حافظه‌نگاشت‌شده برای پایگاه‌داده‌های بزرگ سریع‌تر است.
+      await db.execute("PRAGMA mmap_size=134217728;");
     } catch { /* ignore pragma failures */ }
     return new TauriAdapter(db);
   }

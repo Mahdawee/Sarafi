@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import {
   ArrowRight, CalendarDays, ChevronLeft, FileText, Landmark, MapPin, Pencil, Phone,
@@ -72,6 +73,18 @@ export default function CustomerProfile() {
   const [openOB, setOpenOB] = useState(false);
   const activeFilters = [currency, module, from, to, kw, direction].filter(Boolean).length;
   const [openEdit, setOpenEdit] = useState(false);
+  // برای چاپ، همهٔ ردیف‌ها فقط در همان لحظه رندر می‌شوند؛ در حالت عادی فقط صفحهٔ جاری.
+  const [printAll, setPrintAll] = useState(false);
+  useEffect(() => {
+    const before = () => flushSync(() => setPrintAll(true));
+    const after = () => setPrintAll(false);
+    window.addEventListener("beforeprint", before);
+    window.addEventListener("afterprint", after);
+    return () => {
+      window.removeEventListener("beforeprint", before);
+      window.removeEventListener("afterprint", after);
+    };
+  }, []);
 
   const { data: customer, loading, error, reload } = useAsync(async () => {
     const c = await first<any>(`SELECT * FROM customers WHERE uid=?`, [id]);
@@ -90,8 +103,8 @@ export default function CustomerProfile() {
     if (direction === "credit") where.push("CAST(credit AS REAL) > 0");
     if (direction === "debit") where.push("CAST(debit AS REAL) > 0");
     const list = await all<any>(`SELECT * FROM statement WHERE ${where.join(" AND ")} ORDER BY statement_date ASC, sorting_date_time ASC, id ASC`, p);
-    const cmap = await currencies();
-    return list.map((r) => ({ ...r, ccy: cmap.find((c) => c.uid === r.currency) }));
+    const cmap = new Map((await currencies()).map((c) => [c.uid, c]));
+    return list.map((r) => ({ ...r, ccy: cmap.get(r.currency) }));
   }, [id, currency, module, from, to, kw, direction, revision]);
 
   // مانده پیش از «از تاریخ» تا ستون مانده حساب در بازه‌های فیلترشده هم درست باشد.
@@ -169,6 +182,8 @@ export default function CustomerProfile() {
   const current = Math.min(page, pages);
   const rowStart = (current - 1) * pageSize;
   const rowEnd = rowStart + pageSize;
+  const visibleRows = printAll ? sortedRows.rows : sortedRows.rows.slice(rowStart, rowEnd);
+  const firstVisibleIndex = printAll ? 0 : rowStart;
   useEffect(() => { setPage(1); }, [id, currency, module, from, to, kw, direction, pageSize]);
 
   const currentCcyName = (ccys || []).find((c: any) => c.uid === currency)?.name || "";
@@ -373,10 +388,11 @@ export default function CustomerProfile() {
                       </tr>
                     </thead>
                     <tbody>
-                      {sortedRows.rows.map((r, rowIndex) => {
+                      {visibleRows.map((r, i) => {
+                        const rowIndex = firstVisibleIndex + i;
                         const time = r.sorting_date_time ? formatCalendarTime(r.sorting_date_time) : "";
                         const newDay = rowIndex === 0 || String(r.statement_date) !== String(sortedRows.rows[rowIndex - 1]?.statement_date);
-                        const rowClass = [rowIndex < rowStart || rowIndex >= rowEnd ? "stmt-row-off" : "", newDay ? "stmt-new-day" : ""].filter(Boolean).join(" ");
+                        const rowClass = newDay ? "stmt-new-day" : "";
                         return (
                           <tr key={r.uid + r.id}
                             className={rowClass || undefined}

@@ -21,10 +21,22 @@ export function num(v: any): number {
   return Number.isFinite(n) ? n : 0;
 }
 
+// ساخت Intl.NumberFormat گران است؛ برای هر ترکیب رقم یک نمونه نگه می‌داریم.
+const NUMBER_FORMATS = new Map<string, Intl.NumberFormat>();
+function numberFormat(min: number, max: number): Intl.NumberFormat {
+  const key = `${min}:${max}`;
+  let f = NUMBER_FORMATS.get(key);
+  if (!f) {
+    f = new Intl.NumberFormat("en-US", { minimumFractionDigits: min, maximumFractionDigits: max });
+    NUMBER_FORMATS.set(key, f);
+  }
+  return f;
+}
+
 export function fmt(n: any, decimals = 0): string {
   const v = num(n);
   const d = Math.abs(v) >= 1 || v === 0 ? decimals : Math.min(2, decimals || 2);
-  const out = v.toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: Math.max(d, 2) });
+  const out = numberFormat(d, Math.max(d, 2)).format(v);
   return PERSIAN_DIGITS ? faDigits(out) : out;
 }
 

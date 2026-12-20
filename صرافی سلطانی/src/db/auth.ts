@@ -95,8 +95,8 @@ export async function ensureImportAccess(): Promise<SessionUser | null> {
 }
 
 export async function ensureDefaultAdmin(): Promise<void> {
-  const n = Number((await first<any>(`SELECT COUNT(*) AS n FROM users`))?.n ?? 0);
-  if (n > 0) return;
+  const anyUser = await first<any>(`SELECT 1 AS x FROM users LIMIT 1`);
+  if (anyUser) return;
   await insertRow("users", {
     uid: uid("USR"),
     name: "مدیر سیستم",

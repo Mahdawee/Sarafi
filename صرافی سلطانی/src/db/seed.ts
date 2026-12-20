@@ -12,8 +12,9 @@ let seeded = false;
 
 export async function ensureSeed(): Promise<void> {
   if (seeded) return;
-  const n = Number((await scalar<number>(`SELECT COUNT(*) FROM customers`)) ?? 0);
-  if (n === 0) {
+  // فقط وجود یک مشتری کافی است؛ COUNT(*) روی پایگاه‌دادهٔ بزرگ در هر راه‌اندازی گران است.
+  const anyCustomer = await first<{ x: number }>(`SELECT 1 AS x FROM customers LIMIT 1`);
+  if (!anyCustomer) {
     // blank_start یعنی کاربر «شروع از صفر» را زده است؛ فقط حساب‌های سیستمی ساخته می‌شوند
     const blank = (await getMeta("blank_start")) === "1";
     await seedBase();

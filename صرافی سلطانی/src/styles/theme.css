@@ -2079,3 +2079,10 @@ table.tbl.roz-cash-tbl tfoot td { background: var(--paper-2); border-top: 1px so
 .scroll-jump:active { transform: translateY(0); }
 @media (max-width: 760px) { .scroll-jump { right: 14px; bottom: 78px; width: 40px; height: 40px; } }
 @media print { .scroll-jump { display: none !important; } }
+
+/* Round 24: کارایی انتخاب‌گر مشتری با فهرست‌های بزرگ */
+.drop-more {
+  position: sticky; bottom: 0; padding: 8px 12px; text-align: center;
+  font-size: 9.5px; color: var(--muted-2); background: var(--card);
+  border-top: 1px solid var(--line-2);
+}

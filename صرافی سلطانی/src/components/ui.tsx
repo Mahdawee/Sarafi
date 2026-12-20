@@ -129,9 +129,20 @@ export function Field({ label, req, hint, children, style }: {
   );
 }
 
+const MONEY_FORMATS = new Map<string, Intl.NumberFormat>();
+function moneyFormat(min: number, max: number): Intl.NumberFormat {
+  const key = `${min}:${max}`;
+  let f = MONEY_FORMATS.get(key);
+  if (!f) {
+    f = new Intl.NumberFormat("en-US", { minimumFractionDigits: min, maximumFractionDigits: max });
+    MONEY_FORMATS.set(key, f);
+  }
+  return f;
+}
+
 export function Money({ value, decimals = 0, className = "" }: { value: number | string; decimals?: number; className?: string }) {
   const n = Number(String(value ?? 0).replace(/,/g, "")) || 0;
-  return <span className={`num ${className}`} dir="ltr">{n.toLocaleString("en-US", { minimumFractionDigits: decimals, maximumFractionDigits: Math.max(decimals, 2) })}</span>;
+  return <span className={`num ${className}`} dir="ltr">{moneyFormat(decimals, Math.max(decimals, 2)).format(n)}</span>;
 }
 
 export function DateText({ value, long = false, withTime = false }: { value?: string | null; long?: boolean; withTime?: boolean }) {
@@ -607,6 +618,9 @@ export function CustomerPicker({
       || String(c.type_label ?? "").toLowerCase().includes(needle);
   });
 
+  // نمایش حداکثر ۶۰ نتیجه کافی است؛ رندر هزاران ردیف در هر تایپ صفحه را کند می‌کند.
+  const MAX_DROPDOWN = 60;
+  const visible = filtered.length > MAX_DROPDOWN ? filtered.slice(0, MAX_DROPDOWN) : filtered;
   useEffect(() => { setActive(0); }, [needle, open]);
   useEffect(() => {
     const el = panelRef.current?.querySelector<HTMLElement>(".drop-row.active");
@@ -614,7 +628,7 @@ export function CustomerPicker({
   }, [active, open]);
 
   function pick(index: number) {
-    const c = filtered[index];
+    const c = visible[index];
     if (!c) return;
     onChange(c.uid, c); setOpen(false);
   }
@@ -652,7 +666,7 @@ export function CustomerPicker({
             <span className="select2-acc">—</span>
             <b>بدون حساب / نقد</b>
           </div>}
-          {filtered.map((c, i) => {
+          {visible.map((c, i) => {
             const name = c.name_full || `${c.firstname ?? ""} ${c.lastname ?? ""}`.trim();
             return (
               <div key={c.uid} className={`cust-cell drop-row ${i === active ? "active" : ""}`}
@@ -666,7 +680,10 @@ export function CustomerPicker({
               </div>
             );
           })}
-          {!filtered.length && <div className="drop-empty">مشتری پیدا نشد</div>}
+          {!visible.length && <div className="drop-empty">مشتری پیدا نشد</div>}
+          {filtered.length > visible.length && (
+            <div className="drop-more">برای دیدن نتایج بیشتر، جستجو را دقیق‌تر کنید ({filtered.length.toLocaleString("fa-AF")} نتیجه)</div>
+          )}
         </div>,
         document.body
       )}

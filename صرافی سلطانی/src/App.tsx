@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { HashRouter, Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { AlertTriangle, RotateCw } from "lucide-react";
 import { initDatabase } from "./db/database";
@@ -6,26 +6,28 @@ import { ensureSeed } from "./db/seed";
 import { ensureDefaultAdmin } from "./db/auth";
 import { useI18n, t } from "./i18n/runtime";
 import { AppProvider, useApp } from "./state/app";
-import { ToastProvider, Logo } from "./components/ui";
+import { ToastProvider, Logo, Loading } from "./components/ui";
 import { Layout } from "./components/Layout";
 import Login from "./pages/Login";
 import Dashboard from "./pages/Dashboard";
-import Journal from "./pages/Journal";
-import SentHawala from "./pages/SentHawala";
-import ReceivedHawala from "./pages/ReceivedHawala";
-import Exchange from "./pages/Exchange";
-import Transactions from "./pages/Transactions";
-import Customers from "./pages/Customers";
-import CustomerNew from "./pages/CustomerNew";
-import CustomerProfile from "./pages/CustomerProfile";
-import Cheques from "./pages/Cheques";
-import Expenses from "./pages/Expenses";
-import Accounts from "./pages/Accounts";
-import Currencies from "./pages/Currencies";
-import Reports from "./pages/Reports";
-import Roznamcha from "./pages/Roznamcha";
-import Settings from "./pages/Settings";
-import Activity from "./pages/Activity";
+
+// صفحه‌ها به‌صورت تنبل بارگذاری می‌شوند تا راه‌اندازی اولیه سبک و سریع باشد.
+const Journal = lazy(() => import("./pages/Journal"));
+const SentHawala = lazy(() => import("./pages/SentHawala"));
+const ReceivedHawala = lazy(() => import("./pages/ReceivedHawala"));
+const Exchange = lazy(() => import("./pages/Exchange"));
+const Transactions = lazy(() => import("./pages/Transactions"));
+const Customers = lazy(() => import("./pages/Customers"));
+const CustomerNew = lazy(() => import("./pages/CustomerNew"));
+const CustomerProfile = lazy(() => import("./pages/CustomerProfile"));
+const Cheques = lazy(() => import("./pages/Cheques"));
+const Expenses = lazy(() => import("./pages/Expenses"));
+const Accounts = lazy(() => import("./pages/Accounts"));
+const Currencies = lazy(() => import("./pages/Currencies"));
+const Reports = lazy(() => import("./pages/Reports"));
+const Roznamcha = lazy(() => import("./pages/Roznamcha"));
+const Settings = lazy(() => import("./pages/Settings"));
+const Activity = lazy(() => import("./pages/Activity"));
 
 function Boot({ progress, error, onRetry }: { progress: string; error?: string | null; onRetry?: () => void }) {
   const p = Math.min(100, Math.max(4, Number(progress.match(/(\d+)/)?.[1] ?? 12)));
@@ -63,7 +65,11 @@ function Protected({ children }: { children: React.ReactNode }) {
   const { user } = useApp();
   const location = useLocation();
   if (!user) return <Navigate to="/login" state={{ from: location.pathname }} replace />;
-  return <Layout>{children}</Layout>;
+  return (
+    <Layout>
+      <Suspense fallback={<Loading text="در حال باز کردن صفحه…" />}>{children}</Suspense>
+    </Layout>
+  );
 }
 
 function Shell() {

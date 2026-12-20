@@ -39,7 +39,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => { load(); }, [load, revision]);
 
-  const refresh = useCallback(() => setRevision((r) => r + 1), []);
+  const refresh = useCallback(() => {
+    // هر تغییر داده باید فهرست مشتریان کش‌شده را باطل کند.
+    invalidateCustomerPicker();
+    setRevision((r) => r + 1);
+  }, []);
   const setUser = useCallback((u: SessionUser | null) => setUserState(u), []);
 
   return (
@@ -55,8 +59,16 @@ export function useApp(): AppState {
   return c;
 }
 
-/** مشتری‌ها برای انتخاب‌گرها (کش‌شده در هر رندر صفحه) */
+/** کش کوتاه‌مدت فهرست مشتریان؛ با هر refresh باطل می‌شود تا داده کهنه نمایش داده نشود. */
+let pickerCache: { rows: any[]; limit: number } | null = null;
+
+export function invalidateCustomerPicker(): void { pickerCache = null; }
+
+/** مشتری‌ها برای انتخاب‌گرها */
 export async function loadCustomersForPicker(limit = 100000): Promise<any[]> {
+  if (pickerCache && pickerCache.limit >= limit) {
+    return limit >= pickerCache.rows.length ? pickerCache.rows : pickerCache.rows.slice(0, limit);
+  }
   const rows = await all<any>(
     `SELECT uid, firstname, lastname, phone, whatsapp, account, type, is_safe_equalance, built_in,
             TRIM(COALESCE(firstname,'') || ' ' || COALESCE(lastname,'')) AS name_full
@@ -70,9 +82,12 @@ export async function loadCustomersForPicker(limit = 100000): Promise<any[]> {
     general: "مشتری", customer: "مشتری", bank: "بانک", sarafi: "صرافی", sarafy: "صرافی",
     branch: "شعبه", rep: "نمایندگی", employee: "کارمند", expense: "مصرف", company: "شرکت",
   };
-  return rows.map((r) => ({
+  const mapped = rows.map((r) => ({
     ...r,
     name_full: r.name_full || "(بی‌نام)",
     type_label: r.built_in === "yes" ? "حساب سیستمی" : typeLabel[r.type] || r.type || "مشتری",
   }));
+  // فهرست‌های خیلی بزرگ را نگه نمی‌داریم تا حافظه مصرفی بالا نرود.
+  if (mapped.length <= 5000) pickerCache = { rows: mapped, limit };
+  return mapped;
 }

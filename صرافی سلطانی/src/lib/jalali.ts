@@ -163,12 +163,22 @@ function clampInt(n: number, lo: number, hi: number) { return Math.min(hi, Math.
 function pad2(n: number) { return String(n).padStart(2, "0"); }
 function withDigits(s: string) { return persianDigitsEnabled() && /[0-9]/.test(s) ? faDigits(s) : s; }
 
+const ZONED_FORMATS = new Map<string, Intl.DateTimeFormat>();
+function zonedFormat(timeZone: string): Intl.DateTimeFormat {
+  let f = ZONED_FORMATS.get(timeZone);
+  if (!f) {
+    f = new Intl.DateTimeFormat("en-GB", {
+      timeZone, year: "numeric", month: "2-digit", day: "2-digit",
+      hour: "2-digit", minute: "2-digit", hourCycle: "h23",
+    });
+    ZONED_FORMATS.set(timeZone, f);
+  }
+  return f;
+}
+
 function zonedParts(d: Date): { y: number; m: number; d: number; hh: number; mm: number } {
   try {
-    const parts = new Intl.DateTimeFormat("en-GB", {
-      timeZone: DISPLAY.timezone, year: "numeric", month: "2-digit", day: "2-digit",
-      hour: "2-digit", minute: "2-digit", hourCycle: "h23",
-    }).formatToParts(d);
+    const parts = zonedFormat(DISPLAY.timezone).formatToParts(d);
     const get = (k: string) => Number(parts.find((p) => p.type === k)?.value || 0);
     return { y: get("year"), m: get("month"), d: get("day"), hh: get("hour"), mm: get("minute") };
   } catch {
