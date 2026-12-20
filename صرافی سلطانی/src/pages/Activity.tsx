@@ -4,7 +4,7 @@ import { useApp } from "../state/app";
 import { useAsync, useDebounced } from "../lib/hooks";
 import { all, scalar } from "../db/database";
 import { DateText, Empty, Loading, PageHead, Pagination, SearchInput, SearchSelect } from "../components/ui";
-import { ColumnHider, ColumnMenu, ExportTools, useColumnVisibility } from "../components/DataTools";
+import { ColumnHider, ColumnMenu, ExportTools, SortTh, useColumnVisibility, useSortable } from "../components/DataTools";
 
 export default function Activity() {
   const { revision } = useApp();
@@ -29,6 +29,7 @@ export default function Activity() {
     const modules = await all<any>(`SELECT module, COUNT(*) n FROM activity_alerts GROUP BY module ORDER BY n DESC`);
     return { rows, total: n, pages: Math.max(1, Math.ceil(n / 40)), modules };
   }, [dq, module, from, to, page, revision]);
+  const sorted = useSortable<any>(data?.rows || []);
 
   return (
     <>
@@ -47,9 +48,15 @@ export default function Activity() {
           <div className="table-wrap" ref={tableScope}><ColumnHider scopeRef={tableScope} hidden={cols.hidden} />
             {data?.rows.length ? (
               <table className="tbl">
-                <thead><tr><th>زمان</th><th>ماژول</th><th>عملیات</th><th>شرح</th><th>کاربر</th></tr></thead>
+                <thead><tr>
+                    <SortTh label="زمان" col="activity_time" sort={sorted.sort} onSort={sorted.toggle} />
+                    <SortTh label="ماژول" col="module" sort={sorted.sort} onSort={sorted.toggle} />
+                    <SortTh label="عملیات" col="activity" sort={sorted.sort} onSort={sorted.toggle} />
+                    <SortTh label="شرح" col="details" sort={sorted.sort} onSort={sorted.toggle} />
+                    <SortTh label="کاربر" col="user_name" sort={sorted.sort} onSort={sorted.toggle} />
+                  </tr></thead>
                 <tbody>
-                  {data.rows.map((a) => (
+                  {sorted.rows.map((a) => (
                     <tr key={a.id}>
                       <td><DateText value={a.activity_time} withTime /></td>
                       <td><span className="chip gray">{a.module || "—"}</span></td>

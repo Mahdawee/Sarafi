@@ -6,7 +6,7 @@ import { useAsync } from "../lib/hooks";
 import { all, run } from "../db/database";
 import { insertRow, nowSql, uid, updateRow } from "../db/util";
 import { Confirm, CustomerPicker, Empty, Field, Loading, Modal, PageHead, useToast } from "../components/ui";
-import { ColumnHider, ColumnMenu, ExportTools, useColumnVisibility } from "../components/DataTools";
+import { ColumnHider, ColumnMenu, ExportTools, SortTh, useColumnVisibility, useSortable } from "../components/DataTools";
 
 type Cfg = {
   table: string; title: string; addTitle: string; prefix: string;
@@ -101,6 +101,7 @@ export default function Directory() {
     const needle = q.trim().toLowerCase();
     return list.filter((r: any) => Object.values(r).some((v) => String(v ?? "").toLowerCase().includes(needle)));
   }, [data, q]);
+  const sorted = useSortable<any>(rows);
 
   if (!cfg) return null;
 
@@ -168,13 +169,13 @@ export default function Directory() {
                 <thead>
                   <tr>
                     <th style={{ width: 55 }}>شماره</th>
-                    {cfg.columns.map((c) => <th key={c.key}>{c.label}</th>)}
-                    <th>به ذریعه</th>
+                    {cfg.columns.map((c) => <SortTh key={c.key} label={c.label} col={c.key} sort={sorted.sort} onSort={sorted.toggle} />)}
+                    <SortTh label="به ذریعه" col="user_name" sort={sorted.sort} onSort={sorted.toggle} />
                     <th style={{ width: 70 }}>عملیه</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {rows.map((r: any, i: number) => (
+                  {sorted.rows.map((r: any, i: number) => (
                     <tr key={r.uid || r.id}>
                       <td>{i + 1}</td>
                       {cfg.columns.map((c) => (
