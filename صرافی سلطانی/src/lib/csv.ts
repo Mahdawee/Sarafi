@@ -6,7 +6,9 @@ export type CsvColumn<T = any> = { key: string; title: string; value?: (row: T) 
 
 function cell(v: any): string {
   if (v === null || v === undefined) return "";
-  const s = String(v);
+  const raw = String(v);
+  // جلوگیری از اجرای فرمول هنگام باز کردن CSV در Excel
+  const s = /^[=+@]/.test(raw) || /^-\D/.test(raw) ? `'${raw}` : raw;
   return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 }
 
