@@ -92,6 +92,7 @@ export function EntryEditModal({
         const base = {
           date: f.date, account: f.account, transType: f.transType,
           description: f.description, mashkok: f.mashkok, comm: f.comm,
+          voucherId: row.voucher_id || undefined,
         };
         if (isExchangeJournal) {
           if (!f.paidCurrency || !f.recCurrency || f.paidCurrency === f.recCurrency) throw new Error("ارز برد و رسید نباید یکی باشد");

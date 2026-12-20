@@ -125,7 +125,7 @@ export function HawalaEditModal({
         <div className="entry-grid" style={{ marginTop: 10 }}>
           <Field label="فرستنده"><input className="input" value={f.sender || ""} onChange={(e) => set("sender", e.target.value)} /></Field>
           <Field label="گیرنده"><input className="input" value={f.receiver || ""} onChange={(e) => set("receiver", e.target.value)} /></Field>
-          <Field label={kind === "sent" ? "از حساب" : "از نمایندگی"}>
+          <Field label={"از حساب"}>
             <CustomerPicker customers={customers} value={f.fromAccount || ""} onChange={(v) => set("fromAccount", v)} allowEmpty={kind === "sent"} />
           </Field>
           <Field label="به حساب">
