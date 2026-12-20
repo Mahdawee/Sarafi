@@ -95,7 +95,7 @@ export default function Expenses() {
                       <SortTh label="شاخه" col="expense_category_name" sort={sorted.sort} onSort={sorted.toggle} />
                       <SortTh label="تفصیل" col="description" sort={sorted.sort} onSort={sorted.toggle} />
                       <SortTh label="ثبت‌کننده" col="user_name" sort={sorted.sort} onSort={sorted.toggle} />
-                      <th style={{ width: 58 }}>عملیات</th>
+                      <th style={{ width: 70 }}>عملیات</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -112,7 +112,7 @@ export default function Expenses() {
                         <td><span className="chip amber">{e.expense_category_name || e.expense_category || "—"}</span></td>
                         <td style={{ maxWidth: 260, fontSize: 10.5, color: "var(--muted)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }} title={e.description || ""}>{e.description || "—"}</td>
                         <td style={{ fontSize: 10.5, color: "var(--muted)" }}>{e.user_name || "—"}</td>
-                        <td><div style={{ display: "flex", gap: 4 }}><button className="act" title="ویرایش" onClick={() => { setEditing(e); setOpen(true); }}><Pencil /></button><button className="act danger" title="حذف" onClick={() => setDeleting(e)}><Trash2 /></button></div></td>
+                        <td><div className="tbl-act"><button className="act" title="ویرایش" onClick={() => { setEditing(e); setOpen(true); }}><Pencil /></button><button className="act danger" title="حذف" onClick={() => setDeleting(e)}><Trash2 /></button></div></td>
                       </tr>
                     ))}
                   </tbody>

@@ -13,7 +13,7 @@ import { customerBalances } from "../db/queries";
 import { currencies, setOpeningBalance, toUsd } from "../db/accounting";
 import { updateRow, toNum } from "../db/util";
 import {
-  DateText, Empty, ErrorBox, Field, Loading, Modal, Money, Pagination, Tabs, useToast, UserCell,
+  DateText, Empty, ErrorBox, Field, Loading, Modal, Money, Pagination, SearchInput, Tabs, useToast, UserCell,
   DatePicker,
 } from "../components/ui";
 import { fmt, num } from "../lib/format";
@@ -293,7 +293,7 @@ export default function CustomerProfile() {
             <div className="toolbar stmt-toolbar">
               <div className="stmt-filter" style={{ minWidth: 180 }}>
                 <label>کلیدواژه</label>
-                <div className="search-field"><Search /><input className="input" value={kw} onChange={(e) => setKw(e.target.value)} placeholder="شرح یا ماژول…" /></div>
+                <SearchInput value={kw} onChange={setKw} placeholder="شرح یا ماژول…" />
               </div>
               <div className="stmt-filter">
                 <label>واحد پول</label>
@@ -328,7 +328,7 @@ export default function CustomerProfile() {
                 <DatePicker className="input ltr" value={to} onChange={(e) => setTo(e.target.value)} />
               </div>
               <ColumnMenu labels={colLabels} hidden={cols.hidden} onToggle={cols.toggle} onReset={cols.reset} />
-              <button className="btn btn-sm btn-primary stmt-search" onClick={() => reloadRows()}><Search size={13} /> جستجو</button>
+              <button className="btn btn-sm btn-primary" onClick={() => reloadRows()}><Search size={13} /> جستجو</button>
               <button className="btn btn-sm" onClick={() => { setCurrency(""); setModule(""); setFrom(""); setTo(""); setKw(""); setDirection(""); }}>پاک کردن</button>
               <button className="btn btn-sm" onClick={() => setOpenOB(true)}><Wallet size={14} /> ماندهٔ افتتاحیه</button>
               <button className="btn btn-sm" onClick={() => exportStatement("csv")}><Download size={14} /> CSV</button>

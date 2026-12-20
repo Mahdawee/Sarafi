@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useLocation } from "react-router-dom";
-import { Pencil, Plus, Search, Trash2 } from "lucide-react";
+import { Pencil, Plus, Trash2 } from "lucide-react";
 import { useApp } from "../state/app";
 import { useAsync } from "../lib/hooks";
 import { all, run } from "../db/database";
 import { insertRow, nowSql, uid, updateRow } from "../db/util";
-import { Confirm, CustomerPicker, DateText, Empty, Field, Loading, Modal, PageHead, useToast } from "../components/ui";
+import { Confirm, CustomerPicker, DateText, Empty, Field, Loading, Modal, PageHead, SearchInput, useToast } from "../components/ui";
 import { ColumnHider, ColumnMenu, ExportTools, SortTh, useColumnVisibility, useSortable } from "../components/DataTools";
 
 type Cfg = {
@@ -154,10 +154,7 @@ export default function Directory() {
         actions={<button className="btn btn-primary" onClick={startAdd}><Plus size={15} /> {cfg.addTitle}</button>} />
       <div className="card ms-simple-card">
         <div className="toolbar">
-          <div style={{ position: "relative", flex: 1, maxWidth: 320 }}>
-            <Search size={14} style={{ position: "absolute", right: 10, top: 11, color: "var(--muted-2)" }} />
-            <input className="input" value={q} onChange={(e) => setQ(e.target.value)} placeholder="جستجو" style={{ paddingRight: 30 }} />
-          </div>
+          <SearchInput value={q} onChange={setQ} placeholder="جستجو…" style={{ flex: 1, maxWidth: 320 }} />
           <span style={{ fontSize: 11, color: "var(--muted-2)", marginRight: "auto" }}>{rows.length} ریکارد</span>
           <ColumnMenu labels={colLabels} hidden={cols.hidden} onToggle={cols.toggle} onReset={cols.reset} />
           <ExportTools scopeRef={tableScope} filename={`directory-${cfg.table}`} title={cfg.title} />

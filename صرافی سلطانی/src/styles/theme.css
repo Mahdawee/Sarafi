@@ -2086,3 +2086,51 @@ table.tbl.roz-cash-tbl tfoot td { background: var(--paper-2); border-top: 1px so
   font-size: 9.5px; color: var(--muted-2); background: var(--card);
   border-top: 1px solid var(--line-2);
 }
+
+/* ------------------------------------------------------------------ */
+/* Round 25: فاصله‌های یکدست، آیکن‌های جستجو و دکمه‌های جستجو          */
+/* ------------------------------------------------------------------ */
+.search-field input {
+  padding-inline-start: 36px;
+  padding-inline-end: 12px;
+}
+.search-field svg {
+  inset-inline-start: 12px;
+  inset-inline-end: auto;
+  pointer-events: none;
+}
+.ms-filter-actions {
+  display: flex; align-items: center; justify-content: flex-start;
+  gap: 8px; flex-wrap: wrap; margin-top: 12px;
+}
+.ms-filter-btn { height: 42px; min-width: 104px; padding-inline: 18px; }
+.ms-filter-btn svg { width: 15px; height: 15px; }
+
+/* دکمه‌های عملیات جدول: فاصلهٔ کافی از هم و از لبهٔ خانه */
+.tbl-act { gap: 5px; align-items: center; }
+.tbl-act .act { flex: 0 0 auto; }
+
+/* جدول آمد/رفت: گروه سه‌دکمه‌ای نباید به لبه بچسبد یا بریده شود */
+table.tbl.roz-cash-tbl th:last-child,
+table.tbl.roz-cash-tbl td:last-child { padding-inline: 4px; text-align: center; }
+.roz-cash-actions { gap: 2px; justify-content: center; }
+
+/* استیتمنت: فاصلهٔ کمی بیشتر برای چک‌باکس، رنگ و آیکن حذف (فقط روی صفحه) */
+@media screen {
+  .stmt-tbl th { padding: 6px 8px; }
+  .stmt-tbl td { padding: 6px 8px; }
+  .stmt-tbl th:first-child, .stmt-tbl td:first-child { padding-inline-start: 10px; }
+  .stmt-tbl th:last-child, .stmt-tbl td:last-child { padding-inline-end: 10px; }
+  .stmt-tbl .stmt-check { padding-inline: 6px; }
+  .stmt-tbl .stmt-color-select { margin-inline: 2px; }
+}
+
+/* در عرض‌های کوچک‌تر، ستون اول و آخر حداقل ۱۰px از لبه فاصله بگیرند */
+@media screen and (max-width: 1280px) {
+  table.tbl th:first-child, table.tbl td:first-child { padding-inline-start: 10px; }
+  table.tbl th:last-child, table.tbl td:last-child { padding-inline-end: 10px; }
+}
+@media screen and (max-width: 1080px) {
+  table.tbl th:first-child, table.tbl td:first-child { padding-inline-start: 9px; }
+  table.tbl th:last-child, table.tbl td:last-child { padding-inline-end: 9px; }
+}

@@ -164,7 +164,7 @@ export default function SentHawala() {
                       <th>سند</th><th>اسناد</th><th>معلومات</th>
                       <SortTh label="وضعیت" col="status" sort={sorted.sort} onSort={sorted.toggle} />
                       <SortTh label="ثبت‌کننده" col="user_name" sort={sorted.sort} onSort={sorted.toggle} />
-                      <th style={{ width: 104 }}>عملیات</th>
+                      <th style={{ width: 132 }}>عملیات</th>
                     </tr>
                   </thead>
                   <tbody>

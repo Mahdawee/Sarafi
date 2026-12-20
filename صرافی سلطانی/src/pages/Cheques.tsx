@@ -100,7 +100,7 @@ export default function Cheques() {
                       <th>تصویر چک</th>
                       <SortTh label="وضعیت" col="status" sort={sorted.sort} onSort={sorted.toggle} />
                       <SortTh label="ثبت‌کننده" col="user_name" sort={sorted.sort} onSort={sorted.toggle} />
-                      <th style={{ width: 86 }}>عملیات</th>
+                      <th style={{ width: 132 }}>عملیات</th>
                     </tr>
                   </thead>
                   <tbody>

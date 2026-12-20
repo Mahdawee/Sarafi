@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { Plus, ReceiptText, Trash2, Eye, Pencil, X, Filter, Download } from "lucide-react";
+import { Plus, ReceiptText, Trash2, Eye, Pencil, X, Filter, Download, Search } from "lucide-react";
 import { useApp, loadCustomersForPicker } from "../state/app";
 import { useAsync, useDebounced, useTablePageSize } from "../lib/hooks";
 import { journalList } from "../db/queries";
@@ -128,7 +128,6 @@ export default function Journal() {
           <Field label="از تاریخ">
             <DatePicker className="input ltr" value={from} onChange={(e) => { setFrom(e.target.value); setPage(1); }} />
           </Field>
-          <div className="ms-filter-gap" />
           <Field label="الی تاریخ">
             <DatePicker className="input ltr" value={to} onChange={(e) => { setTo(e.target.value); setPage(1); }} />
           </Field>
@@ -139,9 +138,9 @@ export default function Journal() {
             </select>
           </Field>
         </div>
-        <div style={{ display: "flex", gap: 6, alignItems: "center" }}>
+        <div className="ms-filter-actions">
           <ColumnMenu labels={colLabels} hidden={cols.hidden} onToggle={cols.toggle} onReset={cols.reset} />
-          <button className="ms-filter-btn" onClick={() => setPage(1)}>جستجو</button>
+          <button className="btn btn-primary ms-filter-btn" onClick={() => setPage(1)}><Search size={15} /> جستجو</button>
         </div>
       </div>
 

@@ -164,7 +164,7 @@ export default function ReceivedHawala() {
                       <SortTh label="کمیشن شعبه" col="debit_commission" sort={sorted.sort} onSort={sorted.toggle} className="ltr" />
                       <SortTh label="کمیشن پاس" col="pass_commission" sort={sorted.sort} onSort={sorted.toggle} className="ltr" />
                       <SortTh label="ثبت‌کننده" col="user_name" sort={sorted.sort} onSort={sorted.toggle} />
-                      <th style={{ width: 132 }}>عملیات</th>
+                      <th style={{ width: 164 }}>عملیات</th>
                     </tr>
                   </thead>
                   <tbody>

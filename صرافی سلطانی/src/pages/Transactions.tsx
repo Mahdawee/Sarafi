@@ -118,7 +118,7 @@ export default function Transactions() {
                       <SortTh label="تفصیل" col="description" sort={sorted.sort} onSort={sorted.toggle} />
                       <SortTh label="وضعیت" col="status" sort={sorted.sort} onSort={sorted.toggle} />
                       <SortTh label="به ذریعه" col="user_name" sort={sorted.sort} onSort={sorted.toggle} />
-                      <th style={{ width: 108 }}>عملیات</th>
+                      <th style={{ width: 132 }}>عملیات</th>
                     </tr>
                   </thead>
                   <tbody>

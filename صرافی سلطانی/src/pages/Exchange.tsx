@@ -130,7 +130,7 @@ export default function Exchange() {
                       <th>سند</th>
                       <SortTh label="تفصیل" col="description" sort={sorted.sort} onSort={sorted.toggle} />
                       <SortTh label="به ذریعه" col="user_name" sort={sorted.sort} onSort={sorted.toggle} />
-                      <th style={{ width: 88 }}>عملیات</th>
+                      <th style={{ width: 100 }}>عملیات</th>
                     </tr>
                   </thead>
                   <tbody>

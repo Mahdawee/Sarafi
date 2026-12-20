@@ -701,7 +701,7 @@ function CashTable({ kind, rows, currencyCols, onLedger, resetKey, pageSize, onP
               <th className="ltr" style={{ width: 84 }}>مبلغ</th>
               <th style={{ width: 52 }}>ارز</th>
               <th style={{ width: 64 }}>توسط</th>
-              <th style={{ width: 82 }}>عملیات</th>
+              <th style={{ width: 90 }}>عملیات</th>
             </tr>
           </thead>
           <tbody>
