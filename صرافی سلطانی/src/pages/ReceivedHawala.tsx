@@ -106,7 +106,7 @@ export default function ReceivedHawala() {
                       <th className="ltr">کمیشن شعبه</th>
                       <th className="ltr">کمیشن پاس</th>
                       <th>ثبت‌کننده</th>
-                      <th style={{ width: 86 }}>عملیات</th>
+                      <th style={{ width: 124 }}>عملیات</th>
                     </tr>
                   </thead>
                   <tbody>

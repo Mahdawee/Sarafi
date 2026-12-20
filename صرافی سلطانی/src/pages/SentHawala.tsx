@@ -105,7 +105,7 @@ export default function SentHawala() {
                       <th>Info</th>
                       <th>وضعیت</th>
                       <th>ثبت‌کننده</th>
-                      <th style={{ width: 92 }}>عملیات</th>
+                      <th style={{ width: 124 }}>عملیات</th>
                     </tr>
                   </thead>
                   <tbody>
