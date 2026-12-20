@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { NavLink, useLocation, useNavigate } from "react-router-dom";
 import {
   ArrowDown, ArrowLeftRight, BadgeDollarSign, BarChart3, Bell, BookOpen, CalendarDays,
@@ -119,7 +119,7 @@ function titles(): Record<string, { title: string; crumb: string }> {
 }
 
 export function Layout({ children }: { children: React.ReactNode }) {
-  const { lang } = useI18n();
+  const { lang, t } = useI18n();
   const NAV = useMemo(navItems, [lang]);
   const TITLES = useMemo(titles, [lang]);
   const { user, branchName, setUser, revision } = useApp();
@@ -131,6 +131,8 @@ export function Layout({ children }: { children: React.ReactNode }) {
   const [balanceRows, setBalanceRows] = useState<CurrencyBalance[] | null>(null);
   const [balanceLoading, setBalanceLoading] = useState(false);
   const [quickOpen, setQuickOpen] = useState(false);
+  const [quickPos, setQuickPos] = useState<{ top: number; left: number } | null>(null);
+  const quickBtnRef = useRef<HTMLButtonElement>(null);
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>(() => {
     try {
       const raw = localStorage.getItem("soltani.nav.collapsed.v2");
@@ -190,6 +192,17 @@ export function Layout({ children }: { children: React.ReactNode }) {
     }
   };
 
+  const toggleQuick = () => {
+    const r = quickBtnRef.current?.getBoundingClientRect();
+    if (r) {
+      const width = 232;
+      const rtl = getComputedStyle(document.documentElement).direction === "rtl";
+      const left = rtl ? r.left : r.right - width;
+      setQuickPos({ top: r.bottom + 8, left: Math.max(8, Math.min(left, window.innerWidth - width - 8)) });
+    }
+    setQuickOpen((v) => !v);
+  };
+
   const info = useMemo(() => {
     if (location.pathname.startsWith("/customers/")) return { title: "پروفایل مشتری", crumb: "استیتمنت و گردش حساب" };
     return TITLES[location.pathname] || { title: "صرافی سلطانی", crumb: "" };
@@ -229,7 +242,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
                 <NavLink key={entry.to} to={entry.to} end={entry.end}
                   className={({ isActive }) => `nav-item nav-top ${isActive ? "active" : ""}`}>
                   <entry.icon />
-                  {entry.label}
+                  {t(entry.label)}
                 </NavLink>
               );
             }
@@ -241,7 +254,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
               <div className="nav-group" key={groupKey}>
                 <button type="button" className={`nav-group-head ${isClosed ? "closed" : ""} ${groupActive ? "group-active" : ""}`}
                   onClick={() => toggleGroup(groupKey)} aria-expanded={!isClosed}>
-                  <span>{entry.label}</span>
+                  <span>{t(entry.label)}</span>
                   <ChevronDown className="chev" />
                 </button>
                 {!isClosed && (
@@ -250,7 +263,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
                       <NavLink key={item.to + idx} to={item.to}
                         onClick={() => setOpen(false)}
                         className={`nav-item ${matches(item.to) ? "active" : ""}`}>
-                        {item.label}
+                        {t(item.label)}
                       </NavLink>
                     ))}
                   </div>
@@ -266,7 +279,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
               <b>{user?.name || "کاربر"}</b>
               <span>{user?.role === "admin" ? "مدیر سیستم" : user?.role === "viewer" ? "بیننده" : "مدیر"}</span>
             </div>
-            <button className="icon-btn" style={{ width: 30, height: 30, marginRight: "auto", background: "transparent", borderColor: "#ebedf3", color: "#7e8299" }}
+            <button className="icon-btn" style={{ width: 30, height: 30, marginRight: "auto", background: "transparent", borderColor: "var(--line)", color: "var(--muted-2)" }}
               title="خروج" onClick={() => { logout(); setUser(null); }}>
               <LogOut size={14} />
             </button>
@@ -294,7 +307,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
         </div>
         <div className="topbar-spacer" />
         <LanguageSwitch />
-        <button className="icon-btn topbar-add" title="ثبت سریع" onClick={() => setQuickOpen((v) => !v)}><Plus /></button>
+        <button ref={quickBtnRef} className="icon-btn topbar-add" title="ثبت سریع" onClick={toggleQuick}><Plus /></button>
         <button className="topbar-user" title="تنظیمات" onClick={() => navigate("/settings")}>
           <span className="avatar">{initials(user?.name || "م")}</span>
           <span className="topbar-user-meta">
@@ -305,7 +318,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
       </header>
       {quickOpen && <div className="quick-scrim" onClick={() => setQuickOpen(false)} />}
       {quickOpen && (
-        <div className="quick-menu" role="menu">
+        <div className="quick-menu" role="menu" style={quickPos || undefined}>
           <span className="quick-menu-title">ثبت معاملات</span>
           {[
             { to: "/journal?new=1", label: "جمع و بنام" },
@@ -317,11 +330,18 @@ export function Layout({ children }: { children: React.ReactNode }) {
             { to: "/received?new=1", label: "دریافت حواله" },
           ].map((q, i) => (
             <button key={q.to} className={`quick-menu-item qmi-${i}`} role="menuitem"
-              onClick={() => { setQuickOpen(false); navigate(q.to); }}><Plus size={15} />{q.label}</button>
+              onClick={() => { setQuickOpen(false); navigate(q.to); }}><Plus size={15} />{t(q.label)}</button>
           ))}
         </div>
       )}
-        <main className={`page page-${location.pathname.split("/")[1] || "dashboard"}`}>{children}</main>
+        <main className={`page page-${location.pathname.split("/")[1] || "dashboard"}`}>
+          <div className="print-head">
+            <img src="/logo-mark.svg" alt="" />
+            <div><b>صرافی سلطانی</b><span>{info.title} — {info.crumb}</span></div>
+            <div className="print-meta"><span>{todayJalali()}</span><span>سامانه مدیریت صرافی</span></div>
+          </div>
+          {children}
+        </main>
       </div>
 
       <Modal

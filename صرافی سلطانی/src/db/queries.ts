@@ -141,7 +141,7 @@ export async function dashboardData() {
 }
 
 export async function journalList(opts: {
-  q?: string; type?: string; from?: string; to?: string; currency?: string;
+  q?: string; type?: string; from?: string; to?: string; currency?: string; account?: string;
   page?: number; pageSize?: number;
 }) {
   const page = opts.page ?? 1;
@@ -155,6 +155,7 @@ export async function journalList(opts: {
   }
   if (opts.type === "debit" || opts.type === "credit") { where.push(`j.transaction_type=?`); params.push(opts.type); }
   if (opts.currency) { where.push(`(j.paid_currency=? OR j.recieved_currency=?)`); params.push(opts.currency, opts.currency); }
+  if (opts.account) { where.push(`j.account=?`); params.push(opts.account); }
   if (opts.from) { where.push(`j.journal_date >= ?`); params.push(opts.from); }
   if (opts.to) { where.push(`j.journal_date <= ?`); params.push(opts.to); }
   const w = where.join(" AND ");
@@ -171,7 +172,8 @@ export async function journalList(opts: {
 }
 
 export async function hawalaList(kind: "sent" | "rec", opts: {
-  q?: string; status?: string; from?: string; to?: string; page?: number; pageSize?: number;
+  q?: string; status?: string; from?: string; to?: string; currency?: string; account?: string;
+  page?: number; pageSize?: number;
 }) {
   const table = kind === "sent" ? "sent_hawala" : "recieved_hawala";
   const dateCol = kind === "sent" ? "hawala_date" : "rec_hawala_date";
@@ -192,6 +194,12 @@ export async function hawalaList(kind: "sent" | "rec", opts: {
     const l = `%${opts.q}%`; params.push(l, l, l, l);
   }
   if (opts.status) { where.push(`h.status=?`); params.push(opts.status); }
+  if (opts.currency) {
+    const recCol = kind === "sent" ? "recieved_currency" : "rec_currency";
+    where.push(`(h.send_currency=? OR h.${recCol}=?)`);
+    params.push(opts.currency, opts.currency);
+  }
+  if (opts.account) { where.push(`(h.from_account=? OR h.to_account=?)`); params.push(opts.account, opts.account); }
   if (opts.from) { where.push(`h.${dateCol} >= ?`); params.push(opts.from); }
   if (opts.to) { where.push(`h.${dateCol} <= ?`); params.push(opts.to); }
   const w = where.join(" AND ");

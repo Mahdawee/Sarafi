@@ -1,26 +1,34 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Clock3 } from "lucide-react";
 import { useApp } from "../state/app";
 import { useAsync, useDebounced } from "../lib/hooks";
 import { all, scalar } from "../db/database";
-import { DateText, Empty, Loading, PageHead, Pagination, SearchInput } from "../components/ui";
+import { DateText, Empty, Loading, PageHead, Pagination, SearchInput, SearchSelect } from "../components/ui";
+import { ColumnHider, ColumnMenu, ExportTools, useColumnVisibility } from "../components/DataTools";
 
 export default function Activity() {
   const { revision } = useApp();
   const [q, setQ] = useState("");
   const dq = useDebounced(q);
   const [module, setModule] = useState("");
+  const [from, setFrom] = useState("");
+  const [to, setTo] = useState("");
   const [page, setPage] = useState(1);
+  const tableScope = useRef<HTMLDivElement>(null);
+  const colLabels = ["زمان", "ماژول", "عملیات", "شرح", "کاربر"];
+  const cols = useColumnVisibility("activity");
   const { data, loading } = useAsync(async () => {
     const where = ["1=1"]; const p: any[] = [];
     if (dq) { where.push("(details LIKE ? OR user_name LIKE ? OR activity LIKE ?)"); const l = `%${dq}%`; p.push(l, l, l); }
     if (module) { where.push("module=?"); p.push(module); }
+    if (from) { where.push("date(activity_time) >= ?"); p.push(from); }
+    if (to) { where.push("date(activity_time) <= ?"); p.push(to); }
     const w = where.join(" AND ");
     const n = Number(await scalar<number>(`SELECT COUNT(*) FROM activity_alerts WHERE ${w}`, p) ?? 0);
     const rows = await all<any>(`SELECT * FROM activity_alerts WHERE ${w} ORDER BY id DESC LIMIT 40 OFFSET ?`, [...p, (page - 1) * 40]);
     const modules = await all<any>(`SELECT module, COUNT(*) n FROM activity_alerts GROUP BY module ORDER BY n DESC`);
     return { rows, total: n, pages: Math.max(1, Math.ceil(n / 40)), modules };
-  }, [dq, module, page, revision]);
+  }, [dq, module, from, to, page, revision]);
 
   return (
     <>
@@ -28,13 +36,15 @@ export default function Activity() {
       <div className="card">
         <div className="toolbar">
           <SearchInput value={q} onChange={(v) => { setQ(v); setPage(1); }} placeholder="جستجو در شرح، کاربر یا عملیات…" style={{ flex: 1, minWidth: 220 }} />
-          <select className="select" value={module} onChange={(e) => { setModule(e.target.value); setPage(1); }} style={{ width: 160 }}>
-            <option value="">همه ماژول‌ها</option>
-            {(data?.modules || []).map((m) => <option key={m.module} value={m.module}>{m.module}</option>)}
-          </select>
+          <SearchSelect value={module} onChange={(v) => { setModule(v); setPage(1); }} allowEmpty emptyLabel="همه ماژول‌ها"
+            options={(data?.modules || []).map((m: any) => ({ value: m.module, label: m.module || "—", sub: String(m.n) }))} />
+          <input className="input" type="date" value={from} onChange={(e) => { setFrom(e.target.value); setPage(1); }} style={{ width: 135 }} title="از تاریخ" />
+          <input className="input" type="date" value={to} onChange={(e) => { setTo(e.target.value); setPage(1); }} style={{ width: 135 }} title="تا تاریخ" />
+          <ColumnMenu labels={colLabels} hidden={cols.hidden} onToggle={cols.toggle} onReset={cols.reset} />
+          <ExportTools scopeRef={tableScope} filename="activity" title="فعالیت‌های سیستم" />
         </div>
         {loading ? <Loading /> : (
-          <div className="table-wrap">
+          <div className="table-wrap" ref={tableScope}><ColumnHider scopeRef={tableScope} hidden={cols.hidden} />
             {data?.rows.length ? (
               <table className="tbl">
                 <thead><tr><th>زمان</th><th>ماژول</th><th>عملیات</th><th>شرح</th><th>کاربر</th></tr></thead>

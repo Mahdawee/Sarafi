@@ -8,7 +8,7 @@ import { trialBalance } from "../db/queries";
 import { currencies, toUsd } from "../db/accounting";
 import { DateText, Empty, Loading, PageHead, Tabs, useToast } from "../components/ui";
 import { fmt, num } from "../lib/format";
-import { exportCsv } from "../lib/csv";
+import { exportCsv, exportExcel } from "../lib/csv";
 import { monthRange, todayJalali } from "../lib/jalali";
 
 export default function Reports() {
@@ -180,12 +180,12 @@ export default function Reports() {
   const netProfitAfterTax = netProfit - (data?.taxes || 0);
   const equity = (data?.capital || 0) + netProfit - (data?.taxes || 0);
 
-  async function doExport() {
+  async function doExport(format: "csv" | "xls" = "csv") {
     if (!data) return;
     try {
       const stamp = new Date().toISOString().slice(0, 10);
       if (tab === "trial") {
-        await exportCsv(`trial-balance-${stamp}`, [
+        await (format === "csv" ? exportCsv : exportExcel)(`trial-balance-${stamp}`, [
           { key: "currency_name", title: "ارز" },
           { key: "d", title: "جمع بنام" },
           { key: "c", title: "جمع جمع" },
@@ -194,12 +194,12 @@ export default function Reports() {
           { key: "usd_c", title: "جمع (USD)" },
         ], data.trial);
       } else if (tab === "customers") {
-        await exportCsv(`customer-balances-${stamp}`, [
+        await (format === "csv" ? exportCsv : exportExcel)(`customer-balances-${stamp}`, [
           { key: "name", title: "مشتری" },
           { key: "usd", title: "مانده (USD)" },
         ], data.customerRows);
       } else if (tab === "currency" || tab === "grand") {
-        await exportCsv(`${tab === "currency" ? "currency-balance" : "grand-balance"}-${stamp}`, [
+        await (format === "csv" ? exportCsv : exportExcel)(`${tab === "currency" ? "currency-balance" : "grand-balance"}-${stamp}`, [
           { key: "account", title: "شماره حساب" },
           { key: "name", title: "حساب" },
           { key: "currency_name", title: "ارز" },
@@ -208,7 +208,7 @@ export default function Reports() {
           { key: "balance", title: "بیلانس" },
         ], data.accountRows);
       } else if (tab === "commission") {
-        await exportCsv(`commissions-${stamp}`, [
+        await (format === "csv" ? exportCsv : exportExcel)(`commissions-${stamp}`, [
           { key: "statement_date", title: "تاریخ" },
           { key: "module_name", title: "ماژول" },
           { key: "customer_name", title: "حساب" },
@@ -235,12 +235,12 @@ export default function Reports() {
               { t: "سرمایه", v: data.capital },
               { t: "سود انباشته", v: netProfit },
             ];
-        await exportCsv(`${tab === "profit" ? "profit-loss" : "balance-sheet"}-${stamp}`, [
+        await (format === "csv" ? exportCsv : exportExcel)(`${tab === "profit" ? "profit-loss" : "balance-sheet"}-${stamp}`, [
           { key: "t", title: "عنوان" },
           { key: "v", title: "مبلغ (USD)" },
         ], rows);
       }
-      toast.push("خروجی CSV ذخیره شد");
+      toast.push(format === "csv" ? "خروجی CSV ذخیره شد" : "خروجی Excel ذخیره شد");
     } catch (e: any) { toast.push(String(e?.message || e), "error"); }
   }
 
@@ -263,7 +263,7 @@ export default function Reports() {
   return (
     <>
       <PageHead title={head[0]} desc={head[1]}
-        actions={<><button className="btn" onClick={() => window.print()}><Printer size={15} /> چاپ</button><button className="btn" onClick={doExport} disabled={!data}><Download size={15} /> خروجی</button></>} />
+        actions={<><button className="btn" onClick={() => window.print()}><Printer size={15} /> چاپ</button><button className="btn" onClick={() => doExport("csv")} disabled={!data}><Download size={15} /> CSV</button><button className="btn" onClick={() => doExport("xls")} disabled={!data}><Download size={15} /> Excel</button></>} />
 
       <div className="card" style={{ marginBottom: 16 }}>
         <div className="toolbar" style={{ borderRadius: 16 }}>
@@ -364,8 +364,8 @@ export default function Reports() {
                         <tr key={r.uid}>
                           <td>{i + 1}</td>
                           <td>{r.account} ({r.name})</td>
-                          <td className="ltr money" style={{ color: "#0e9f98" }}>{symbol} {fmt(r.credit, 2)}</td>
-                          <td className="ltr money" style={{ color: "#f64e60" }}>{symbol} {fmt(r.debit, 2)}</td>
+                          <td className="ltr money" style={{ color: "var(--green)" }}>{symbol} {fmt(r.credit, 2)}</td>
+                          <td className="ltr money" style={{ color: "var(--red)" }}>{symbol} {fmt(r.debit, 2)}</td>
                           <td className="ltr money" style={{ color: r.balance >= 0 ? "#0e9f98" : "#f64e60" }}>{symbol} {fmt(r.balance, 2)}</td>
                         </tr>
                       ))}
@@ -403,8 +403,8 @@ export default function Reports() {
                     </tbody>
                     <tfoot>
                       <tr><td /><td>جمع بیلانس</td>{cs.map((c) => <td key={c.uid} className="ltr">{fmt(totals.get(c.uid) || 0, 2)}</td>)}</tr>
-                      <tr><td /><td>جمع بنام (بدهکار)</td>{cs.map((c) => <td key={c.uid} className="ltr" style={{ color: "#f64e60" }}>{fmt(data.accountRows.filter((r: any) => r.currency === c.uid && r.balance < 0).reduce((s: number, r: any) => s - r.balance, 0), 2)}</td>)}</tr>
-                      <tr><td /><td>جمع بستانکار</td>{cs.map((c) => <td key={c.uid} className="ltr" style={{ color: "#0e9f98" }}>{fmt(data.accountRows.filter((r: any) => r.currency === c.uid && r.balance > 0).reduce((s: number, r: any) => s + r.balance, 0), 2)}</td>)}</tr>
+                      <tr><td /><td>جمع بنام (بدهکار)</td>{cs.map((c) => <td key={c.uid} className="ltr" style={{ color: "var(--red)" }}>{fmt(data.accountRows.filter((r: any) => r.currency === c.uid && r.balance < 0).reduce((s: number, r: any) => s - r.balance, 0), 2)}</td>)}</tr>
+                      <tr><td /><td>جمع بستانکار</td>{cs.map((c) => <td key={c.uid} className="ltr" style={{ color: "var(--green)" }}>{fmt(data.accountRows.filter((r: any) => r.currency === c.uid && r.balance > 0).reduce((s: number, r: any) => s + r.balance, 0), 2)}</td>)}</tr>
                     </tfoot>
                   </table>
                 </div>
@@ -446,7 +446,7 @@ export default function Reports() {
                     <thead><tr><th>مشتری</th><th className="ltr">مانده (USD)</th></tr></thead>
                     <tbody>
                       {data.customerRows.filter((r: any) => r.usd > 0.5).slice(0, 60).map((r: any) => (
-                        <tr key={r.uid}><td>{r.name}</td><td className="ltr" style={{ color: "#a4401f" }}>${fmt(r.usd)}</td></tr>
+                        <tr key={r.uid}><td>{r.name}</td><td className="ltr" style={{ color: "var(--red)" }}>${fmt(r.usd)}</td></tr>
                       ))}
                     </tbody>
                   </table>

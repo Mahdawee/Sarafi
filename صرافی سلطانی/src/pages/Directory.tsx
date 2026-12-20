@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useLocation } from "react-router-dom";
 import { Pencil, Plus, Search, Trash2 } from "lucide-react";
 import { useApp } from "../state/app";
@@ -6,6 +6,7 @@ import { useAsync } from "../lib/hooks";
 import { all, run } from "../db/database";
 import { insertRow, nowSql, uid, updateRow } from "../db/util";
 import { Confirm, CustomerPicker, Empty, Field, Loading, Modal, PageHead, useToast } from "../components/ui";
+import { ColumnHider, ColumnMenu, ExportTools, useColumnVisibility } from "../components/DataTools";
 
 type Cfg = {
   table: string; title: string; addTitle: string; prefix: string;
@@ -91,6 +92,9 @@ export default function Directory() {
     all<any>(`SELECT uid, firstname, lastname, account, type FROM customers ORDER BY firstname`).then(setCustomers).catch(() => setCustomers([]));
   }, [slug, revision]);
 
+  const tableScope = useRef<HTMLDivElement>(null);
+  const colLabels = ["شماره", ...(cfg?.columns ?? []).map((c) => c.label), "به ذریعه", "عملیه"];
+  const cols = useColumnVisibility(`directory-${cfg?.table || "none"}`);
   const rows = useMemo(() => {
     const list = data || [];
     if (!q.trim()) return list;
@@ -150,13 +154,15 @@ export default function Directory() {
       <div className="card ms-simple-card">
         <div className="toolbar">
           <div style={{ position: "relative", flex: 1, maxWidth: 320 }}>
-            <Search size={14} style={{ position: "absolute", right: 10, top: 11, color: "#7e8299" }} />
+            <Search size={14} style={{ position: "absolute", right: 10, top: 11, color: "var(--muted-2)" }} />
             <input className="input" value={q} onChange={(e) => setQ(e.target.value)} placeholder="جستجو" style={{ paddingRight: 30 }} />
           </div>
-          <span style={{ fontSize: 11, color: "#7e8299", marginRight: "auto" }}>{rows.length} ریکارد</span>
+          <span style={{ fontSize: 11, color: "var(--muted-2)", marginRight: "auto" }}>{rows.length} ریکارد</span>
+          <ColumnMenu labels={colLabels} hidden={cols.hidden} onToggle={cols.toggle} onReset={cols.reset} />
+          <ExportTools scopeRef={tableScope} filename={`directory-${cfg.table}`} title={cfg.title} />
         </div>
         {loading && !data ? <Loading /> : (
-          <div className="table-wrap">
+          <div className="table-wrap" ref={tableScope}><ColumnHider scopeRef={tableScope} hidden={cols.hidden} />
             {rows.length ? (
               <table className="tbl">
                 <thead>

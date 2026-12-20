@@ -4,6 +4,16 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="theme-color" content="#f5f5f2" />
+    <script>
+      try {
+        var __p = JSON.parse(localStorage.getItem("soltani.prefs.v1") || "{}");
+        var __t = ["light", "dark", "contrast"].indexOf(__p.theme) >= 0 ? __p.theme : "light";
+        document.documentElement.dataset.theme = __t;
+        if (__p.accent) document.documentElement.dataset.accent = __p.accent;
+        if (__p.density) document.documentElement.dataset.density = __p.density;
+        if (__p.digits) document.documentElement.dataset.digits = __p.digits;
+      } catch (e) {}
+    </script>
     <meta name="description" content="صرافی سلطانی — سیستم جامع مدیریت صرافی، آفلاین و آنلاین" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png" />

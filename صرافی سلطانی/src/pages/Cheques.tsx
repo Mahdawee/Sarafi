@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Check, CreditCard, Plus, Trash2, X } from "lucide-react";
 import { useApp, loadCustomersForPicker } from "../state/app";
 import { useAsync, useDebounced } from "../lib/hooks";
@@ -8,6 +8,7 @@ import {
   Confirm, CustomerPicker, DateText, Empty, ErrorBox, Field, Loading, Modal, PageHead,
   Pagination, SearchInput, useToast,
 } from "../components/ui";
+import { ColumnHider, ColumnMenu, ExportTools, SortTh, useColumnVisibility, useSortable } from "../components/DataTools";
 import { fmt, num } from "../lib/format";
 import { preferredCurrency } from "../lib/prefs";
 import { todaySql } from "../db/util";
@@ -18,7 +19,12 @@ export default function Cheques() {
   const [q, setQ] = useState("");
   const dq = useDebounced(q);
   const [status, setStatus] = useState("");
+  const [from, setFrom] = useState("");
+  const [to, setTo] = useState("");
   const [page, setPage] = useState(1);
+  const tableScope = useRef<HTMLDivElement>(null);
+  const colLabels = ["شماره", "تاریخ", "مبلغ", "حساب", "نمبر چک", "تفصیل", "تصویر چک", "وضعیت", "ثبت‌کننده", "عملیات"];
+  const cols = useColumnVisibility("cheques");
   const [open, setOpen] = useState(false);
   const [deleting, setDeleting] = useState<any>(null);
   const [customers, setCustomers] = useState<any[]>([]);
@@ -29,11 +35,14 @@ export default function Cheques() {
     const p: any[] = [];
     if (dq) { where.push("(ch.cheque_num LIKE ? OR ch.account_name LIKE ? OR ch.description LIKE ?)"); const l = `%${dq}%`; p.push(l, l, l); }
     if (status) { where.push("ch.status=?"); p.push(status); }
+    if (from) { where.push("ch.cheque_date >= ?"); p.push(from); }
+    if (to) { where.push("ch.cheque_date <= ?"); p.push(to); }
     const w = where.join(" AND ");
     const n = Number(await scalar<number>(`SELECT COUNT(*) FROM cheques ch WHERE ${w}`, p) ?? 0);
     const rows = await all<any>(`SELECT ch.*, c.name AS ccy FROM cheques ch LEFT JOIN currencies c ON c.uid=ch.cheque_currency WHERE ${w} ORDER BY ch.cheque_date DESC, ch.id DESC LIMIT 25 OFFSET ?`, [...p, (page - 1) * 25]);
     return { rows, total: n, pages: Math.max(1, Math.ceil(n / 25)) };
-  }, [dq, status, page, revision]);
+  }, [dq, status, from, to, page, revision]);
+  const sorted = useSortable<any>(data?.rows || []);
 
   async function remove() {
     if (!deleting) return;
@@ -55,29 +64,34 @@ export default function Cheques() {
           <select className="select" value={status} onChange={(e) => { setStatus(e.target.value); setPage(1); }} style={{ width: 130 }}>
             <option value="">همه وضعیت‌ها</option><option value="pending">در جریان</option><option value="passed">پاس‌شده</option><option value="cancelled">برگشتی</option>
           </select>
+          <input className="input" type="date" value={from} onChange={(e) => { setFrom(e.target.value); setPage(1); }} style={{ width: 135 }} title="از تاریخ" />
+          <input className="input" type="date" value={to} onChange={(e) => { setTo(e.target.value); setPage(1); }} style={{ width: 135 }} title="تا تاریخ" />
+          <ColumnMenu labels={colLabels} hidden={cols.hidden} onToggle={cols.toggle} onReset={cols.reset} />
+          <ExportTools scopeRef={tableScope} filename="cheques" title="چک‌ها" />
         </div>
         {error && <ErrorBox error={error} onRetry={reload} />}
         {loading && !data ? <Loading /> : data ? (
           <>
-            <div className="table-wrap">
+            <ColumnHider scopeRef={tableScope} hidden={cols.hidden} />
+            <div className="table-wrap" ref={tableScope}>
               {data.rows.length ? (
                 <table className="tbl">
                   <thead>
                     <tr>
                       <th style={{ width: 44 }}>شماره</th>
-                      <th>تاریخ</th>
-                      <th className="ltr">مبلغ</th>
-                      <th>حساب</th>
-                      <th>نمبر چک</th>
-                      <th>تفصیل</th>
+                      <SortTh label="تاریخ" col="cheque_date" sort={sorted.sort} onSort={sorted.toggle} />
+                      <SortTh label="مبلغ" col="cheque_amount" sort={sorted.sort} onSort={sorted.toggle} className="ltr" />
+                      <SortTh label="حساب" col="account_name" sort={sorted.sort} onSort={sorted.toggle} />
+                      <SortTh label="نمبر چک" col="cheque_num" sort={sorted.sort} onSort={sorted.toggle} />
+                      <SortTh label="تفصیل" col="description" sort={sorted.sort} onSort={sorted.toggle} />
                       <th>تصویر چک</th>
-                      <th>وضعیت</th>
-                      <th>ثبت‌کننده</th>
+                      <SortTh label="وضعیت" col="status" sort={sorted.sort} onSort={sorted.toggle} />
+                      <SortTh label="ثبت‌کننده" col="user_name" sort={sorted.sort} onSort={sorted.toggle} />
                       <th style={{ width: 86 }}>عملیات</th>
                     </tr>
                   </thead>
                   <tbody>
-                    {data.rows.map((ch, i) => (
+                    {sorted.rows.map((ch, i) => (
                       <tr key={ch.uid}>
                         <td>{(page - 1) * 25 + i + 1}</td>
                         <td><DateText value={ch.cheque_date} /></td>

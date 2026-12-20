@@ -1,7 +1,7 @@
-import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import {
-  AlertTriangle, Check, CheckCircle2, ChevronLeft, ChevronRight, Inbox, Info,
+  AlertTriangle, Check, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, Inbox, Info,
   Loader2, Search, X, XCircle,
 } from "lucide-react";
 import { toJalali } from "../lib/jalali";
@@ -240,15 +240,125 @@ export function Tabs({ tabs, value, onChange }: {
 /* ------------------------------------------------------------------ */
 export interface Option { value: string; label: string; sub?: string }
 
+export function SearchSelect({
+  value, onChange, options, placeholder = "انتخاب…", allowEmpty = false, emptyLabel = "همه",
+  className = "", style, disabled,
+}: {
+  value: string; onChange: (v: string) => void; options: Option[]; placeholder?: string;
+  allowEmpty?: boolean; emptyLabel?: string; className?: string; style?: React.CSSProperties; disabled?: boolean;
+}) {
+  const all = useMemo(
+    () => (allowEmpty ? [{ value: "", label: t(emptyLabel) }, ...options] : options),
+    [allowEmpty, emptyLabel, options]
+  );
+  const selected = all.find((o) => o.value === value);
+  const [q, setQ] = useState(selected?.label || "");
+  const [open, setOpen] = useState(false);
+  const [active, setActive] = useState(0);
+  const [box, setBox] = useState<{ top?: number; bottom?: number; left: number; width: number } | null>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => { if (!open) setQ(selected?.label || ""); }, [selected?.label, open]);
+
+  const place = useCallback(() => {
+    const el = inputRef.current;
+    if (!el) return;
+    const r = el.getBoundingClientRect();
+    const width = Math.max(r.width, 220);
+    const below = window.innerHeight - r.bottom;
+    const up = below < 230 && r.top > below;
+    setBox({
+      ...(up ? { bottom: window.innerHeight - r.top + 4 } : { top: r.bottom + 4 }),
+      left: Math.max(6, Math.min(r.left, window.innerWidth - width - 6)),
+      width,
+    });
+  }, []);
+
+  useEffect(() => {
+    if (!open) return;
+    place();
+    const fn = () => place();
+    window.addEventListener("resize", fn);
+    window.addEventListener("scroll", fn, true);
+    return () => { window.removeEventListener("resize", fn); window.removeEventListener("scroll", fn, true); };
+  }, [open, place]);
+
+  const filtered = useMemo(() => {
+    const needle = q.trim().toLowerCase();
+    if (!needle) return all;
+    return all.filter((o) => o.label.toLowerCase().includes(needle) || String(o.sub || "").toLowerCase().includes(needle));
+  }, [all, q]);
+
+  useEffect(() => { setActive((i) => Math.max(0, Math.min(i, filtered.length - 1))); }, [filtered.length]);
+  useEffect(() => {
+    const el = panelRef.current?.querySelector<HTMLElement>(".select-row.active");
+    el?.scrollIntoView({ block: "nearest" });
+  }, [active, open]);
+
+  function choose(opt?: Option) {
+    if (!opt) return;
+    onChange(opt.value);
+    setQ(opt.label);
+    setOpen(false);
+    inputRef.current?.focus();
+  }
+
+  function onKeyDown(e: React.KeyboardEvent<HTMLInputElement>) {
+    if (e.key === "ArrowDown") {
+      e.preventDefault();
+      if (!open) { setOpen(true); return; }
+      setActive((i) => Math.min(filtered.length - 1, i + 1));
+    } else if (e.key === "ArrowUp") {
+      e.preventDefault();
+      setActive((i) => Math.max(0, i - 1));
+    } else if (e.key === "Enter") {
+      if (open) { e.preventDefault(); choose(filtered[active]); }
+    } else if (e.key === "Escape") {
+      setOpen(false); setQ(selected?.label || "");
+    } else if (e.key === "Tab") {
+      setOpen(false);
+    }
+  }
+
+  return (
+    <div className={`select-wrap ${className}`} style={style}>
+      <input
+        ref={inputRef} className="input select2-input" value={q} disabled={disabled}
+        placeholder={placeholder} role="combobox" aria-expanded={open} aria-autocomplete="list"
+        onFocus={() => { setOpen(true); setQ(""); setActive(Math.max(0, all.findIndex((o) => o.value === value))); }}
+        onChange={(e) => { setQ(e.target.value); setOpen(true); }}
+        onKeyDown={onKeyDown}
+        onBlur={() => setTimeout(() => { setOpen(false); setQ(selected?.label || ""); }, 150)}
+      />
+      <ChevronDown className="select-chev" size={13} />
+      {open && box && createPortal(
+        <div ref={panelRef} className="drop-panel" style={{ ...box }} onMouseDown={(e) => e.preventDefault()}>
+          {filtered.map((o, i) => (
+            <div key={`${o.value}-${i}`} className={`select-row ${i === active ? "active" : ""}`}
+              onMouseEnter={() => setActive(i)} onMouseDown={() => choose(o)}>
+              <span>{t(o.label)}</span>
+              {o.sub && <small>{o.sub}</small>}
+              {o.value === value && <Check className="check" size={12} />}
+            </div>
+          ))}
+          {!filtered.length && <div className="drop-empty">موردی پیدا نشد</div>}
+        </div>,
+        document.body
+      )}
+    </div>
+  );
+}
+
 export function CurrencySelect({ value, onChange, currencies, includeAll, placeholder = "انتخاب ارز" }: {
   value: string; onChange: (v: string) => void; currencies: any[]; includeAll?: boolean; placeholder?: string;
 }) {
   return (
-    <select className="select" value={value} onChange={(e) => onChange(e.target.value)}>
-      {!value && <option value="">{placeholder}</option>}
-      {includeAll && <option value="">همه ارزها</option>}
-      {currencies.map((c) => <option key={c.uid} value={c.uid}>{c.name}</option>)}
-    </select>
+    <SearchSelect
+      value={value} onChange={onChange} placeholder={placeholder}
+      options={currencies.map((c) => ({ value: c.uid, label: c.name, sub: c.symbol }))}
+      allowEmpty={!!includeAll} emptyLabel="همه ارزها"
+    />
   );
 }
 
@@ -260,8 +370,10 @@ export function CustomerPicker({
 }) {
   const [q, setQ] = useState("");
   const [open, setOpen] = useState(false);
+  const [active, setActive] = useState(0);
   const [box, setBox] = useState<{ top?: number; bottom?: number; left: number; width: number } | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
   const selected = customers.find((c) => c.uid === value);
   const labelOf = (c: any) => {
     const name = c?.name_full || `${c?.firstname ?? ""} ${c?.lastname ?? ""}`.trim();
@@ -304,6 +416,33 @@ export function CustomerPicker({
     return label.includes(needle) || String(c.account ?? "").toLowerCase().includes(needle);
   }).slice(0, 50);
 
+  useEffect(() => { setActive(0); }, [needle, open]);
+  useEffect(() => {
+    const el = panelRef.current?.querySelector<HTMLElement>(".drop-row.active");
+    el?.scrollIntoView({ block: "nearest" });
+  }, [active, open]);
+
+  function pick(index: number) {
+    const c = filtered[index];
+    if (!c) return;
+    onChange(c.uid, c); setOpen(false);
+  }
+
+  function onKeyDown(e: React.KeyboardEvent<HTMLInputElement>) {
+    if (e.key === "ArrowDown") {
+      e.preventDefault();
+      if (!open) { setOpen(true); return; }
+      setActive((i) => Math.min(filtered.length - 1, i + 1));
+    } else if (e.key === "ArrowUp") {
+      e.preventDefault();
+      setActive((i) => Math.max(0, i - 1));
+    } else if (e.key === "Enter") {
+      if (open && filtered[active]) { e.preventDefault(); pick(active); }
+    } else if (e.key === "Escape") {
+      setOpen(false); setQ(selected ? labelOf(selected) : "");
+    }
+  }
+
   return (
     <div>
       <input
@@ -313,18 +452,20 @@ export function CustomerPicker({
         aria-expanded={open}
         onChange={(e) => { setQ(e.target.value); setOpen(true); if (!e.target.value && allowEmpty) onChange(""); }}
         onFocus={() => { setOpen(true); if (selected) setQ(""); }}
+        onKeyDown={onKeyDown}
         onBlur={() => setTimeout(() => { setOpen(false); setQ(selected ? labelOf(selected) : ""); }, 160)}
       />
       {open && box && createPortal(
-        <div className="drop-panel" style={{ ...box }} onMouseDown={(e) => e.preventDefault()}>
+        <div ref={panelRef} className="drop-panel" style={{ ...box }} onMouseDown={(e) => e.preventDefault()}>
           {allowEmpty && <div className="cust-cell drop-row" onMouseDown={() => { onChange(""); setOpen(false); }}>
             <span className="select2-acc">—</span>
             <b>بدون حساب / نقد</b>
           </div>}
-          {filtered.map((c) => {
+          {filtered.map((c, i) => {
             const name = c.name_full || `${c.firstname ?? ""} ${c.lastname ?? ""}`.trim();
             return (
-              <div key={c.uid} className="cust-cell drop-row"
+              <div key={c.uid} className={`cust-cell drop-row ${i === active ? "active" : ""}`}
+                onMouseEnter={() => setActive(i)}
                 onMouseDown={() => { onChange(c.uid, c); setOpen(false); }}>
                 <span className="select2-acc" dir="ltr">{c.account != null && c.account !== "" ? c.account : "—"}</span>
                 <div style={{ minWidth: 0 }}>

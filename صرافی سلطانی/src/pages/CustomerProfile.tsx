@@ -1,8 +1,8 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import {
   ArrowRight, CalendarDays, ChevronLeft, FileText, Landmark, MapPin, Pencil, Phone,
-  Plus, Printer, ReceiptText, Search, ShieldAlert, Trash2, Wallet,
+  Download, Plus, Printer, ReceiptText, Search, ShieldAlert, Trash2, Wallet,
 } from "lucide-react";
 import { useApp } from "../state/app";
 import { t } from "../i18n/runtime";
@@ -15,6 +15,8 @@ import {
   DateText, Empty, ErrorBox, Field, Loading, Modal, Money, Tabs, useToast, UserCell,
 } from "../components/ui";
 import { fmt, num } from "../lib/format";
+import { exportCsv, exportExcel } from "../lib/csv";
+import { ColumnHider, ColumnMenu, SortTh, useColumnVisibility, useSortable } from "../components/DataTools";
 import { toJalali } from "../lib/jalali";
 import { todaySql } from "../db/util";
 
@@ -37,6 +39,11 @@ export default function CustomerProfile() {
   const [module, setModule] = useState("");
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
+  const [kw, setKw] = useState("");
+  const [direction, setDirection] = useState("");
+  const tableScope = useRef<HTMLDivElement>(null);
+  const colLabels = ["#", "تاریخ", "تفصیلات", "جمع", "بنام", "مانده حساب", "ملاحظہ شد", "رنگ", "حذف"];
+  const cols = useColumnVisibility(`customer-statement-${id}`);
   const [openOB, setOpenOB] = useState(false);
   const [openEdit, setOpenEdit] = useState(false);
 
@@ -53,10 +60,13 @@ export default function CustomerProfile() {
     if (module) { where.push("module_name=?"); p.push(module); }
     if (from) { where.push("statement_date >= ?"); p.push(from); }
     if (to) { where.push("statement_date <= ?"); p.push(to); }
+    if (kw) { where.push("(description LIKE ? OR module_name LIKE ?)"); const l = `%${kw}%`; p.push(l, l); }
+    if (direction === "credit") where.push("CAST(credit AS REAL) > 0");
+    if (direction === "debit") where.push("CAST(debit AS REAL) > 0");
     const list = await all<any>(`SELECT * FROM statement WHERE ${where.join(" AND ")} ORDER BY statement_date ASC, sorting_date_time ASC, id ASC`, p);
     const cmap = await currencies();
     return list.map((r) => ({ ...r, ccy: cmap.find((c) => c.uid === r.currency) }));
-  }, [id, currency, module, from, to, revision]);
+  }, [id, currency, module, from, to, kw, direction, revision]);
 
   const defaultCurrency = useMemo(() => {
     const b = (balances || []).find((x) => Math.abs(x.net) > 0);
@@ -77,6 +87,7 @@ export default function CustomerProfile() {
   const totals = useMemo(() => {
     return displayRows.reduce((s, r) => ({ d: s.d + toNum(r.debit), c: s.c + toNum(r.credit) }), { d: 0, c: 0 });
   }, [displayRows]);
+  const sortedRows = useSortable<any>(displayRows);
 
   const netUSD = useMemo(() => {
     return (balances || []).reduce((s, b) => s + b.usd, 0);
@@ -84,6 +95,22 @@ export default function CustomerProfile() {
 
   const primary = (balances || []).find((b) => b.uid === currency);
   const balanceNow = displayRows.length ? displayRows[displayRows.length - 1].running : 0;
+
+  async function exportStatement(kind: "csv" | "xls") {
+    const columns = [
+      { key: "statement_date", title: "تاریخ" },
+      { key: "module_name", title: "ماژول" },
+      { key: "description", title: "تفصیلات" },
+      { key: "credit", title: "جمع" },
+      { key: "debit", title: "بنام" },
+      { key: "running", title: "مانده حساب" },
+      { key: "currency_name", title: "ارز", value: (r: any) => r.ccy?.name || "" },
+    ];
+    const base = `statement-${customer?.account || id}-${new Date().toISOString().slice(0, 10)}`;
+    if (kind === "csv") await exportCsv(base, columns, displayRows);
+    else await exportExcel(base, columns, displayRows, "استیتمنت حساب");
+    toast.push(kind === "csv" ? "خروجی CSV ذخیره شد" : "خروجی Excel ذخیره شد");
+  }
 
   if (error) return <><ErrorBox error={error} onRetry={reload} /></>;
   if (loading || !customer) return <Loading text="بارگیری پروفایل مشتری…" />;
@@ -143,6 +170,10 @@ export default function CustomerProfile() {
         {tab === "statement" && (
           <>
             <div className="toolbar stmt-toolbar">
+              <div className="stmt-filter" style={{ minWidth: 180 }}>
+                <label>کلیدواژه</label>
+                <div className="search-field"><Search /><input className="input" value={kw} onChange={(e) => setKw(e.target.value)} placeholder="شرح یا ماژول…" /></div>
+              </div>
               <div className="stmt-filter">
                 <label>واحد پول</label>
                 <select className="select" value={currency} onChange={(e) => setCurrency(e.target.value)}>
@@ -160,6 +191,14 @@ export default function CustomerProfile() {
                 </select>
               </div>
               <div className="stmt-filter">
+                <label>جمع / بنام</label>
+                <select className="select" value={direction} onChange={(e) => setDirection(e.target.value)}>
+                  <option value="">همه</option>
+                  <option value="debit">بنام</option>
+                  <option value="credit">جمع</option>
+                </select>
+              </div>
+              <div className="stmt-filter">
                 <label>از تاریخ</label>
                 <input className="input ltr" type="date" value={from} onChange={(e) => setFrom(e.target.value)} />
               </div>
@@ -167,9 +206,13 @@ export default function CustomerProfile() {
                 <label>الی تاریخ</label>
                 <input className="input ltr" type="date" value={to} onChange={(e) => setTo(e.target.value)} />
               </div>
-              <button className="btn btn-sm btn-primary stmt-search"><Search size={13} /> جستجو</button>
-              <button className="btn btn-sm" onClick={() => { setCurrency(""); setModule(""); setFrom(""); setTo(""); }}>پاک کردن</button>
+              <ColumnMenu labels={colLabels} hidden={cols.hidden} onToggle={cols.toggle} onReset={cols.reset} />
+              <button className="btn btn-sm btn-primary stmt-search" onClick={() => reloadRows()}><Search size={13} /> جستجو</button>
+              <button className="btn btn-sm" onClick={() => { setCurrency(""); setModule(""); setFrom(""); setTo(""); setKw(""); setDirection(""); }}>پاک کردن</button>
               <button className="btn btn-sm" onClick={() => setOpenOB(true)}><Wallet size={14} /> ماندهٔ افتتاحیه</button>
+              <button className="btn btn-sm" onClick={() => exportStatement("csv")}><Download size={14} /> CSV</button>
+              <button className="btn btn-sm" onClick={() => exportStatement("xls")}><Download size={14} /> Excel</button>
+              <button className="btn btn-sm" onClick={() => window.print()}><Printer size={14} /> چاپ</button>
             </div>
 
             <div className="stmt-party">
@@ -192,15 +235,24 @@ export default function CustomerProfile() {
               <div><span>توتل بنام</span><b>{fmt(Math.abs(totals.d))}</b></div>
             </div>
 
+            <ColumnHider key={loadingRows ? "load" : "ready"} scopeRef={tableScope} hidden={cols.hidden} />
             {loadingRows ? <Loading /> : (
-              <div className="table-wrap">
+              <div className="table-wrap" ref={tableScope}>
                 {displayRows.length ? (
                   <table className="tbl stmt-tbl">
                     <thead>
-                      <tr><th>#</th><th>تاریخ</th><th>تفصیلات</th><th>جمع</th><th>بنام</th><th>مانده حساب</th><th>ملاحظہ شد</th><th>Color</th><th>حذف</th></tr>
+                      <tr>
+                        <th>#</th>
+                        <SortTh label="تاریخ" col="statement_date" sort={sortedRows.sort} onSort={sortedRows.toggle} />
+                        <SortTh label="تفصیلات" col="description" sort={sortedRows.sort} onSort={sortedRows.toggle} />
+                        <SortTh label="جمع" col="credit" sort={sortedRows.sort} onSort={sortedRows.toggle} />
+                        <SortTh label="بنام" col="debit" sort={sortedRows.sort} onSort={sortedRows.toggle} />
+                        <SortTh label="مانده حساب" col="running" sort={sortedRows.sort} onSort={sortedRows.toggle} />
+                        <th>ملاحظہ شد</th><th>رنگ</th><th>حذف</th>
+                      </tr>
                     </thead>
                     <tbody>
-                      {displayRows.map((r, index) => {
+                      {sortedRows.rows.map((r, index) => {
                         const time = String(r.sorting_date_time || "").match(/(\d{2}:\d{2}:\d{2})/)?.[1];
                         return (
                           <tr key={r.uid + r.id}>
@@ -290,13 +342,13 @@ export default function CustomerProfile() {
                     <td><b>{b.name}</b> <span style={{ color: "var(--muted-2)", fontSize: 10 }}>{b.symbol}</span></td>
                     <td className="ltr">{fmt(b.debit)}</td>
                     <td className="ltr">{fmt(b.credit)}</td>
-                    <td className="ltr money" style={{ color: b.net > 0 ? "#a4401f" : b.net < 0 ? "var(--green)" : "var(--muted)" }}>{fmt(Math.abs(b.net))}</td>
+                    <td className="ltr money" style={{ color: b.net > 0 ? "var(--red)" : b.net < 0 ? "var(--green)" : "var(--muted)" }}>{fmt(Math.abs(b.net))}</td>
                     <td>{b.net > 0 ? <span className="chip amber">بنام</span> : b.net < 0 ? <span className="chip green">جمع</span> : <span className="chip gray">صفر</span>}</td>
                     <td className="ltr">${fmt(Math.abs(b.usd))}</td>
                   </tr>
                 ))}
               </tbody>
-              <tfoot><tr><td colSpan={5}>جمع خالص (معادل دالر)</td><td className="ltr" style={{ color: netUSD >= 0 ? "#a4401f" : "var(--green)" }}>{netUSD >= 0 ? "+" : "−"}${fmt(Math.abs(netUSD))}</td></tr></tfoot>
+              <tfoot><tr><td colSpan={5}>جمع خالص (معادل دالر)</td><td className="ltr" style={{ color: netUSD >= 0 ? "var(--red)" : "var(--green)" }}>{netUSD >= 0 ? "+" : "−"}${fmt(Math.abs(netUSD))}</td></tr></tfoot>
             </table>
             {!balances?.length && <Empty title="مانده‌ای وجود ندارد" />}
           </div>
@@ -354,7 +406,7 @@ function OpeningModal({ open, onClose, customerUid, onSaved }: {
       footer={<><button className="btn btn-primary" disabled={busy} onClick={save}>{busy ? <span className="spinner light" /> : <Wallet size={15} />} ذخیره</button><button className="btn" onClick={onClose}>انصراف</button></>}>
       <div className="grid grid-2" style={{ gap: 10 }}>
         {ccys.map((c) => (
-          <div key={c.uid} style={{ border: "1px solid var(--line)", borderRadius: 11, padding: 10, background: "#fffdf8" }}>
+          <div key={c.uid} style={{ border: "1px solid var(--line)", borderRadius: 11, padding: 10, background: "var(--card)" }}>
             <div style={{ fontWeight: 700, fontSize: 11.5, marginBottom: 6 }}>{c.name} <span style={{ color: "var(--muted-2)", fontSize: 9.5 }}>{c.symbol}</span></div>
             <div className="field-row">
               <Field label="بنام (debit)"><input className="input ltr" value={vals[c.uid]?.d || ""} onChange={(e) => setVals((v) => ({ ...v, [c.uid]: { ...v[c.uid], d: e.target.value } }))} placeholder="0" /></Field>

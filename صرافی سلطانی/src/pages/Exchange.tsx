@@ -1,14 +1,15 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { AlertTriangle, ArrowDownUp, Calculator, Pencil, Plus, Trash2, Eye } from "lucide-react";
+import { AlertTriangle, ArrowDownUp, Calculator, Pencil, Plus, Printer, Trash2, Eye, X } from "lucide-react";
 import { useApp, loadCustomersForPicker } from "../state/app";
 import { useAsync, useDebounced } from "../lib/hooks";
 import { all, scalar } from "../db/database";
 import { createExchange, deleteByUid, round2 } from "../db/accounting";
 import {
-  Confirm, CustomerPicker, DateText, Empty, ErrorBox, Field, Loading, Modal, PageHead,
-  Pagination, SearchInput, useToast,
+  Confirm, CurrencySelect, CustomerPicker, DateText, Empty, ErrorBox, Field, Loading, Modal, PageHead,
+  Pagination, SearchInput, SearchSelect, useToast,
 } from "../components/ui";
+import { ColumnHider, ColumnMenu, ExportTools, SortTh, useColumnVisibility, useSortable } from "../components/DataTools";
 import { EntryEditModal } from "../components/EntryEdit";
 import { fmt, num } from "../lib/format";
 import { preferredCurrency } from "../lib/prefs";
@@ -30,6 +31,8 @@ export default function Exchange() {
   const [type, setType] = useState("");
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
+  const [currency, setCurrency] = useState("");
+  const [account, setAccount] = useState("");
   const [page, setPage] = useState(1);
   const [open, setOpen] = useState(params.get("new") === "1");
   const [selected, setSelected] = useState<any>(null);
@@ -37,6 +40,9 @@ export default function Exchange() {
   const [editing, setEditing] = useState<any>(null);
   const [customers, setCustomers] = useState<any[]>([]);
   const [total, setTotal] = useState(0);
+  const tableScope = useRef<HTMLDivElement>(null);
+  const colLabels = ["شماره", "تاریخ", "نوعیت", "نرخ", "حساب خرید", "مبلغ خرید", "حساب فروش", "مبلغ فروش", "نرخ پیش‌فرض", "سود / نقص", "سند", "تفصیل", "به ذریعه", "عملیات"];
+  const cols = useColumnVisibility("exchange");
   const pageSize = 25;
 
   useEffect(() => { loadCustomersForPicker().then(setCustomers); }, [revision]);
@@ -45,6 +51,8 @@ export default function Exchange() {
     const p: any[] = [];
     if (dq) { where.push("(e.description LIKE ? OR e.purchase_account_name LIKE ? OR e.sale_account_name LIKE ? OR e.uid LIKE ?)"); const l = `%${dq}%`; p.push(l, l, l, l); }
     if (type) { where.push("e.exchange_type=?"); p.push(type); }
+    if (currency) { where.push("(e.purchase_currency=? OR e.sale_currency=?)"); p.push(currency, currency); }
+    if (account) { where.push("(e.purchase_account=? OR e.sale_account=?)"); p.push(account, account); }
     if (from) { where.push("e.exchange_date >= ?"); p.push(from); }
     if (to) { where.push("e.exchange_date <= ?"); p.push(to); }
     const w = where.join(" AND ");
@@ -57,7 +65,8 @@ export default function Exchange() {
       [...p, pageSize, (page - 1) * pageSize]
     );
     return { rows, pages: Math.max(1, Math.ceil(n / pageSize)), total: n };
-  }, [dq, type, from, to, page, revision]);
+  }, [dq, type, from, to, currency, account, page, revision]);
+  const sorted = useSortable<any>(data?.rows || []);
 
   useEffect(() => {
     if (params.get("new") === "1") { setOpen(true); params.delete("new"); setParams(params, { replace: true }); }
@@ -72,45 +81,48 @@ export default function Exchange() {
   return (
     <>
       <PageHead title="تبادله اسعار" desc="خرید و فروش اسعار — نقدی، از حساب یا مشتری به مشتری"
-        actions={<button className="btn btn-primary" onClick={() => setOpen(true)}><Plus size={16} /> تبادلهٔ جدید</button>} />
+        actions={<><button className="btn" onClick={() => window.print()}><Printer size={15} /> چاپ</button><button className="btn btn-primary" onClick={() => setOpen(true)}><Plus size={16} /> تبادلهٔ جدید</button></>} />
       <div className="card">
         <div className="toolbar">
           <SearchInput value={q} onChange={(v) => { setQ(v); setPage(1); }} placeholder="جستجو در شرح یا حساب‌ها…" style={{ flex: 1, minWidth: 200 }} />
-          <select className="select" value={type} onChange={(e) => { setType(e.target.value); setPage(1); }} style={{ width: 150 }}>
-            <option value="">همه انواع</option>
-            <option value="cash_exchange">نقده</option>
-            <option value="account_exchange">از حساب</option>
-            <option value="client_to_client">مشتری به مشتری</option>
-          </select>
+          <div style={{ width: 160 }}><SearchSelect value={type} onChange={(v) => { setType(v); setPage(1); }} allowEmpty emptyLabel="همه انواع"
+            options={[{ value: "cash_exchange", label: "نقده" }, { value: "account_exchange", label: "از حساب" }, { value: "client_to_client", label: "مشتری به مشتری" }]} /></div>
           <input className="input" type="date" value={from} onChange={(e) => { setFrom(e.target.value); setPage(1); }} style={{ width: 135 }} />
-          <input className="input" type="date" value={to} onChange={(e) => { setTo(e.target.value); setPage(1); }} style={{ width: 135 }} />
+          <input className="input" type="date" value={to} onChange={(e) => { setTo(e.target.value); setPage(1); }} style={{ width: 135 }} title="تا تاریخ" />
+          <div style={{ width: 150 }}><CurrencySelect value={currency} onChange={(v) => { setCurrency(v); setPage(1); }} currencies={currencies} includeAll /></div>
+          <div style={{ width: 190 }}><SearchSelect value={account} onChange={(v) => { setAccount(v); setPage(1); }} allowEmpty emptyLabel="همه حساب‌ها"
+            options={customers.map((c: any) => ({ value: c.uid, label: c.name_full || `${c.firstname || ""} ${c.lastname || ""}`.trim(), sub: c.account ? `#${c.account}` : "" }))} /></div>
+          <ColumnMenu labels={colLabels} hidden={cols.hidden} onToggle={cols.toggle} onReset={cols.reset} />
+          <ExportTools showPrint={false} scopeRef={tableScope} filename="exchange" title="تبادله ارز" />
+          {(q || type || from || to || currency || account) && <button className="btn btn-sm btn-ghost" onClick={() => { setQ(""); setType(""); setFrom(""); setTo(""); setCurrency(""); setAccount(""); setPage(1); }}><X size={13} /> پاک کردن</button>}
         </div>
         {error && <ErrorBox error={error} onRetry={reload} />}
         {loading && !data ? <Loading /> : data ? (
           <>
-            <div className="table-wrap">
+            <ColumnHider scopeRef={tableScope} hidden={cols.hidden} />
+            <div className="table-wrap" ref={tableScope}>
               {data.rows.length ? (
                 <table className="tbl">
                   <thead>
                     <tr>
                       <th style={{ width: 44 }}>شماره</th>
-                      <th>تاریخ</th>
-                      <th>نوعیت</th>
-                      <th className="ltr">نرخ</th>
-                      <th>حساب خرید</th>
-                      <th className="ltr">مبلغ خرید</th>
-                      <th>حساب فروش</th>
-                      <th className="ltr">مبلغ فروش</th>
-                      <th className="ltr">نرخ پیش‌فرض</th>
-                      <th className="ltr">سود / نقص</th>
+                      <SortTh label="تاریخ" col="exchange_date" sort={sorted.sort} onSort={sorted.toggle} />
+                      <SortTh label="نوعیت" col="exchange_type" sort={sorted.sort} onSort={sorted.toggle} />
+                      <SortTh label="نرخ" col="rate" sort={sorted.sort} onSort={sorted.toggle} className="ltr" />
+                      <SortTh label="حساب خرید" col="purchase_account_name" sort={sorted.sort} onSort={sorted.toggle} />
+                      <SortTh label="مبلغ خرید" col="purchase_amount" sort={sorted.sort} onSort={sorted.toggle} className="ltr" />
+                      <SortTh label="حساب فروش" col="sale_account_name" sort={sorted.sort} onSort={sorted.toggle} />
+                      <SortTh label="مبلغ فروش" col="sale_amount" sort={sorted.sort} onSort={sorted.toggle} className="ltr" />
+                      <SortTh label="نرخ پیش‌فرض" col="rate_field_default" sort={sorted.sort} onSort={sorted.toggle} className="ltr" />
+                      <SortTh label="سود / نقص" col="profit_loss" sort={sorted.sort} onSort={sorted.toggle} className="ltr" />
                       <th>سند</th>
-                      <th>تفصیل</th>
-                      <th>به ذریعه</th>
+                      <SortTh label="تفصیل" col="description" sort={sorted.sort} onSort={sorted.toggle} />
+                      <SortTh label="به ذریعه" col="user_name" sort={sorted.sort} onSort={sorted.toggle} />
                       <th style={{ width: 88 }}>عملیات</th>
                     </tr>
                   </thead>
                   <tbody>
-                    {data.rows.map((e, i) => (
+                    {sorted.rows.map((e, i) => (
                       <tr key={e.uid}>
                         <td>{(page - 1) * 25 + i + 1}</td>
                         <td><DateText value={e.exchange_date} /></td>
@@ -322,7 +334,7 @@ function ExchangeModal({ open, onClose, currencies, customers, company, onSaved 
           </Field>
         </div>
 
-        <div className="alert-light-warning" style={{ marginTop: 10, padding: "10px 12px", background: "#fff6e0", color: "#b7791f", display: "flex", alignItems: "center", gap: 8 }}>
+        <div className="alert-light-warning" style={{ marginTop: 10, padding: "10px 12px", background: "var(--amber-soft)", color: "var(--amber)", display: "flex", alignItems: "center", gap: 8 }}>
           <AlertTriangle size={18} />
           <span style={{ fontSize: 13 }}>لطفا معلومات مشتری را درج کنین! برای درج کردن معلومات مشتری تکمه بالا ( درج معلومات مشتری ) را فشار بدهین!</span>
           <button type="button" className="customer-add-card pink" style={{ marginRight: "auto" }} onClick={() => setShowCustomerInfo((v) => !v)}>

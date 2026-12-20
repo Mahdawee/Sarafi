@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { Plus, Trash2, Wallet } from "lucide-react";
 import { useApp } from "../state/app";
@@ -9,8 +9,9 @@ import { run } from "../db/database";
 import { insertRow, nowSql, uid, num } from "../db/util";
 import {
   Confirm, DateText, Empty, ErrorBox, Field, Loading, Modal, PageHead, Pagination,
-  SearchInput, useToast,
+  SearchInput, useToast, CurrencySelect,
 } from "../components/ui";
+import { ColumnHider, ColumnMenu, ExportTools, SortTh, useColumnVisibility, useSortable } from "../components/DataTools";
 import { fmt } from "../lib/format";
 import { preferredCurrency } from "../lib/prefs";
 import { todaySql } from "../db/util";
@@ -21,7 +22,13 @@ export default function Expenses() {
   const toast = useToast();
   const [q, setQ] = useState("");
   const dq = useDebounced(q);
+  const [from, setFrom] = useState("");
+  const [to, setTo] = useState("");
+  const [currency, setCurrency] = useState("");
   const [page, setPage] = useState(1);
+  const tableScope = useRef<HTMLDivElement>(null);
+  const colLabels = ["شماره", "تاریخ", "عنوان", "مبلغ", "شاخه", "تفصیل", "ثبت‌کننده", "عملیات"];
+  const cols = useColumnVisibility("expenses");
   const [open, setOpen] = useState(false);
   const [catOpen, setCatOpen] = useState(false);
   const [deleting, setDeleting] = useState<any>(null);
@@ -33,13 +40,17 @@ export default function Expenses() {
   const { data, loading, error, reload } = useAsync(async () => {
     const where = ["1=1"]; const p: any[] = [];
     if (dq) { where.push("(e.expense_title LIKE ? OR e.expense_category_name LIKE ? OR e.description LIKE ?)"); const l = `%${dq}%`; p.push(l, l, l); }
+    if (from) { where.push("e.expense_date >= ?"); p.push(from); }
+    if (to) { where.push("e.expense_date <= ?"); p.push(to); }
+    if (currency) { where.push("(e.expense_currency_1=? OR e.expense_currency_2=?)"); p.push(currency, currency); }
     const w = where.join(" AND ");
     const n = Number(await scalar<number>(`SELECT COUNT(*) FROM expenses e WHERE ${w}`, p) ?? 0);
     const rows = await all<any>(
       `SELECT e.*, c.name AS ccy, c.symbol AS sym, c2.name AS ccy2, c2.symbol AS sym2 FROM expenses e LEFT JOIN currencies c ON c.uid=e.expense_currency_1 LEFT JOIN currencies c2 ON c2.uid=e.expense_currency_2
        WHERE ${w} ORDER BY e.expense_date DESC, e.id DESC LIMIT 25 OFFSET ?`, [...p, (page - 1) * 25]);
     return { rows, total: n, pages: Math.max(1, Math.ceil(n / 25)) };
-  }, [dq, page, revision]);
+  }, [dq, from, to, currency, page, revision]);
+  const sorted = useSortable<any>(data?.rows || []);
 
   async function remove() {
     if (!deleting) return;
@@ -54,27 +65,32 @@ export default function Expenses() {
       <div className="card">
         <div className="toolbar">
           <SearchInput value={q} onChange={(v) => { setQ(v); setPage(1); }} placeholder="عنوان، شاخه یا شرح…" style={{ flex: 1, minWidth: 200 }} />
+          <input className="input" type="date" value={from} onChange={(e) => { setFrom(e.target.value); setPage(1); }} style={{ width: 135 }} title="از تاریخ" />
+          <input className="input" type="date" value={to} onChange={(e) => { setTo(e.target.value); setPage(1); }} style={{ width: 135 }} title="تا تاریخ" />
+          <CurrencySelect value={currency} onChange={(v) => { setCurrency(v); setPage(1); }} currencies={currencies} includeAll />
+          <ColumnMenu labels={colLabels} hidden={cols.hidden} onToggle={cols.toggle} onReset={cols.reset} />
+          <ExportTools scopeRef={tableScope} filename="expenses" title="مصارف" />
         </div>
         {error && <ErrorBox error={error} onRetry={reload} />}
         {loading && !data ? <Loading /> : data ? (
           <>
-            <div className="table-wrap">
+            <div className="table-wrap" ref={tableScope}><ColumnHider scopeRef={tableScope} hidden={cols.hidden} />
               {data.rows.length ? (
                 <table className="tbl">
                   <thead>
                     <tr>
                       <th style={{ width: 44 }}>شماره</th>
-                      <th>تاریخ</th>
-                      <th>عنوان</th>
-                      <th className="ltr">مبلغ</th>
-                      <th>شاخه</th>
-                      <th>تفصیل</th>
-                      <th>ثبت‌کننده</th>
+                      <SortTh label="تاریخ" col="expense_date" sort={sorted.sort} onSort={sorted.toggle} />
+                      <SortTh label="عنوان" col="expense_title" sort={sorted.sort} onSort={sorted.toggle} />
+                      <SortTh label="مبلغ" col="expense_amount_1" sort={sorted.sort} onSort={sorted.toggle} className="ltr" />
+                      <SortTh label="شاخه" col="expense_category_name" sort={sorted.sort} onSort={sorted.toggle} />
+                      <SortTh label="تفصیل" col="description" sort={sorted.sort} onSort={sorted.toggle} />
+                      <SortTh label="ثبت‌کننده" col="user_name" sort={sorted.sort} onSort={sorted.toggle} />
                       <th style={{ width: 58 }}>عملیات</th>
                     </tr>
                   </thead>
                   <tbody>
-                    {data.rows.map((e, i) => (
+                    {sorted.rows.map((e, i) => (
                       <tr key={e.uid}>
                         <td>{(page - 1) * 25 + i + 1}</td>
                         <td><DateText value={e.expense_date} /></td>

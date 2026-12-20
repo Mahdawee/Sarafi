@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { Eye, Pencil, Plus, UserPlus, X } from "lucide-react";
 import { useApp } from "../state/app";
@@ -9,6 +9,7 @@ import { getCompany } from "../db/accounting";
 import {
   Empty, ErrorBox, Field, Loading, Modal, PageHead, Pagination, SearchInput, useToast,
 } from "../components/ui";
+import { ColumnHider, ColumnMenu, ExportTools, SortTh, useColumnVisibility, useSortable } from "../components/DataTools";
 import { num } from "../lib/format";
 
 function customerTypes() {
@@ -31,6 +32,9 @@ export default function Customers() {
   const [type, setType] = useState(params.get("type") || "");
   const [temp, setTemp] = useState(params.get("temp") === "1");
   const [page, setPage] = useState(1);
+  const tableScope = useRef<HTMLDivElement>(null);
+  const colLabels = ["#", "نام", "نام خانوادگی", "موبایل", "حساب", "آدرس", "استیتمنت", "اسکان شعبت", "By", "عمل"];
+  const cols = useColumnVisibility("customers");
   const [open, setOpen] = useState(params.get("new") === "1");
   const [editing, setEditing] = useState<any>(null);
 
@@ -42,6 +46,7 @@ export default function Customers() {
     () => customerList({ q: dq, type, temp, page, pageSize: 25 }),
     [dq, type, temp, page, revision]
   );
+  const sorted = useSortable<any>(data?.rows || []);
 
   return (
     <>
@@ -54,23 +59,26 @@ export default function Customers() {
             <option value="">همه انواع حساب</option>
             {TYPES.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
           </select>
+          <ColumnMenu labels={colLabels} hidden={cols.hidden} onToggle={cols.toggle} onReset={cols.reset} />
+          <ExportTools scopeRef={tableScope} filename="customers" title="مشتریان" />
           {(q || type) && <button className="btn btn-sm btn-ghost" onClick={() => { setQ(""); setType(""); setPage(1); }}><X size={13} /> پاک کردن</button>}
           <div style={{ marginRight: "auto", fontSize: 10.5, color: "var(--muted-2)" }}>مانده‌ها به دالر معادل‌سازی شده‌اند</div>
         </div>
         {error && <ErrorBox error={error} onRetry={reload} />}
         {loading && !data ? <Loading /> : data ? (
           <>
-            <div className="table-wrap">
+            <ColumnHider scopeRef={tableScope} hidden={cols.hidden} />
+            <div className="table-wrap" ref={tableScope}>
               {data.rows.length ? (
                 <table className="tbl ms-teal-table">
                   <thead>
                     <tr>
                       <th style={{ width: 45 }}>#</th>
-                      <th>نام</th>
-                      <th>نام خانوادگی</th>
-                      <th>موبایل</th>
-                      <th>حساب</th>
-                      <th>ادرس ۱</th>
+                      <SortTh label="نام" col="firstname" sort={sorted.sort} onSort={sorted.toggle} />
+                      <SortTh label="نام خانوادگی" col="lastname" sort={sorted.sort} onSort={sorted.toggle} />
+                      <SortTh label="موبایل" col="phone" sort={sorted.sort} onSort={sorted.toggle} />
+                      <SortTh label="حساب" col="account" sort={sorted.sort} onSort={sorted.toggle} />
+                      <SortTh label="آدرس" col="address" sort={sorted.sort} onSort={sorted.toggle} />
                       <th style={{ width: 80 }}>استتمنت</th>
                       <th style={{ width: 100 }}>اسکان شعبت</th>
                       <th>By</th>
@@ -78,7 +86,7 @@ export default function Customers() {
                     </tr>
                   </thead>
                   <tbody>
-                    {data.rows.map((c, i) => (
+                    {sorted.rows.map((c, i) => (
                       <tr key={c.uid} onDoubleClick={() => navigate(`/customers/${c.uid}`)}>
                         <td>{(page - 1) * 25 + i + 1}</td>
                         <td style={{ fontWeight: 700 }}>{c.firstname || "—"}</td>

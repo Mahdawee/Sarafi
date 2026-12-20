@@ -2,8 +2,8 @@ import { useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import {
   AlertTriangle, Check, CheckCircle2, Database, FileJson,
-  HardDriveDownload, Info, Loader2, LogOut, Palette, RefreshCw,
-  RotateCcw, SlidersHorizontal, Upload, Wallet,
+  HardDriveDownload, Info, Loader2, LogOut, Moon, Palette, RefreshCw,
+  RotateCcw, SlidersHorizontal, Sun, Upload, Wallet, Contrast,
 } from "lucide-react";
 import { useApp } from "../state/app";
 import { useAsync } from "../lib/hooks";
@@ -18,9 +18,15 @@ import { fmt } from "../lib/format";
 import { clearSession, isAdmin } from "../state/session";
 import { TABLES } from "../db/schema.generated";
 import { LANGS, translationStats, useI18n } from "../i18n/runtime";
-import { applyPrefs, DEFAULT_PREFS, getPrefs, savePrefs, type Accent, type Density, type Prefs } from "../lib/prefs";
+import { applyPrefs, DEFAULT_PREFS, getPrefs, savePrefs, type Accent, type Density, type Prefs, type Theme } from "../lib/prefs";
 
 type TabId = "general" | "appearance" | "accounting" | "backup" | "system";
+
+const THEMES: Array<{ id: Theme; label: string; hint: string; icon: any }> = [
+  { id: "light", label: "روشن", hint: "روزانه و روشن", icon: Sun },
+  { id: "dark", label: "تاریک", hint: "ملایم و چشم‌نواز", icon: Moon },
+  { id: "contrast", label: "تیره پرکنتراست", hint: "واضح زیر آفتاب", icon: Contrast },
+];
 
 const ACCENTS: Array<{ id: Accent; label: string; color: string }> = [
   { id: "indigo", label: "نیلی", color: "#4f46e5" },
@@ -70,7 +76,7 @@ export default function Settings() {
 /* عمومی                                                               */
 /* ------------------------------------------------------------------ */
 function GeneralTab() {
-  const { lang, setLang } = useI18n();
+  const { lang, setLang, t } = useI18n();
   const [prefs, setPrefs] = useState<Prefs>(getPrefs());
   const stats = translationStats();
   const pct = (n: number) => Math.round((n / Math.max(1, stats.total)) * 100);
@@ -124,6 +130,7 @@ function GeneralTab() {
 /* ظاهر                                                                */
 /* ------------------------------------------------------------------ */
 function AppearanceTab() {
+  const { t } = useI18n();
   const [prefs, setPrefs] = useState<Prefs>(getPrefs());
   const toast = useToast();
 
@@ -138,6 +145,17 @@ function AppearanceTab() {
       <div className="card">
         <div className="card-head"><div><h3>رنگ تأکیدی</h3><div className="sub">دکمه‌ها، منوی فعال و نمودارها</div></div></div>
         <div className="card-body">
+          <div className="section-title" style={{ marginTop: 0 }}>تم نمایش</div>
+          <div className="theme-grid">
+            {THEMES.map((th) => (
+              <button key={th.id} className={`theme-card ${prefs.theme === th.id ? "active" : ""}`} onClick={() => update({ theme: th.id })}>
+                <span className={`theme-swatch ${th.id}`}><i /><em /></span>
+                <b>{t(th.label)}</b>
+                <span><th.icon size={12} /> {t(th.hint)}</span>
+              </button>
+            ))}
+          </div>
+          <div className="section-title" style={{ marginTop: 22 }}>رنگ تأکیدی</div>
           <div className="accent-grid">
             {ACCENTS.map((a) => (
               <button key={a.id} className={`accent-swatch ${prefs.accent === a.id ? "active" : ""}`} onClick={() => update({ accent: a.id })}>

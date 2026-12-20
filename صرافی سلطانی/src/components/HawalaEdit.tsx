@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Loader2 } from "lucide-react";
 import { createReceivedHawala, createSentHawala, deleteByUid } from "../db/accounting";
-import { CustomerPicker, Field, Modal, useToast } from "./ui";
+import { CustomerPicker, Field, Modal, SearchSelect, useToast } from "./ui";
 import { num } from "../lib/format";
 
 /**
@@ -22,6 +22,7 @@ export function HawalaEditModal({
   onSaved: () => void;
 }) {
   const toast = useToast();
+  const ccyOptions = currencies.map((c: any) => ({ value: c.uid, label: c.name, sub: c.symbol }));
   const [busy, setBusy] = useState(false);
   const [f, setF] = useState<any>({});
   const set = (k: string, v: any) => setF((x: any) => ({ ...x, [k]: v }));
@@ -135,15 +136,11 @@ export function HawalaEditModal({
 
         <div className="entry-grid entry-grid-4" style={{ marginTop: 10 }}>
           <Field label="ارز ارسال">
-            <select className="select" value={f.sendCurrency || ""} onChange={(e) => set("sendCurrency", e.target.value)}>
-              {currencies.map((c: any) => <option key={c.uid} value={c.uid}>{c.name}</option>)}
-            </select>
+            <SearchSelect value={f.sendCurrency || ""} onChange={(v) => set("sendCurrency", v)} options={ccyOptions} />
           </Field>
           <Field label="مبلغ ارسال"><input className="input ltr" value={f.sendAmount ?? ""} onChange={(e) => set("sendAmount", e.target.value)} /></Field>
           <Field label="ارز دریافت">
-            <select className="select" value={f.recCurrency || ""} onChange={(e) => set("recCurrency", e.target.value)}>
-              {currencies.map((c: any) => <option key={c.uid} value={c.uid}>{c.name}</option>)}
-            </select>
+            <SearchSelect value={f.recCurrency || ""} onChange={(v) => set("recCurrency", v)} options={ccyOptions} />
           </Field>
           <Field label="مبلغ دریافت"><input className="input ltr" value={f.recAmount ?? ""} onChange={(e) => set("recAmount", e.target.value)} /></Field>
         </div>
@@ -153,9 +150,7 @@ export function HawalaEditModal({
           <Field label="کمیشن"><input className="input ltr" value={f.commission ?? ""} onChange={(e) => set("commission", e.target.value)} /></Field>
           <Field label="کمیشن برد"><input className="input ltr" value={f.debitCommission ?? ""} onChange={(e) => set("debitCommission", e.target.value)} /></Field>
           <Field label="ارز کمیشن">
-            <select className="select" value={f.commissionCurrency || ""} onChange={(e) => set("commissionCurrency", e.target.value)}>
-              {currencies.map((c: any) => <option key={c.uid} value={c.uid}>{c.name}</option>)}
-            </select>
+            <SearchSelect value={f.commissionCurrency || ""} onChange={(v) => set("commissionCurrency", v)} options={ccyOptions} />
           </Field>
         </div>
       </div>

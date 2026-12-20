@@ -1,17 +1,19 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { ArrowUpFromLine, Eye, Pencil, Plus, Send, Trash2, X, XCircle } from "lucide-react";
+import { ArrowUpFromLine, Download, Eye, Pencil, Plus, Printer, Send, Trash2, X, XCircle } from "lucide-react";
 import { useApp, loadCustomersForPicker } from "../state/app";
 import { useAsync, useDebounced } from "../lib/hooks";
 import { hawalaList } from "../db/queries";
 import { cancelSentHawala, createSentHawala, deleteByUid, nextNumber, round2 } from "../db/accounting";
 import {
-  Confirm, CustomerPicker, DateText, Empty, ErrorBox, Field, Loading, Modal, PageHead,
-  Pagination, SearchInput, useToast,
+  Confirm, CurrencySelect, CustomerPicker, DateText, Empty, ErrorBox, Field, Loading, Modal, PageHead,
+  Pagination, SearchInput, SearchSelect, useToast,
 } from "../components/ui";
+import { ColumnHider, ColumnMenu, SortTh, useColumnVisibility, useSortable } from "../components/DataTools";
 import { HawalaEditModal } from "../components/HawalaEdit";
 import { fmt, num } from "../lib/format";
 import { preferredCurrency } from "../lib/prefs";
+import { exportCsv, exportExcel } from "../lib/csv";
 import { todaySql } from "../db/util";
 
 export default function SentHawala() {
@@ -23,6 +25,8 @@ export default function SentHawala() {
   const [status, setStatus] = useState(params.get("status") || "");
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
+  const [currency, setCurrency] = useState("");
+  const [account, setAccount] = useState("");
   const [page, setPage] = useState(1);
   const [open, setOpen] = useState(params.get("new") === "1");
   const [selected, setSelected] = useState<any>(null);
@@ -30,12 +34,16 @@ export default function SentHawala() {
   const [cancelling, setCancelling] = useState<any>(null);
   const [editing, setEditing] = useState<any>(null);
   const [customers, setCustomers] = useState<any[]>([]);
+  const tableScope = useRef<HTMLDivElement>(null);
+  const colLabels = ["#", "تاریخ", "فرستنده", "گیرنده", "ولایت", "از حساب", "به حساب", "#حواله", "مبلغ", "نرخ", "مبلغ تبادله", "کمیشن", "کمیشن برد", "تفصیل", "سند", "اسناد", "معلومات", "وضعیت", "ثبت‌کننده", "عملیات"];
+  const cols = useColumnVisibility("sent-hawala");
 
   useEffect(() => { loadCustomersForPicker().then(setCustomers); }, [revision]);
   const { data, loading, error, reload } = useAsync(
-    () => hawalaList("sent", { q: dq, status, from, to, page, pageSize: 25 }),
-    [dq, status, from, to, page, revision]
+    () => hawalaList("sent", { q: dq, status, from, to, currency, account, page, pageSize: 25 }),
+    [dq, status, from, to, currency, account, page, revision]
   );
+  const sorted = useSortable<any>(data?.rows || []);
 
   useEffect(() => {
     if (params.get("new") === "1") { setOpen(true); params.delete("new"); setParams(params, { replace: true }); }
@@ -51,6 +59,32 @@ export default function SentHawala() {
     catch (e: any) { toast.push(String(e?.message || e), "error"); }
   }
 
+  async function exportRows(format: "csv" | "xls") {
+    try {
+      const res = await hawalaList("sent", { q: dq, status, from, to, currency, account, page: 1, pageSize: 100000 });
+      const columns = [
+        { key: "hawala_date", title: "تاریخ" },
+        { key: "hawala_num", title: "نمبر حواله" },
+        { key: "sender_name", title: "فرستنده" },
+        { key: "reciever_name", title: "گیرنده" },
+        { key: "province", title: "ولایت" },
+        { key: "from_account_name", title: "از حساب" },
+        { key: "to_account_name", title: "به حساب" },
+        { key: "send_amount", title: "مبلغ" },
+        { key: "send_currency_name", title: "ارز" },
+        { key: "rate", title: "نرخ" },
+        { key: "recieved_amount", title: "مبلغ تبادله" },
+        { key: "credit_commission", title: "کمیشن" },
+        { key: "debit_commission", title: "کمیشن برد" },
+        { key: "status", title: "وضعیت" },
+        { key: "description", title: "تفصیل" },
+      ];
+      const name = `sent-hawala-${new Date().toISOString().slice(0, 10)}`;
+      await (format === "csv" ? exportCsv : exportExcel)(name, columns, res.rows, "حواله‌های ارسالی");
+      toast.push(`خروجی ${format === "csv" ? "CSV" : "Excel"} ذخیره شد`);
+    } catch (e: any) { toast.push(String(e?.message || e), "error"); }
+  }
+
   async function cancel() {
     if (!cancelling) return;
     try {
@@ -63,53 +97,57 @@ export default function SentHawala() {
   return (
     <>
       <PageHead title="لیست حواله های ارسالی" desc="حواله‌های صادره از صندوق یا حساب مشتریان"
-        actions={<button className="btn btn-primary" onClick={() => setOpen(true)}><Plus size={16} /> حوالهٔ جدید</button>} />
+        actions={<>
+          <button className="btn" onClick={() => window.print()}><Printer size={15} /> چاپ</button>
+          <button className="btn" onClick={() => exportRows("csv")}><Download size={15} /> CSV</button>
+          <button className="btn" onClick={() => exportRows("xls")}><Download size={15} /> Excel</button>
+          <button className="btn btn-primary" onClick={() => setOpen(true)}><Plus size={16} /> حوالهٔ جدید</button>
+        </>} />
 
       <div className="card">
         <div className="toolbar">
           <SearchInput value={q} onChange={(v) => { setQ(v); setPage(1); }} placeholder="جستجوی نمبر حواله، فرستنده یا گیرنده…" style={{ flex: 1, minWidth: 200 }} />
-          <select className="select" value={status} onChange={(e) => { setStatus(e.target.value); setPage(1); }} style={{ width: 130 }}>
-            <option value="">همه وضعیت‌ها</option>
-            <option value="passed">پاس‌شده</option>
-            <option value="pending">در انتظار</option>
-            <option value="cancelled">لغوشده</option>
-          </select>
+          <div style={{ width: 140 }}><SearchSelect value={status} onChange={(v) => { setStatus(v); setPage(1); }} allowEmpty emptyLabel="همه وضعیت‌ها"
+            options={[{ value: "passed", label: "پاس‌شده" }, { value: "pending", label: "در انتظار" }, { value: "cancelled", label: "لغوشده" }]} /></div>
           <input className="input" type="date" value={from} onChange={(e) => { setFrom(e.target.value); setPage(1); }} style={{ width: 135 }} />
-          <input className="input" type="date" value={to} onChange={(e) => { setTo(e.target.value); setPage(1); }} style={{ width: 135 }} />
-          {(q || status || from || to) && <button className="btn btn-sm btn-ghost" onClick={() => { setQ(""); setStatus(""); setFrom(""); setTo(""); setPage(1); }}><X size={13} /> پاک کردن</button>}
+          <input className="input" type="date" value={to} onChange={(e) => { setTo(e.target.value); setPage(1); }} style={{ width: 135 }} title="تا تاریخ" />
+          <div style={{ width: 150 }}><CurrencySelect value={currency} onChange={(v) => { setCurrency(v); setPage(1); }} currencies={currencies} includeAll /></div>
+          <div style={{ width: 190 }}><SearchSelect value={account} onChange={(v) => { setAccount(v); setPage(1); }} allowEmpty emptyLabel="همه حساب‌ها"
+            options={customers.map((c: any) => ({ value: c.uid, label: c.name_full || `${c.firstname || ""} ${c.lastname || ""}`.trim(), sub: c.account ? `#${c.account}` : "" }))} /></div>
+          <ColumnMenu labels={colLabels} hidden={cols.hidden} onToggle={cols.toggle} onReset={cols.reset} />
+          {(q || status || from || to || currency || account) && <button className="btn btn-sm btn-ghost" onClick={() => { setQ(""); setStatus(""); setFrom(""); setTo(""); setCurrency(""); setAccount(""); setPage(1); }}><X size={13} /> پاک کردن</button>}
         </div>
         {error && <ErrorBox error={error} onRetry={reload} />}
         {loading && !data ? <Loading /> : data ? (
           <>
-            <div className="table-wrap">
+            <ColumnHider scopeRef={tableScope} hidden={cols.hidden} />
+            <div className="table-wrap" ref={tableScope}>
               {data.rows.length ? (
                 <table className="tbl">
                   <thead>
                     <tr>
                       <th style={{ width: 42 }}>#</th>
-                      <th>تاریخ</th>
-                      <th>فرستنده</th>
-                      <th>گیرنده</th>
-                      <th>ولایت</th>
-                      <th>از حساب</th>
-                      <th>به حساب</th>
-                      <th>#Hawala</th>
-                      <th className="ltr">مبلغ</th>
-                      <th className="ltr">نرخ</th>
-                      <th className="ltr">مبلغ تبادله</th>
-                      <th className="ltr">کمیشن</th>
-                      <th className="ltr">کمیشن برد</th>
-                      <th>تفصیل</th>
-                      <th>سند</th>
-                      <th>اسناد</th>
-                      <th>Info</th>
-                      <th>وضعیت</th>
-                      <th>ثبت‌کننده</th>
+                      <SortTh label="تاریخ" col="hawala_date" sort={sorted.sort} onSort={sorted.toggle} />
+                      <SortTh label="فرستنده" col="sender_name" sort={sorted.sort} onSort={sorted.toggle} />
+                      <SortTh label="گیرنده" col="reciever_name" sort={sorted.sort} onSort={sorted.toggle} />
+                      <SortTh label="ولایت" col="province" sort={sorted.sort} onSort={sorted.toggle} />
+                      <SortTh label="از حساب" col="from_account_name" sort={sorted.sort} onSort={sorted.toggle} />
+                      <SortTh label="به حساب" col="to_account_name" sort={sorted.sort} onSort={sorted.toggle} />
+                      <SortTh label="#حواله" col="hawala_num" sort={sorted.sort} onSort={sorted.toggle} className="ltr" />
+                      <SortTh label="مبلغ" col="send_amount" sort={sorted.sort} onSort={sorted.toggle} className="ltr" />
+                      <SortTh label="نرخ" col="rate" sort={sorted.sort} onSort={sorted.toggle} className="ltr" />
+                      <SortTh label="مبلغ تبادله" col="recieved_amount" sort={sorted.sort} onSort={sorted.toggle} className="ltr" />
+                      <SortTh label="کمیشن" col="credit_commission" sort={sorted.sort} onSort={sorted.toggle} className="ltr" />
+                      <SortTh label="کمیشن برد" col="debit_commission" sort={sorted.sort} onSort={sorted.toggle} className="ltr" />
+                      <SortTh label="تفصیل" col="description" sort={sorted.sort} onSort={sorted.toggle} />
+                      <th>سند</th><th>اسناد</th><th>معلومات</th>
+                      <SortTh label="وضعیت" col="status" sort={sorted.sort} onSort={sorted.toggle} />
+                      <SortTh label="ثبت‌کننده" col="user_name" sort={sorted.sort} onSort={sorted.toggle} />
                       <th style={{ width: 124 }}>عملیات</th>
                     </tr>
                   </thead>
                   <tbody>
-                    {data.rows.map((h, i) => (
+                    {sorted.rows.map((h, i) => (
                       <tr key={h.uid}>
                         <td>{(page - 1) * 25 + i + 1}</td>
                         <td><DateText value={h.hawala_date} /></td>

@@ -314,6 +314,7 @@ export async function importSqlDump(
   const started = Date.now();
   const onProgress = options.onProgress;
   const errors: string[] = [];
+  const addError = (msg: string) => { if (errors.length < 40) errors.push(msg); };
   const unknownTables = new Set<string>();
   let importedRows = 0;
   let skipped = 0;
@@ -345,7 +346,7 @@ export async function importSqlDump(
     // پاک‌سازی کامل همهٔ جدول‌های سیستمی تا داده‌های نمونه با بکاپ قاطی نشوند
     for (const t of TABLES) {
       try { await run(`DELETE FROM "${t.name}"`); }
-      catch (e: any) { errors.push(`پاک‌سازی ${t.name}: ${String(e?.message || e).slice(0, 120)}`); }
+      catch (e: any) { addError(`پاک‌سازی ${t.name}: ${String(e?.message || e).slice(0, 120)}`); }
     }
     try { await run(`DELETE FROM sqlite_sequence`); } catch { /* optional */ }
   }
@@ -369,7 +370,7 @@ export async function importSqlDump(
       importedRows += pendingRows.length;
       rowsByTable.set(pendingTable, (rowsByTable.get(pendingTable) || 0) + pendingRows.length);
     } catch (e: any) {
-      errors.push(`${pendingTable}: ${String(e?.message || e).slice(0, 180)}`);
+      addError(`${pendingTable}: ${String(e?.message || e).slice(0, 180)}`);
     }
     pendingRows = [];
   };
@@ -380,17 +381,21 @@ export async function importSqlDump(
     const head = sql.slice(0, 80).toUpperCase();
     if (head.startsWith("INSERT") || head.startsWith("REPLACE")) {
       const m = sql.match(/^(?:INSERT|REPLACE)(?:\s+(?:OR\s+\w+))?(?:\s+IGNORE)?\s+INTO\s+(?:`([^`]+)`|"([^"]+)"|'([^']+)'|([A-Za-z0-9_$.]+))\s*(?:\(([^)]*)\))?\s*VALUES\s*/i);
-      if (!m) { skipped++; continue; }
+      if (!m) {
+        // هر دستور INSERT ناشناخته یک ریکارد بالقوه است؛ به‌جای نادیده گرفتن،
+        // وارد‌سازی را متوقف می‌کنیم تا هیچ ردیفی بی‌صدا از دست نرود.
+        throw new Error(`این خط از بکاپ خوانده نشد و برای جلوگیری از کم‌شدن ریکاردها وارد‌سازی متوقف شد: ${sql.replace(/\s+/g, " ").slice(0, 100)}`);
+      }
       const table = m[1] || m[2] || m[3] || m[4] || "";
       if (/^sqlite_/i.test(table)) { skipped++; continue; }
       currentTable = table;
       let cols: string[];
       if (m[5]) cols = m[5].split(",").map((c) => c.trim().replace(/[`"]/g, ""));
       else cols = dumpColumns.get(table) ?? (await tableColumns(table));
-      if (!cols.length) { skipped++; continue; }
+      if (!cols.length) { throw new Error(`${table}: ستون‌های INSERT مشخص نیست`); }
       const vpos = (m.index ?? 0) + m[0].length;
       const parsed = parseValues(sql, vpos);
-      if (!parsed.rows.length) { skipped++; continue; }
+      if (!parsed.rows.length) { throw new Error(`${table}: مقدارهای INSERT خوانده نشد`); }
       const defs = dumpDefs.get(table);
       if (defs) await ensureImportedTable(table, defs);
 
@@ -448,10 +453,10 @@ export async function importSqlDump(
         const row = await db().all<{ n: number }>(`SELECT COUNT(*) AS n FROM "${name}"`);
         const actual = Number(row[0]?.n ?? 0);
         if (actual < expected) {
-          errors.push(`${name}: فقط ${actual.toLocaleString("fa-AF")} از ${expected.toLocaleString("fa-AF")} ردیف ذخیره شد`);
+          addError(`${name}: فقط ${actual.toLocaleString("fa-AF")} از ${expected.toLocaleString("fa-AF")} ردیف ذخیره شد`);
         }
       } catch (e: any) {
-        errors.push(`${name}: راستی‌آزمایی ناموفق — ${String(e?.message || e).slice(0, 120)}`);
+        addError(`${name}: راستی‌آزمایی ناموفق — ${String(e?.message || e).slice(0, 120)}`);
       }
     }
   }
@@ -609,6 +614,7 @@ export async function importSqlStream(
   const started = Date.now();
   const onProgress = options.onProgress;
   const errors: string[] = [];
+  const addError = (msg: string) => { if (errors.length < 40) errors.push(msg); };
   const unknownTables = new Set<string>();
   let importedRows = 0;
   let skipped = 0;
@@ -624,7 +630,7 @@ export async function importSqlStream(
   if (options.replace) {
     for (const t of TABLES) {
       try { await run(`DELETE FROM "${t.name}"`); }
-      catch (e: any) { errors.push(`پاک‌سازی ${t.name}: ${String(e?.message || e).slice(0, 120)}`); }
+      catch (e: any) { addError(`پاک‌سازی ${t.name}: ${String(e?.message || e).slice(0, 120)}`); }
     }
     try { await run(`DELETE FROM sqlite_sequence`); } catch { /* optional */ }
   }
@@ -642,7 +648,7 @@ export async function importSqlStream(
       importedRows += pendingRows.length;
       rowsByTable.set(pendingTable, (rowsByTable.get(pendingTable) || 0) + pendingRows.length);
     } catch (e: any) {
-      errors.push(`${pendingTable}: ${String(e?.message || e).slice(0, 180)}`);
+      addError(`${pendingTable}: ${String(e?.message || e).slice(0, 180)}`);
     }
     pendingRows = [];
   };
@@ -651,17 +657,19 @@ export async function importSqlStream(
     const head = sql.slice(0, 80).toUpperCase();
     if (head.startsWith("INSERT") || head.startsWith("REPLACE")) {
       const m = sql.match(/^(?:INSERT|REPLACE)(?:\s+(?:OR\s+\w+))?(?:\s+IGNORE)?\s+INTO\s+(?:`([^`]+)`|"([^"]+)"|'([^']+)'|([A-Za-z0-9_$.]+))\s*(?:\(([^)]*)\))?\s*VALUES\s*/i);
-      if (!m) { skipped++; return; }
+      if (!m) {
+        throw new Error(`این خط از بکاپ خوانده نشد و برای جلوگیری از کم‌شدن ریکاردها وارد‌سازی متوقف شد: ${sql.replace(/\s+/g, " ").slice(0, 100)}`);
+      }
       const table = m[1] || m[2] || m[3] || m[4] || "";
       if (/^sqlite_/i.test(table)) { skipped++; return; }
       currentTable = table;
       let cols: string[];
       if (m[5]) cols = m[5].split(",").map((c) => c.trim().replace(/[`"]/g, ""));
       else cols = dumpColumns.get(table) ?? (await tableColumns(table));
-      if (!cols.length) { skipped++; return; }
+      if (!cols.length) { throw new Error(`${table}: ستون‌های INSERT مشخص نیست`); }
       const vpos = (m.index ?? 0) + m[0].length;
       const parsed = parseValues(sql, vpos);
-      if (!parsed.rows.length) { skipped++; return; }
+      if (!parsed.rows.length) { throw new Error(`${table}: مقدارهای INSERT خوانده نشد`); }
       const defs = dumpDefs.get(table);
       if (defs) await ensureImportedTable(table, defs);
       const normalized = parsed.rows.map((r) => {
@@ -714,9 +722,9 @@ export async function importSqlStream(
         try {
           const row = await db().all<{ n: number }>(`SELECT COUNT(*) AS n FROM "${name}"`);
           const actual = Number(row[0]?.n ?? 0);
-          if (actual < expected) errors.push(`${name}: فقط ${actual.toLocaleString("fa-AF")} از ${expected.toLocaleString("fa-AF")} ردیف ذخیره شد`);
+          if (actual < expected) addError(`${name}: فقط ${actual.toLocaleString("fa-AF")} از ${expected.toLocaleString("fa-AF")} ردیف ذخیره شد`);
         } catch (e: any) {
-          errors.push(`${name}: راستی‌آزمایی ناموفق — ${String(e?.message || e).slice(0, 120)}`);
+          addError(`${name}: راستی‌آزمایی ناموفق — ${String(e?.message || e).slice(0, 120)}`);
         }
       }
     }

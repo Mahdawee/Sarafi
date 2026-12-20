@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { Plus, ReceiptText, Trash2, Eye, Pencil, X, Filter, Download } from "lucide-react";
 import { useApp, loadCustomersForPicker } from "../state/app";
@@ -6,13 +6,14 @@ import { useAsync, useDebounced } from "../lib/hooks";
 import { journalList } from "../db/queries";
 import { createJournal, deleteByUid, round2, type JournalInput } from "../db/accounting";
 import {
-  Confirm, CustomerPicker, DateText, Empty, ErrorBox, Field, Loading, Modal, Money,
-  PageHead, Pagination, SearchInput, useToast,
+  Confirm, CurrencySelect, CustomerPicker, DateText, Empty, ErrorBox, Field, Loading, Modal, Money,
+  PageHead, Pagination, SearchInput, SearchSelect, useToast,
 } from "../components/ui";
+import { ColumnHider, ColumnMenu, SortTh, useColumnVisibility, useSortable } from "../components/DataTools";
 import { EntryEditModal } from "../components/EntryEdit";
 import { fmt, num } from "../lib/format";
 import { preferredCurrency } from "../lib/prefs";
-import { exportCsv } from "../lib/csv";
+import { exportCsv, exportExcel } from "../lib/csv";
 import { todaySql } from "../db/util";
 
 type Row = {
@@ -27,6 +28,7 @@ export default function Journal() {
   const dq = useDebounced(q);
   const [type, setType] = useState("");
   const [currency, setCurrency] = useState("");
+  const [account, setAccount] = useState("");
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
   const [page, setPage] = useState(1);
@@ -34,21 +36,25 @@ export default function Journal() {
   const [selected, setSelected] = useState<any>(null);
   const [deleting, setDeleting] = useState<any>(null);
   const [editing, setEditing] = useState<any>(null);
+  const tableScope = useRef<HTMLDivElement>(null);
+  const colLabels = ["#Sr", "تاریخ", "حساب", "جمع", "بنام", "شرح", "انجام"];
+  const cols = useColumnVisibility("journal");
 
   const { data: customers } = useAsync(() => loadCustomersForPicker(), [], {});
   const { data, loading, error, reload } = useAsync(
-    () => journalList({ q: dq, type, currency, from, to, page, pageSize: 25 }),
-    [dq, type, currency, from, to, page, revision]
+    () => journalList({ q: dq, type, currency, account, from, to, page, pageSize: 25 }),
+    [dq, type, currency, account, from, to, page, revision]
   );
+  const sorted = useSortable<any>(data?.rows || []);
 
   useEffect(() => { if (params.get("new") === "1") { setOpen(true); params.delete("new"); setParams(params, { replace: true }); } }, []);
 
   function close() { setOpen(false); }
 
-  async function exportAll() {
+  async function exportAll(format: "csv" | "xls" = "csv") {
     try {
-      const all = await journalList({ q: dq, type, currency, from, to, page: 1, pageSize: 100000 });
-      const p = await exportCsv(`journal-${new Date().toISOString().slice(0, 10)}`, [
+      const all = await journalList({ q: dq, type, currency, account, from, to, page: 1, pageSize: 100000 });
+      const p = await (format === "csv" ? exportCsv : exportExcel)(`journal-${new Date().toISOString().slice(0, 10)}`, [
         { key: "id", title: "شماره" },
         { key: "journal_date", title: "تاریخ" },
         { key: "account_name", title: "حساب" },
@@ -59,7 +65,7 @@ export default function Journal() {
         { key: "journal_type", title: "نوع سند" },
         { key: "description", title: "شرح" },
       ], all.rows);
-      if (p) toast.push(`${all.rows.length} سند خروجی گرفته شد`);
+      if (p) toast.push(`${all.rows.length} سند ${format === "csv" ? "CSV" : "Excel"} ذخیره شد`);
     } catch (e: any) { toast.push(String(e?.message || e), "error"); }
   }
 
@@ -79,7 +85,8 @@ export default function Journal() {
         desc="ثبت رسیدگی و بردگی حساب‌ها — دفتر ژورنال"
         actions={
           <>
-            <button className="btn" onClick={exportAll}><Download size={15} /> خروجی</button>
+            <button className="btn" onClick={() => exportAll("csv")}><Download size={15} /> CSV</button>
+            <button className="btn" onClick={() => exportAll("xls")}><Download size={15} /> Excel</button>
             <button className="btn btn-primary" onClick={() => setOpen(true)}><Plus size={16} /> سند جدید</button>
           </>
         }
@@ -90,10 +97,11 @@ export default function Journal() {
             <SearchInput value={q} onChange={(v) => { setQ(v); setPage(1); }} placeholder="وارد کنید" />
           </Field>
           <Field label="واحد پول">
-            <select className="select" value={currency} onChange={(e) => { setCurrency(e.target.value); setPage(1); }}>
-              <option value="">--انتخاب کنید--</option>
-              {currencies.map((c: any) => <option key={c.uid} value={c.uid}>{c.name}</option>)}
-            </select>
+            <CurrencySelect value={currency} onChange={(v) => { setCurrency(v); setPage(1); }} currencies={currencies} includeAll />
+          </Field>
+          <Field label="حساب / مشتری">
+            <SearchSelect value={account} onChange={(v) => { setAccount(v); setPage(1); }} allowEmpty emptyLabel="همه حساب‌ها"
+              options={(customers || []).map((c: any) => ({ value: c.uid, label: c.name_full || `${c.firstname || ""} ${c.lastname || ""}`.trim(), sub: c.account ? `#${c.account}` : "" }))} />
           </Field>
           <Field label="تایپ کنید">
             <select className="select" value={type} onChange={(e) => { setType(e.target.value); setPage(1); }}>
@@ -116,29 +124,33 @@ export default function Journal() {
             </select>
           </Field>
         </div>
-        <button className="ms-filter-btn" onClick={() => setPage(1)}>جستجو</button>
+        <div style={{ display: "flex", gap: 6, alignItems: "center" }}>
+          <ColumnMenu labels={colLabels} hidden={cols.hidden} onToggle={cols.toggle} onReset={cols.reset} />
+          <button className="ms-filter-btn" onClick={() => setPage(1)}>جستجو</button>
+        </div>
       </div>
 
       <div className="card ms-list-card">
         {error && <ErrorBox error={error} onRetry={reload} />}
         {loading && !data ? <Loading /> : data ? (
           <>
-            <div className="table-wrap">
+            <ColumnHider scopeRef={tableScope} hidden={cols.hidden} />
+            <div className="table-wrap" ref={tableScope}>
               {data.rows.length ? (
                 <table className="tbl">
                   <thead>
                     <tr>
                       <th style={{ width: 70 }}>#Sr</th>
-                      <th style={{ width: 120 }}>تاریخ</th>
-                      <th>حساب</th>
-                      <th className="ltr" style={{ width: 120 }}>جمع</th>
-                      <th className="ltr" style={{ width: 120 }}>بنام</th>
-                      <th>شرح</th>
+                      <SortTh label="تاریخ" col="journal_date" sort={sorted.sort} onSort={sorted.toggle} style={{ width: 120 }} />
+                      <SortTh label="حساب" col="account_name" sort={sorted.sort} onSort={sorted.toggle} />
+                      <SortTh label="جمع" col="recieved_amount" sort={sorted.sort} onSort={sorted.toggle} className="ltr" style={{ width: 120 }} />
+                      <SortTh label="بنام" col="paid_amount" sort={sorted.sort} onSort={sorted.toggle} className="ltr" style={{ width: 120 }} />
+                      <SortTh label="شرح" col="description" sort={sorted.sort} onSort={sorted.toggle} />
                       <th style={{ width: 112 }}>انجام</th>
                     </tr>
                   </thead>
                   <tbody>
-                    {data.rows.map((j, i) => {
+                    {sorted.rows.map((j, i) => {
                       const credit = j.transaction_type === "credit";
                       const ccyName = j.ccy_name || (credit ? j.recieved_currency : j.paid_currency) || "";
                       const time = (j.created_at || "").slice(11, 19);

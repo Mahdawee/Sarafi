@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Loader2 } from "lucide-react";
 import { createExchange, createJournal, createTransactions, deleteByUid } from "../db/accounting";
-import { CustomerPicker, Field, Modal, useToast } from "./ui";
+import { CustomerPicker, Field, Modal, SearchSelect, useToast } from "./ui";
 import { num } from "../lib/format";
 
 /** ویرایش اسناد ژورنال، تبادله و انتقالات با بازسازی امن قیدها. */
@@ -17,6 +17,7 @@ export function EntryEditModal({
   onSaved: () => void;
 }) {
   const toast = useToast();
+  const ccyOptions = currencies.map((c: any) => ({ value: c.uid, label: c.name, sub: c.symbol }));
   const [busy, setBusy] = useState(false);
   const [f, setF] = useState<any>({});
   const set = (k: string, v: any) => setF((x: any) => ({ ...x, [k]: v }));
@@ -153,7 +154,7 @@ export function EntryEditModal({
               <Field label="به حساب"><CustomerPicker customers={customers} value={f.toAccount} onChange={(v) => set("toAccount", v)} allowEmpty={false} /></Field>
             </div>
             <div className="entry-grid entry-grid-4" style={{ marginTop: 10 }}>
-              <Field label="ارز"><select className="select" value={f.currency} onChange={(e) => set("currency", e.target.value)}>{currencies.map((c: any) => <option key={c.uid} value={c.uid}>{c.name}</option>)}</select></Field>
+              <Field label="ارز"><SearchSelect value={f.currency} onChange={(v) => set("currency", v)} options={ccyOptions} /></Field>
               <Field label="مبلغ"><input className="input ltr" value={f.amount} onChange={(e) => set("amount", e.target.value)} /></Field>
               <Field label="کمیشن مبدأ"><input className="input ltr" value={f.fromCommission} onChange={(e) => set("fromCommission", e.target.value)} /></Field>
               <Field label="کمیشن مقصد"><input className="input ltr" value={f.toCommission} onChange={(e) => set("toCommission", e.target.value)} /></Field>
@@ -164,9 +165,9 @@ export function EntryEditModal({
         {kind === "exchange" && (
           <>
             <div className="entry-grid entry-grid-4" style={{ marginTop: 10 }}>
-              <Field label="ارز خرید"><select className="select" value={f.purchaseCurrency} onChange={(e) => set("purchaseCurrency", e.target.value)}>{currencies.map((c: any) => <option key={c.uid} value={c.uid}>{c.name}</option>)}</select></Field>
+              <Field label="ارز خرید"><SearchSelect value={f.purchaseCurrency} onChange={(v) => set("purchaseCurrency", v)} options={ccyOptions} /></Field>
               <Field label="مبلغ خرید"><input className="input ltr" value={f.purchaseAmount} onChange={(e) => set("purchaseAmount", e.target.value)} /></Field>
-              <Field label="ارز فروش"><select className="select" value={f.saleCurrency} onChange={(e) => set("saleCurrency", e.target.value)}>{currencies.map((c: any) => <option key={c.uid} value={c.uid}>{c.name}</option>)}</select></Field>
+              <Field label="ارز فروش"><SearchSelect value={f.saleCurrency} onChange={(v) => set("saleCurrency", v)} options={ccyOptions} /></Field>
               <Field label="مبلغ فروش"><input className="input ltr" value={f.saleAmount} onChange={(e) => set("saleAmount", e.target.value)} /></Field>
             </div>
             <div className="entry-grid entry-grid-4" style={{ marginTop: 10 }}>
@@ -188,15 +189,15 @@ export function EntryEditModal({
             </div>
             {!isExchangeJournal ? (
               <div className="entry-grid" style={{ marginTop: 10 }}>
-                <Field label="ارز"><select className="select" value={f.currency} onChange={(e) => set("currency", e.target.value)}>{currencies.map((c: any) => <option key={c.uid} value={c.uid}>{c.name}</option>)}</select></Field>
+                <Field label="ارز"><SearchSelect value={f.currency} onChange={(v) => set("currency", v)} options={ccyOptions} /></Field>
                 <Field label="مبلغ"><input className="input ltr" value={f.amount} onChange={(e) => set("amount", e.target.value)} /></Field>
               </div>
             ) : (
               <>
                 <div className="entry-grid entry-grid-4" style={{ marginTop: 10 }}>
-                  <Field label="ارز برد"><select className="select" value={f.paidCurrency} onChange={(e) => set("paidCurrency", e.target.value)}>{currencies.map((c: any) => <option key={c.uid} value={c.uid}>{c.name}</option>)}</select></Field>
+                  <Field label="ارز برد"><SearchSelect value={f.paidCurrency} onChange={(v) => set("paidCurrency", v)} options={ccyOptions} /></Field>
                   <Field label="مبلغ برد"><input className="input ltr" value={f.paidAmount} onChange={(e) => set("paidAmount", e.target.value)} /></Field>
-                  <Field label="ارز رسید"><select className="select" value={f.recCurrency} onChange={(e) => set("recCurrency", e.target.value)}>{currencies.map((c: any) => <option key={c.uid} value={c.uid}>{c.name}</option>)}</select></Field>
+                  <Field label="ارز رسید"><SearchSelect value={f.recCurrency} onChange={(v) => set("recCurrency", v)} options={ccyOptions} /></Field>
                   <Field label="مبلغ رسید"><input className="input ltr" value={f.recAmount} onChange={(e) => set("recAmount", e.target.value)} /></Field>
                 </div>
                 <div className="entry-grid" style={{ marginTop: 10 }}>
