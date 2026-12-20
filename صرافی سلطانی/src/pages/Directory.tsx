@@ -5,12 +5,12 @@ import { useApp } from "../state/app";
 import { useAsync } from "../lib/hooks";
 import { all, run } from "../db/database";
 import { insertRow, nowSql, uid, updateRow } from "../db/util";
-import { Confirm, CustomerPicker, Empty, Field, Loading, Modal, PageHead, useToast } from "../components/ui";
+import { Confirm, CustomerPicker, DateText, Empty, Field, Loading, Modal, PageHead, useToast } from "../components/ui";
 import { ColumnHider, ColumnMenu, ExportTools, SortTh, useColumnVisibility, useSortable } from "../components/DataTools";
 
 type Cfg = {
   table: string; title: string; addTitle: string; prefix: string;
-  columns: { key: string; label: string; type?: "customer" | "currency" | "file"; money?: boolean }[];
+  columns: { key: string; label: string; type?: "customer" | "currency" | "file" | "date"; money?: boolean }[];
   fields: { key: string; label: string; type?: "customer" | "currency" | "file"; ltr?: boolean }[];
 };
 
@@ -45,7 +45,7 @@ function configs(): Record<string, Cfg> {
     table: "channels", title: "لیست چینل های حوالجات", addTitle: "ایجاد چینل جدید", prefix: "CHN",
     columns: [
       { key: "name", label: "نام چینل" }, { key: "account_name", label: "صورت حساب چینل" },
-      { key: "created_at", label: "تاریخ ایجاد شده" },
+      { key: "created_at", label: "تاریخ ایجاد شده", type: "date" },
     ],
     fields: [
       { key: "name", label: "نام" }, { key: "account", label: "مشتری", type: "customer" },
@@ -180,7 +180,7 @@ export default function Directory() {
                       <td>{i + 1}</td>
                       {cfg.columns.map((c) => (
                         <td key={c.key} className={c.money ? "ltr" : ""}>
-                          {c.key === "account_name" ? (r.account_name || nameOf(r.account)) : (r[c.key] ?? "—")}
+                          {c.type === "date" ? <DateText value={r[c.key]} /> : c.key === "account_name" ? (r.account_name || nameOf(r.account)) : (r[c.key] ?? "—")}
                         </td>
                       ))}
                       <td>{r.user_name || "—"}</td>

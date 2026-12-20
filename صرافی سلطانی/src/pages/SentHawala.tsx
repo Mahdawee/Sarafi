@@ -444,7 +444,7 @@ function SentModal({ open, onClose, currencies, customers, company, onSaved }: {
             <tbody>
               {queue.map((r, i) => (
                 <tr key={i}>
-                  <td className="ltr">{r.date}</td>
+                  <td><DateText value={r.date} /></td>
                   <td className="ltr">{r.hawalaNum}</td>
                   <td>{r.sender}</td>
                   <td>{r.receiver}</td>

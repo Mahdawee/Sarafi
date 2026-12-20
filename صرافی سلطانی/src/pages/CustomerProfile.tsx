@@ -18,7 +18,7 @@ import {
 import { fmt, num } from "../lib/format";
 import { exportCsv, exportExcel } from "../lib/csv";
 import { ColumnHider, ColumnMenu, SortTh, useColumnVisibility, useSortable } from "../components/DataTools";
-import { todayJalali } from "../lib/jalali";
+import { formatCalendarTime, todayJalali } from "../lib/jalali";
 import { todaySql } from "../db/util";
 
 function typeLabels(): Record<string, string> {
@@ -254,13 +254,13 @@ export default function CustomerProfile() {
                     </thead>
                     <tbody>
                       {sortedRows.rows.map((r, index) => {
-                        const time = String(r.sorting_date_time || "").match(/(\d{2}:\d{2}:\d{2})/)?.[1];
+                        const time = r.sorting_date_time ? formatCalendarTime(r.sorting_date_time) : "";
                         return (
                           <tr key={r.uid + r.id}>
                             <td className="stmt-idx">{index + 1}</td>
                             <td className="stmt-date">
-                              <b dir="ltr">{String(r.statement_date || "").replace(/-/g, "/")}</b>
-                              {time && <i className="time-pill" dir="ltr">در {time}</i>}
+                              <b><DateText value={r.statement_date} /></b>
+                              {time && <i className="time-pill">در {time}</i>}
                             </td>
                             <td className="stmt-desc">
                               <b>{r.module_name || "—"}</b>

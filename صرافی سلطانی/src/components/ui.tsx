@@ -249,7 +249,14 @@ export function DatePicker({
         <div ref={panelRef} className="date-panel" style={box} role="dialog" aria-label={t("انتخاب تاریخ")}>
           <div className="date-head">
             <button type="button" className="date-nav" onClick={() => shift(-1)} aria-label={t("ماه قبل")}><ChevronRight size={15} /></button>
-            <div className="date-title"><b>{t(months[view.m - 1])}</b><span>{numText(view.y)}</span></div>
+            <div className="date-title"><b>{t(months[view.m - 1])}</b>
+              <select className="date-year" value={view.y} aria-label={t("سال")}
+                onChange={(e) => setView((v) => ({ ...v, y: Number(e.target.value) }))}>
+                {Array.from({ length: 41 }, (_, i) => view.y - 20 + i).map((y) => (
+                  <option key={y} value={y}>{numText(y)}</option>
+                ))}
+              </select>
+            </div>
             <button type="button" className="date-nav" onClick={() => shift(1)} aria-label={t("ماه بعد")}><ChevronLeft size={15} /></button>
           </div>
           <div className="date-week">{WEEK_DAYS_SAT.map((d) => <span key={d}>{t(d)}</span>)}</div>

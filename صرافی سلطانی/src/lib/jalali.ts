@@ -1,5 +1,6 @@
 /** تبدیل تاریخ میلادی ↔ هجری شمسی (الگوریتم استاندارد، بدون وابستگی) */
 import { faDigits, persianDigitsEnabled } from "./format";
+import { t } from "../i18n/runtime";
 
 const breaks = [-61, 9, 38, 199, 426, 686, 756, 818, 1111, 1181, 1210, 1635, 2060, 2097, 2192, 2262, 2324, 2394, 2456, 3178];
 
@@ -285,7 +286,7 @@ export function isoToCalendar(iso: string | null | undefined): CalendarParts | n
 
 function formatTime(hh: number, mm: number): string {
   if (DISPLAY.clock === "12") {
-    const suffix = hh < 12 ? "ق.ظ" : "ب.ظ";
+    const suffix = t(hh < 12 ? "ق.ظ" : "ب.ظ");
     const h = hh % 12 === 0 ? 12 : hh % 12;
     return withDigits(`${h}:${pad2(mm)} ${suffix}`);
   }

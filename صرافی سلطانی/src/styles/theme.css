@@ -1598,6 +1598,8 @@ html[data-theme="contrast-legacy"] .drop-empty { color: var(--muted-2); }
   box-shadow: 0 26px 70px -24px rgba(17, 19, 24, .45); animation: pop .15s ease;
 }
 .date-head { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+.date-year { border: 0; background: transparent; color: var(--muted); font: inherit; font-size: 11px; font-weight: 700; padding: 2px 2px; cursor: pointer; outline: none; }
+.date-year:hover { color: var(--ink); }
 .date-title { flex: 1; text-align: center; line-height: 1.35; }
 .date-title b { display: block; font-size: 13px; color: var(--ink); }
 .date-title span { display: block; font-size: 10px; color: var(--muted); letter-spacing: .5px; }

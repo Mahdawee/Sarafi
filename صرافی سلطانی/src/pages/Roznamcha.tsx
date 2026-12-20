@@ -8,7 +8,7 @@ import { all } from "../db/database";
 import { DatePicker, DateText, Empty, Loading, PageHead, SearchInput } from "../components/ui";
 import { fmt, num } from "../lib/format";
 import { todaySql } from "../db/util";
-import { toJalaliLong } from "../lib/jalali";
+import { formatCalendarTime, toJalaliLong } from "../lib/jalali";
 
 interface Entry {
   key: string; time: string; module: string; description: string;
@@ -185,7 +185,7 @@ export default function Roznamcha() {
               <tbody>
                 {filtered.map((e) => (
                   <tr key={e.key}>
-                    <td style={{ fontSize: 10, color: "var(--muted-2)" }} dir="ltr">{String(e.time || "").slice(11, 16)}</td>
+                    <td style={{ fontSize: 10, color: "var(--muted-2)" }}>{formatCalendarTime(e.time)}</td>
                     <td><span className={`chip ${e.module === "ژورنال" ? "blue" : e.module === "ارسالی" ? "violet" : e.module === "دریافتی" ? "green" : e.module === "تبادله" ? "gold" : "gray"}`}>{e.module}</span></td>
                     <td style={{ fontSize: 11.5 }}>{e.description}</td>
                     <td style={{ fontSize: 11 }}>{e.debitAccount || "—"}</td>

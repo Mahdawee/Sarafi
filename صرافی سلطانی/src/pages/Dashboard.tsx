@@ -6,6 +6,7 @@ import { useAsync } from "../lib/hooks";
 import { dashboardData } from "../db/queries";
 import { ErrorBox, Loading } from "../components/ui";
 import { fmt, faDigits } from "../lib/format";
+import { formatCalendarDate } from "../lib/jalali";
 
 export default function Dashboard() {
   const { user, revision, currencies, branchName } = useApp();
@@ -142,7 +143,7 @@ export default function Dashboard() {
                       <span className={`ms-dot ${String(a.type || "").toLowerCase().includes("rec") ? "green" : "blue"}`} />
                       <b>{a.title || a.description || t("فعالیت")}</b>
                     </div>
-                    <div className="ms-activity-meta">{a.created_at || ""} · {a.user_name || user?.name || ""}</div>
+                    <div className="ms-activity-meta">{a.created_at ? formatCalendarDate(a.created_at, { withTime: true }) : ""} · {a.user_name || user?.name || ""}</div>
                   </div>
                 ))}
                 {!(data.activity ?? []).length && <div className="ms-activity-empty">هنوز فعالیتی ثبت نشده است.</div>}
