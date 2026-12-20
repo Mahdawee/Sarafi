@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { AlertTriangle, ArrowDownUp, Calculator, Plus, Trash2, Eye } from "lucide-react";
+import { AlertTriangle, ArrowDownUp, Calculator, Pencil, Plus, Trash2, Eye } from "lucide-react";
 import { useApp, loadCustomersForPicker } from "../state/app";
 import { useAsync, useDebounced } from "../lib/hooks";
 import { all, scalar } from "../db/database";
@@ -9,7 +9,9 @@ import {
   Confirm, CustomerPicker, DateText, Empty, ErrorBox, Field, Loading, Modal, PageHead,
   Pagination, SearchInput, useToast,
 } from "../components/ui";
+import { EntryEditModal } from "../components/EntryEdit";
 import { fmt, num } from "../lib/format";
+import { preferredCurrency } from "../lib/prefs";
 import { todaySql } from "../db/util";
 
 function typeLabels(): Record<string, string> {
@@ -32,6 +34,7 @@ export default function Exchange() {
   const [open, setOpen] = useState(params.get("new") === "1");
   const [selected, setSelected] = useState<any>(null);
   const [deleting, setDeleting] = useState<any>(null);
+  const [editing, setEditing] = useState<any>(null);
   const [customers, setCustomers] = useState<any[]>([]);
   const [total, setTotal] = useState(0);
   const pageSize = 25;
@@ -103,7 +106,7 @@ export default function Exchange() {
                       <th>سند</th>
                       <th>تفصیل</th>
                       <th>به ذریعه</th>
-                      <th style={{ width: 58 }}>عملیات</th>
+                      <th style={{ width: 88 }}>عملیات</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -127,6 +130,7 @@ export default function Exchange() {
                         <td>
                           <div className="tbl-act">
                             <button className="act" title="مشاهده" onClick={() => setSelected(e)}><Eye /></button>
+                            <button className="act act-view" title="ویرایش" onClick={() => setEditing(e)}><Pencil /></button>
                             <button className="act danger" title="حذف" onClick={() => setDeleting(e)}><Trash2 /></button>
                           </div>
                         </td>
@@ -161,6 +165,8 @@ export default function Exchange() {
         )}
       </Modal>
 
+      <EntryEditModal open={!!editing} kind="exchange" row={editing} currencies={currencies} customers={customers}
+        onClose={() => setEditing(null)} onSaved={() => { reload(); refresh(); }} />
       <Confirm open={!!deleting} onClose={() => setDeleting(null)} onConfirm={remove}
         text="این تبادله و قیدهای حساب مرتبط با آن حذف شوند؟" />
     </>
@@ -179,7 +185,7 @@ function ExchangeModal({ open, onClose, currencies, customers, company, onSaved 
   const [f, setF] = useState<any>({
     date: todaySql(), exchangeType: "account_exchange", salePurchase: "purchase",
     purchaseAccount: "", saleAccount: "",
-    purchaseCurrency: currencies.find((c) => c.is_high)?.uid || "",
+    purchaseCurrency: preferredCurrency(currencies),
     saleCurrency: currencies.find((c) => c.is_afghani)?.uid || currencies[1]?.uid || "",
     purchaseAmount: "", saleAmount: "", rate: "", description: "", formula: "multiply", profitLoss: "",
   });

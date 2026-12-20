@@ -5,7 +5,6 @@ import {
   Loader2, Search, X, XCircle,
 } from "lucide-react";
 import { toJalali } from "../lib/jalali";
-import { initials, colorFor } from "../lib/format";
 import { t } from "../i18n/runtime";
 
 /* ------------------------------------------------------------------ */
@@ -140,7 +139,6 @@ export function DateText({ value, long = false, withTime = false }: { value?: st
 export function UserCell({ name, sub }: { name: string; sub?: string }) {
   return (
     <div className="cust-cell">
-      <span className="avatar-sm" style={{ background: colorFor(name || "?") }}>{initials(name)}</span>
       <div style={{ minWidth: 0 }}>
         <b>{name || "—"}</b>
         {sub && <span>{sub}</span>}
@@ -319,22 +317,19 @@ export function CustomerPicker({
       />
       {open && box && createPortal(
         <div className="drop-panel" style={{ ...box }} onMouseDown={(e) => e.preventDefault()}>
-          {allowEmpty && <div className="cust-cell" onMouseDown={() => { onChange(""); setOpen(false); }}>
-            <span className="avatar-sm" style={{ background: "var(--muted-2)" }}>—</span>
+          {allowEmpty && <div className="cust-cell drop-row" onMouseDown={() => { onChange(""); setOpen(false); }}>
+            <span className="select2-acc">—</span>
             <b>بدون حساب / نقد</b>
           </div>}
           {filtered.map((c) => {
             const name = c.name_full || `${c.firstname ?? ""} ${c.lastname ?? ""}`.trim();
             return (
-              <div key={c.uid} className="cust-cell"
+              <div key={c.uid} className="cust-cell drop-row"
                 onMouseDown={() => { onChange(c.uid, c); setOpen(false); }}>
-                <span className="avatar-sm" style={{ background: colorFor(name) }}>{initials(name)}</span>
-                <div style={{ minWidth: 0, display: "flex", alignItems: "center", gap: 8 }}>
-                  {c.account != null && c.account !== "" && <span className="select2-acc" dir="ltr">{c.account}</span>}
-                  <div style={{ minWidth: 0 }}>
-                    <b>{name || "(بی‌نام)"}</b>
-                    <span>{c.type_label || c.type || "مشتری"}</span>
-                  </div>
+                <span className="select2-acc" dir="ltr">{c.account != null && c.account !== "" ? c.account : "—"}</span>
+                <div style={{ minWidth: 0 }}>
+                  <b>{name || "(بی‌نام)"}</b>
+                  <span>{c.type_label || c.type || "مشتری"}</span>
                 </div>
               </div>
             );
@@ -354,14 +349,19 @@ export function Logo({ size = 40 }: { size?: number }) {
   return (
     <svg width={size} height={size} viewBox="0 0 64 64" fill="none" aria-hidden="true">
       <defs>
-        <linearGradient id="soltani-logo" x1="8" y1="4" x2="58" y2="62" gradientUnits="userSpaceOnUse">
-          <stop stopColor="#6366F1" />
-          <stop offset="1" stopColor="#4338CA" />
+        <linearGradient id="soltani-logo-ink" x1="18" y1="14" x2="48" y2="52" gradientUnits="userSpaceOnUse">
+          <stop stopColor="#2A2F3A" />
+          <stop offset="1" stopColor="#111318" />
+        </linearGradient>
+        <linearGradient id="soltani-logo-accent" x1="38" y1="14" x2="54" y2="34" gradientUnits="userSpaceOnUse">
+          <stop stopColor="#818CF8" />
+          <stop offset="1" stopColor="#4F46E5" />
         </linearGradient>
       </defs>
-      <rect width="64" height="64" rx="17" fill="url(#soltani-logo)" />
-      <path d="M41 22.5c0-4.6-4-7.7-9-7.7s-9 3.1-9 7.7 4 6.6 9 7.8 9 3.2 9 7.9-4 7.8-9 7.8-9-3.1-9-7.8" stroke="#ffffff" strokeWidth="4.2" strokeLinecap="round" strokeLinejoin="round" />
-      <circle cx="41.5" cy="44" r="2.4" fill="#C7D2FE" />
+      <rect width="64" height="64" rx="17" fill="#FCFBF8" />
+      <rect x="0.75" y="0.75" width="62.5" height="62.5" rx="16.25" stroke="#E7E3DA" strokeWidth="1.5" />
+      <path d="M40.5 23.2c0-4.1-3.7-6.9-8.2-6.9-4.6 0-8.2 2.8-8.2 6.9 0 4.2 3.7 5.9 8.2 7 4.6 1.1 8.2 2.9 8.2 7.1 0 4.2-3.7 7-8.2 7-4.6 0-8.2-2.8-8.2-7" stroke="url(#soltani-logo-ink)" strokeWidth="3.8" strokeLinecap="round" strokeLinejoin="round" />
+      <circle cx="45.5" cy="20.5" r="4.2" fill="url(#soltani-logo-accent)" />
     </svg>
   );
 }

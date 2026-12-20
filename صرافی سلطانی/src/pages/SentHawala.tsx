@@ -1,15 +1,17 @@
 import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { ArrowUpFromLine, Eye, Plus, Send, Trash2, X } from "lucide-react";
+import { ArrowUpFromLine, Eye, Pencil, Plus, Send, Trash2, X, XCircle } from "lucide-react";
 import { useApp, loadCustomersForPicker } from "../state/app";
 import { useAsync, useDebounced } from "../lib/hooks";
 import { hawalaList } from "../db/queries";
-import { createSentHawala, deleteByUid, nextNumber, round2 } from "../db/accounting";
+import { cancelSentHawala, createSentHawala, deleteByUid, nextNumber, round2 } from "../db/accounting";
 import {
   Confirm, CustomerPicker, DateText, Empty, ErrorBox, Field, Loading, Modal, PageHead,
   Pagination, SearchInput, useToast,
 } from "../components/ui";
+import { HawalaEditModal } from "../components/HawalaEdit";
 import { fmt, num } from "../lib/format";
+import { preferredCurrency } from "../lib/prefs";
 import { todaySql } from "../db/util";
 
 export default function SentHawala() {
@@ -25,6 +27,8 @@ export default function SentHawala() {
   const [open, setOpen] = useState(params.get("new") === "1");
   const [selected, setSelected] = useState<any>(null);
   const [deleting, setDeleting] = useState<any>(null);
+  const [cancelling, setCancelling] = useState<any>(null);
+  const [editing, setEditing] = useState<any>(null);
   const [customers, setCustomers] = useState<any[]>([]);
 
   useEffect(() => { loadCustomersForPicker().then(setCustomers); }, [revision]);
@@ -45,6 +49,15 @@ export default function SentHawala() {
     if (!deleting) return;
     try { await deleteByUid("Sent Hawala", deleting.uid); toast.push("حواله حذف شد"); setDeleting(null); reload(); refresh(); }
     catch (e: any) { toast.push(String(e?.message || e), "error"); }
+  }
+
+  async function cancel() {
+    if (!cancelling) return;
+    try {
+      await cancelSentHawala(cancelling.uid);
+      toast.push("حواله لغو شد و قیدهای آن برداشته شد");
+      setCancelling(null); setSelected(null); reload(); refresh();
+    } catch (e: any) { toast.push(String(e?.message || e), "error"); }
   }
 
   return (
@@ -92,7 +105,7 @@ export default function SentHawala() {
                       <th>Info</th>
                       <th>وضعیت</th>
                       <th>ثبت‌کننده</th>
-                      <th style={{ width: 58 }}>عملیات</th>
+                      <th style={{ width: 92 }}>عملیات</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -124,6 +137,8 @@ export default function SentHawala() {
                         <td>
                           <div className="tbl-act">
                             <button className="act" title="مشاهده" onClick={() => setSelected(h)}><Eye /></button>
+                            {h.status !== "cancelled" && <button className="act act-view" title="ویرایش" onClick={() => setEditing(h)}><Pencil /></button>}
+                            {h.status !== "cancelled" && <button className="act" title="لغو حواله" onClick={() => setCancelling(h)}><XCircle /></button>}
                             <button className="act danger" title="حذف" onClick={() => setDeleting(h)}><Trash2 /></button>
                           </div>
                         </td>
@@ -153,7 +168,12 @@ export default function SentHawala() {
         company={company} onSaved={() => { reload(); refresh(); }} />
 
       <Modal open={!!selected} onClose={() => setSelected(null)} title="جزئیات حوالهٔ ارسالی" sub={selected?.uid}
-        footer={<><button className="btn btn-danger" onClick={() => { setDeleting(selected); setSelected(null); }}><Trash2 size={14} /> حذف</button><button className="btn" onClick={() => setSelected(null)}>بستن</button></>}>
+        footer={<>
+          {selected?.status !== "cancelled" && <button className="btn btn-primary" onClick={() => { setEditing(selected); setSelected(null); }}><Pencil size={14} /> ویرایش</button>}
+          {selected?.status !== "cancelled" && <button className="btn" onClick={() => { setCancelling(selected); setSelected(null); }}><XCircle size={14} /> لغو</button>}
+          <button className="btn btn-danger" onClick={() => { setDeleting(selected); setSelected(null); }}><Trash2 size={14} /> حذف</button>
+          <button className="btn" onClick={() => setSelected(null)}>بستن</button>
+        </>}>
         {selected && (
           <div className="kv">
             <dt>نمبر حواله</dt><dd dir="ltr">{selected.hawala_num}</dd>
@@ -176,6 +196,11 @@ export default function SentHawala() {
 
       <Confirm open={!!deleting} onClose={() => setDeleting(null)} onConfirm={remove}
         text={<>حوالهٔ نمبر <b>{deleting?.hawala_num}</b> و همهٔ قیدهای استیتمنت آن حذف شود؟</>} />
+      <Confirm open={!!cancelling} onClose={() => setCancelling(null)} onConfirm={cancel} confirmText="لغو حواله"
+        title="لغو حوالهٔ ارسالی"
+        text={<>حوالهٔ <b>{cancelling?.hawala_num}</b> لغو شود؟ قیدهای استیتمنت آن برداشته می‌شوند اما سابقهٔ حواله باقی می‌ماند.</>} />
+      <HawalaEditModal open={!!editing} kind="sent" row={editing} currencies={currencies} customers={customers}
+        company={company} onClose={() => setEditing(null)} onSaved={() => { reload(); refresh(); }} />
     </>
   );
 }
@@ -187,7 +212,7 @@ function SentModal({ open, onClose, currencies, customers, company, onSaved }: {
   const [busy, setBusy] = useState(false);
   const [showInfo, setShowInfo] = useState(false);
   const [queue, setQueue] = useState<any[]>([]);
-  const defaultCcy = currencies.find((c) => c.is_high)?.uid || currencies[0]?.uid || "";
+  const defaultCcy = preferredCurrency(currencies);
   const blank = () => ({
     date: todaySql(), hawalaType: "sent_hawala_cash", hawalaIsRate: "simple",
     fromAccount: "", toAccount: "", hawalaNum: "", sender: "", receiver: "",

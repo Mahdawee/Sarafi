@@ -3,7 +3,7 @@ import initSqlJs from "sql.js";
 import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { installAdapter, scalar, type RunResult, type SqlAdapter, type SqlValue } from "../src/db/database";
-import { importSqlDump } from "../src/db/sql-import";
+import { importSqlDump, importSqlFile } from "../src/db/sql-import";
 import { buildSqlDump } from "../src/db/export";
 
 class NodeAdapter implements SqlAdapter {
@@ -50,5 +50,16 @@ describe.skipIf(!existsSync(dump))("بکاپ کامل Mastersoft", () => {
     const again = await importSqlDump(text, { replace: true });
     expect(again.errors).toEqual([]);
     expect(Number(await scalar(`SELECT COUNT(*) FROM customers`))).toBeGreaterThan(0);
+  }, 180000);
+
+  it("همان بکاپ از مسیر فایل/جریان رابط کاربری هم بدون نقص وارد می‌شود", async () => {
+    const SQL = await initSqlJs();
+    await installAdapter(new NodeAdapter(new SQL.Database()));
+    const file = new File([new Uint8Array(readFileSync(dump))], "mastersoft.sql", { type: "text/plain" });
+    const res = await importSqlFile(file, { replace: true });
+    expect(res.errors).toEqual([]);
+    expect(res.rows).toBeGreaterThan(1000);
+    expect(Number(await scalar(`SELECT COUNT(*) FROM customers`))).toBeGreaterThan(0);
+    expect(Number(await scalar(`SELECT COUNT(*) FROM statement`))).toBeGreaterThan(0);
   }, 180000);
 });

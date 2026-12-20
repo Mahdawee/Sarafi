@@ -9,6 +9,7 @@ import {
   Pagination, SearchInput, useToast,
 } from "../components/ui";
 import { fmt, num } from "../lib/format";
+import { preferredCurrency } from "../lib/prefs";
 import { todaySql } from "../db/util";
 
 export default function Cheques() {
@@ -116,7 +117,7 @@ export default function Cheques() {
 function ChequeModal({ open, onClose, currencies, customers, onSaved }: any) {
   const toast = useToast();
   const [busy, setBusy] = useState(false);
-  const [f, setF] = useState<any>({ date: todaySql(), num: "", account: "", currency: currencies[0]?.uid || "", amount: "", description: "", status: "pending", img: "", });
+  const [f, setF] = useState<any>({ date: todaySql(), num: "", account: "", currency: preferredCurrency(currencies), amount: "", description: "", status: "pending", img: "", });
   const set = (k: string, v: any) => setF((x: any) => ({ ...x, [k]: v }));
   useEffect(() => { if (open) setF((x: any) => ({ ...x, date: todaySql(), num: "", account: "", amount: "", description: "", img: "" })); }, [open]);
 

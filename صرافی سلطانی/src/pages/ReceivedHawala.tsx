@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { ArrowDownToLine, CheckCircle2, Eye, Plus, Send, Trash2, Upload, X, XCircle } from "lucide-react";
+import { ArrowDownToLine, CheckCircle2, Eye, Pencil, Plus, Send, Trash2, Upload, X, XCircle } from "lucide-react";
 import { useApp, loadCustomersForPicker } from "../state/app";
 import { useAsync, useDebounced } from "../lib/hooks";
 import { hawalaList } from "../db/queries";
@@ -9,7 +9,9 @@ import {
   Confirm, CustomerPicker, DateText, Empty, ErrorBox, Field, Loading, Modal, PageHead,
   Pagination, SearchInput, useToast,
 } from "../components/ui";
+import { HawalaEditModal } from "../components/HawalaEdit";
 import { fmt, num } from "../lib/format";
+import { preferredCurrency } from "../lib/prefs";
 import { todaySql } from "../db/util";
 
 export default function ReceivedHawala() {
@@ -27,6 +29,7 @@ export default function ReceivedHawala() {
   const [deleting, setDeleting] = useState<any>(null);
   const [passing, setPassing] = useState<any>(null);
   const [cancelling, setCancelling] = useState<any>(null);
+  const [editing, setEditing] = useState<any>(null);
   const [customers, setCustomers] = useState<any[]>([]);
 
   useEffect(() => { loadCustomersForPicker().then(setCustomers); }, [revision]);
@@ -140,6 +143,7 @@ export default function ReceivedHawala() {
                           <div className="tbl-act">
                             <button className="act" title="جزئیات" onClick={() => setSelected(h)}><Eye /></button>
                             {h.status === "pending" && h.cancelled !== "yes" && <button className="act" title="پاس به حساب" onClick={() => setPassing(h)}><CheckCircle2 /></button>}
+                            {h.cancelled !== "yes" && <button className="act act-view" title="ویرایش" onClick={() => setEditing(h)}><Pencil /></button>}
                             <button className="act danger" title="حذف" onClick={() => setDeleting(h)}><Trash2 /></button>
                           </div>
                         </td>
@@ -174,6 +178,7 @@ export default function ReceivedHawala() {
         footer={selected && (
           <>
             {selected.status === "pending" && <button className="btn btn-primary" onClick={() => { setPassing(selected); setSelected(null); }}><CheckCircle2 size={14} /> پاس به حساب</button>}
+            {selected.cancelled !== "yes" && <button className="btn" onClick={() => { setEditing(selected); setSelected(null); }}><Pencil size={14} /> ویرایش</button>}
             {selected.cancelled !== "yes" && <button className="btn btn-danger" onClick={() => setCancelling(selected)}><XCircle size={14} /> لغو حواله</button>}
             <button className="btn" onClick={() => setSelected(null)}>بستن</button>
           </>
@@ -202,6 +207,8 @@ export default function ReceivedHawala() {
         text={<>حوالهٔ نمبر <b>{deleting?.rec_hawala_num}</b> و همهٔ قیدهای استیتمنت آن حذف شود؟</>} />
       <Confirm open={!!cancelling} onClose={() => setCancelling(null)} onConfirm={cancel} confirmText="لغو حواله"
         title="لغو حوالهٔ دریافتی" text={<>حوالهٔ <b>{cancelling?.rec_hawala_num}</b> لغو شود؟ قیدهای استیتمنت آن برداشته می‌شوند اما سابقهٔ حواله باقی می‌ماند.</>} />
+      <HawalaEditModal open={!!editing} kind="rec" row={editing} currencies={currencies} customers={customers}
+        company={company} onClose={() => setEditing(null)} onSaved={() => { reload(); refresh(); }} />
     </>
   );
 }
@@ -213,7 +220,7 @@ function RecModal({ open, onClose, currencies, customers, company, onSaved }: {
   const [busy, setBusy] = useState(false);
   const [showInfo, setShowInfo] = useState(false);
   const [queue, setQueue] = useState<any[]>([]);
-  const defaultCcy = currencies.find((c) => c.is_high)?.uid || currencies[0]?.uid || "";
+  const defaultCcy = preferredCurrency(currencies);
   const blank = () => ({
     date: todaySql(), status: "pending", hawalaIsRate: "simple", recHawalaType: "rec_hawala_with_account",
     fromAccount: "", toAccount: "", hawalaNum: "", sender: "", receiver: "",

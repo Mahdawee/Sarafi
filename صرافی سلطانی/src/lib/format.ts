@@ -3,6 +3,9 @@ export function faDigits(input: string | number): string {
   return String(input).replace(/[0-9]/g, (d) => fa[Number(d)]);
 }
 
+let PERSIAN_DIGITS = false;
+export function setPersianDigits(on: boolean): void { PERSIAN_DIGITS = on; }
+
 export function enDigits(input: string): string {
   return String(input)
     .replace(/[۰-۹]/g, (d) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(d)))
@@ -20,7 +23,8 @@ export function num(v: any): number {
 export function fmt(n: any, decimals = 0): string {
   const v = num(n);
   const d = Math.abs(v) >= 1 || v === 0 ? decimals : Math.min(2, decimals || 2);
-  return v.toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: Math.max(d, 2) });
+  const out = v.toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: Math.max(d, 2) });
+  return PERSIAN_DIGITS ? faDigits(out) : out;
 }
 
 export function money(n: any, opts: { decimals?: number; sign?: boolean } = {}): string {

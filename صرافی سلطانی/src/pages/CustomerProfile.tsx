@@ -14,7 +14,7 @@ import { updateRow, toNum } from "../db/util";
 import {
   DateText, Empty, ErrorBox, Field, Loading, Modal, Money, Tabs, useToast, UserCell,
 } from "../components/ui";
-import { fmt, num, initials, colorFor } from "../lib/format";
+import { fmt, num } from "../lib/format";
 import { toJalali } from "../lib/jalali";
 import { todaySql } from "../db/util";
 
@@ -100,7 +100,7 @@ export default function CustomerProfile() {
 
       <div className="customer-hero" style={{ marginBottom: 16 }}>
         <div className="top">
-          <div className="avatar">{initials(name)}</div>
+          <div className="hero-account" dir="ltr">{customer.account ?? "—"}</div>
           <div style={{ minWidth: 0 }}>
             <h2>{name}</h2>
             <div className="meta">

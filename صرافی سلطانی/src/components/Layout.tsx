@@ -4,7 +4,7 @@ import {
   ArrowDown, ArrowLeftRight, BadgeDollarSign, BarChart3, Bell, BookOpen, CalendarDays,
   ChevronDown, CreditCard, Download, FileSpreadsheet, Grid3X3, Landmark, LayoutDashboard, LogOut, Menu,
   MessageSquare, ReceiptText, Search, Settings, SlidersHorizontal, Users, Wallet, X,
-  Building2, CircleDollarSign, ArrowDownUp, UserCog, Clock3, UserPlus, Scale, ArrowRightLeft, Plus,
+  Building2, CircleDollarSign, ArrowDownUp, UserCog, Clock3, UserPlus, Scale, ArrowRightLeft, Plus, Database,
 } from "lucide-react";
 import { useApp, loadCustomersForPicker } from "../state/app";
 import { logout } from "../db/auth";
@@ -93,6 +93,7 @@ function navItems(): any[] {
     ],
   },
   { to: "/currencies", label: "اسعار و نرخ‌ها", icon: CircleDollarSign },
+  { to: "/settings?tab=backup", label: "داده و پشتیبان", icon: Database },
   { to: "/settings", label: "تنظیمات", icon: Settings },
   ];
 }
@@ -274,6 +275,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
       </aside>
       {open && <div className="mobile-scrim" onClick={() => setOpen(false)} />}
 
+      <div className="main">
       <header className="topbar">
         <button className="icon-btn hamburger" onClick={() => setOpen(true)} aria-label="منو"><Menu /></button>
         <div className="topbar-title">
@@ -319,7 +321,6 @@ export function Layout({ children }: { children: React.ReactNode }) {
           ))}
         </div>
       )}
-      <div className="main">
         <main className={`page page-${location.pathname.split("/")[1] || "dashboard"}`}>{children}</main>
       </div>
 

@@ -12,6 +12,7 @@ import {
   SearchInput, useToast,
 } from "../components/ui";
 import { fmt } from "../lib/format";
+import { preferredCurrency } from "../lib/prefs";
 import { todaySql } from "../db/util";
 import { getSession } from "../state/session";
 
@@ -111,7 +112,7 @@ function ExpenseModal({ open, onClose, currencies, onSaved }: any) {
   const toast = useToast();
   const [busy, setBusy] = useState(false);
   const [cats, setCats] = useState<string[]>([]);
-  const [f, setF] = useState<any>({ date: todaySql(), type: "simple_expense", category: "", currency: currencies[0]?.uid || "", amount: "", currency2: "", amount2: "", description: "", recipient: "" });
+  const [f, setF] = useState<any>({ date: todaySql(), type: "simple_expense", category: "", currency: preferredCurrency(currencies), amount: "", currency2: "", amount2: "", description: "", recipient: "" });
   const set = (k: string, v: any) => setF((x: any) => ({ ...x, [k]: v }));
 
   useEffect(() => {

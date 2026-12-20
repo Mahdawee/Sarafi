@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { AlertTriangle, ArrowLeftRight, Check, Plus, Trash2, X } from "lucide-react";
+import { AlertTriangle, ArrowLeftRight, Check, Pencil, Plus, RotateCcw, Trash2, X, XCircle } from "lucide-react";
 import { useApp, loadCustomersForPicker } from "../state/app";
 import { useAsync, useDebounced } from "../lib/hooks";
 import { all, scalar } from "../db/database";
@@ -9,7 +9,9 @@ import {
   Confirm, CustomerPicker, DateText, Empty, ErrorBox, Field, Loading, Modal, PageHead,
   Pagination, SearchInput, useToast,
 } from "../components/ui";
+import { EntryEditModal } from "../components/EntryEdit";
 import { fmt, num } from "../lib/format";
+import { preferredCurrency } from "../lib/prefs";
 import { todaySql } from "../db/util";
 
 export default function Transactions() {
@@ -22,6 +24,7 @@ export default function Transactions() {
   const [page, setPage] = useState(1);
   const [open, setOpen] = useState(params.get("new") === "1");
   const [deleting, setDeleting] = useState<any>(null);
+  const [editing, setEditing] = useState<any>(null);
   const [customers, setCustomers] = useState<any[]>([]);
 
   useEffect(() => { loadCustomersForPicker().then(setCustomers); }, [revision]);
@@ -84,7 +87,7 @@ export default function Transactions() {
                       <th>تفصیل</th>
                       <th>وضعیت</th>
                       <th>به ذریعه</th>
-                      <th style={{ width: 58 }}>عملیات</th>
+                      <th style={{ width: 88 }}>عملیات</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -95,10 +98,10 @@ export default function Transactions() {
                         <td><span className="chip gray" dir="ltr">{t.transaction_num || "—"}</span></td>
                         <td style={{ fontSize: 10.5 }}>{t.transaction_debit_account_name || t.transaction_from_account_name || "—"}</td>
                         <td style={{ fontSize: 10.5 }}>{t.transaction_credit_account_name || t.transaction_to_account_name || "—"}</td>
-                        <td className="ltr money" style={{ color: "#f64e60" }}>
+                        <td className="ltr money" style={{ color: "var(--red)" }}>
                           {fmt(t.transaction_debit_amount || t.transaction_amount)} <span style={{ fontSize: 9, color: "var(--muted-2)" }}>{t.transaction_debit_currency_name || t.ccy}</span>
                         </td>
-                        <td className="ltr money" style={{ color: "#0e9f98" }}>
+                        <td className="ltr money" style={{ color: "var(--green)" }}>
                           {fmt(t.transaction_credit_amount || t.transaction_amount)} <span style={{ fontSize: 9, color: "var(--muted-2)" }}>{t.transaction_credit_currency_name || t.ccy}</span>
                         </td>
                         <td style={{ maxWidth: 210, fontSize: 10.5, color: "var(--muted)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }} title={t.description || ""}>{t.description || "—"}</td>
@@ -112,6 +115,9 @@ export default function Transactions() {
                         <td>
                           <div className="tbl-act">
                             {t.status === "pending" && <button className="act" title="تأیید" onClick={() => changeStatus(t, "approved")}><Check /></button>}
+                            {t.status !== "cancelled" && <button className="act act-view" title="ویرایش" onClick={() => setEditing(t)}><Pencil /></button>}
+                            {t.status !== "cancelled" && <button className="act" title="لغو انتقال" onClick={() => changeStatus(t, "cancelled")}><XCircle /></button>}
+                            {t.status === "cancelled" && <button className="act act-view" title="بازگردانی" onClick={() => changeStatus(t, "approved")}><RotateCcw /></button>}
                             <button className="act danger" title="حذف" onClick={() => setDeleting(t)}><Trash2 /></button>
                           </div>
                         </td>
@@ -128,6 +134,8 @@ export default function Transactions() {
 
       <TxModal open={open} onClose={() => setOpen(false)} currencies={currencies} customers={customers}
         onSaved={() => { reload(); refresh(); }} />
+      <EntryEditModal open={!!editing} kind="transaction" row={editing} currencies={currencies} customers={customers}
+        onClose={() => setEditing(null)} onSaved={() => { reload(); refresh(); }} />
       <Confirm open={!!deleting} onClose={() => setDeleting(null)} onConfirm={remove}
         text="این انتقال و قیدهای حساب مرتبط حذف شوند؟" />
     </>
@@ -141,7 +149,7 @@ function TxModal({ open, onClose, currencies, customers, onSaved }: {
   const [busy, setBusy] = useState(false);
   const [queue, setQueue] = useState<any[]>([]);
   const emptyForm = () => ({
-    date: todaySql(), num: "", currency: currencies[0]?.uid || "", amount: "", fromAccount: "", toAccount: "",
+    date: todaySql(), num: "", currency: preferredCurrency(currencies), amount: "", fromAccount: "", toAccount: "",
     fromCommission: "", toCommission: "", description: "", status: "pending" as const,
   });
   const [f, setF] = useState<any>(emptyForm());

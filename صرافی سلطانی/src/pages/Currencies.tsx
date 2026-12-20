@@ -89,7 +89,7 @@ export default function Currencies() {
                 {rows.map((r, i) => (
                   <tr key={r.uid}>
                     <td>{i + 1}</td>
-                    <td><div className="cust-cell"><span className="avatar-sm" style={{ background: "#0e9f98" }}>{r.name?.slice(0, 2)}</span><b>{r.name}</b></div></td>
+                    <td><b>{r.name}</b></td>
                     <td><input className="input ltr" style={{ width: 80, height: 30 }} value={r.symbol || ""} onChange={(e) => set(i, "symbol", e.target.value)} /></td>
                     <td><input className="input ltr" style={{ width: 90, height: 30 }} value={r.max_limit || ""} onChange={(e) => set(i, "max_limit", e.target.value)} /></td>
                     <td>

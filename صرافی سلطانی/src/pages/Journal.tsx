@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { Plus, ReceiptText, Trash2, Eye, X, Filter, Download } from "lucide-react";
+import { Plus, ReceiptText, Trash2, Eye, Pencil, X, Filter, Download } from "lucide-react";
 import { useApp, loadCustomersForPicker } from "../state/app";
 import { useAsync, useDebounced } from "../lib/hooks";
 import { journalList } from "../db/queries";
@@ -9,7 +9,9 @@ import {
   Confirm, CustomerPicker, DateText, Empty, ErrorBox, Field, Loading, Modal, Money,
   PageHead, Pagination, SearchInput, useToast,
 } from "../components/ui";
+import { EntryEditModal } from "../components/EntryEdit";
 import { fmt, num } from "../lib/format";
+import { preferredCurrency } from "../lib/prefs";
 import { exportCsv } from "../lib/csv";
 import { todaySql } from "../db/util";
 
@@ -31,6 +33,7 @@ export default function Journal() {
   const [open, setOpen] = useState(params.get("new") === "1");
   const [selected, setSelected] = useState<any>(null);
   const [deleting, setDeleting] = useState<any>(null);
+  const [editing, setEditing] = useState<any>(null);
 
   const { data: customers } = useAsync(() => loadCustomersForPicker(), [], {});
   const { data, loading, error, reload } = useAsync(
@@ -131,7 +134,7 @@ export default function Journal() {
                       <th className="ltr" style={{ width: 120 }}>جمع</th>
                       <th className="ltr" style={{ width: 120 }}>بنام</th>
                       <th>شرح</th>
-                      <th style={{ width: 90 }}>انجام</th>
+                      <th style={{ width: 112 }}>انجام</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -160,6 +163,7 @@ export default function Journal() {
                           <td>
                             <div className="tbl-act">
                               <button className="act act-view" title="مشاهده" onClick={() => setSelected(j)}><Eye size={11} /></button>
+                              <button className="act act-view" title="ویرایش" onClick={() => setEditing(j)}><Pencil size={11} /></button>
                               <button className="act act-del" title="حذف" onClick={() => setDeleting(j)}><Trash2 size={11} /></button>
                             </div>
                           </td>
@@ -211,6 +215,8 @@ export default function Journal() {
         )}
       </Modal>
 
+      <EntryEditModal open={!!editing} kind="journal" row={editing} currencies={currencies} customers={customers || []}
+        onClose={() => setEditing(null)} onSaved={() => { reload(); refresh(); }} />
       <Confirm open={!!deleting} onClose={() => setDeleting(null)} onConfirm={remove}
         text={<>آیا از حذف سند <b>{deleting?.account_name}</b> با مبلغ <b dir="ltr">{fmt(deleting?.transaction_type === "credit" ? deleting?.recieved_amount : deleting?.paid_amount)}</b> مطمئن هستید؟ قیدهای استیتمنت مرتبط نیز حذف می‌شوند.</>} />
     </>
@@ -227,7 +233,7 @@ function NewJournalModal({ open, onClose, currencies, company, customers, onSave
   const [mashkok, setMashkok] = useState(false);
   const [comm, setComm] = useState(false);
   const [queue, setQueue] = useState<Row[]>([]);
-  const blank = () => ({ account: "", transType: "credit" as const, currency: currencies[0]?.uid || "", amount: "", description: "" });
+  const blank = () => ({ account: "", transType: "credit" as const, currency: preferredCurrency(currencies), amount: "", description: "" });
   const [entry, setEntry] = useState<Row>(blank());
   const set = (k: keyof Row, v: any) => setEntry((x) => ({ ...x, [k]: v }));
 

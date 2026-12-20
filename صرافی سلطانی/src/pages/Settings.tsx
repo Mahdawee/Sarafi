@@ -1,197 +1,508 @@
-import { useState } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { useRef, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import {
-  CheckCircle2, ChevronLeft, Languages, Loader2,
-  ReceiptText, Wallet,
+  AlertTriangle, Check, CheckCircle2, Database, FileJson,
+  HardDriveDownload, Info, Loader2, LogOut, Palette, RefreshCw,
+  RotateCcw, SlidersHorizontal, Upload, Wallet,
 } from "lucide-react";
 import { useApp } from "../state/app";
 import { useAsync } from "../lib/hooks";
-import { all, first, getMeta, isTauri, run, setMeta } from "../db/database";
-import { CustomerPicker, PageHead, useToast } from "../components/ui";
+import {
+  databaseSize, first, getMeta, initDatabase, isTauri, resetDatabase, scalar, setMeta,
+} from "../db/database";
+import { importSqlFile, type ImportProgress, type ImportResult } from "../db/sql-import";
+import { buildJsonDump, buildSqlDump, databaseStats, saveBlob } from "../db/export";
+import { ensureDefaultAdmin } from "../db/auth";
+import { CustomerPicker, Logo, Notice, PageHead, useToast } from "../components/ui";
+import { fmt } from "../lib/format";
+import { clearSession, isAdmin } from "../state/session";
+import { TABLES } from "../db/schema.generated";
 import { LANGS, translationStats, useI18n } from "../i18n/runtime";
+import { applyPrefs, DEFAULT_PREFS, getPrefs, savePrefs, type Accent, type Density, type Prefs } from "../lib/prefs";
 
-/* ------------------------------------------------------------------ */
-/* تنظیمات — صفحهٔ اصلی                                                 */
-/* ------------------------------------------------------------------ */
-export default function Settings() {
-  const { revision } = useApp();
-  const [params] = useSearchParams();
-  const tab = params.get("tab") || "";
-  const toast = useToast();
-  const [roznamcha, setRoznamcha] = useState("cash");
-  const [savingGeneral, setSavingGeneral] = useState(false);
-  const { data, reload } = useAsync(async () => {
-    const gs = await first<any>(`SELECT * FROM general_settings ORDER BY id LIMIT 1`);
-    if (gs) setRoznamcha(String(gs.records_switch_roznamcha || "cash"));
-    const account = await getMeta("expense_account");
-    return { gs, account, engine: isTauri() ? "دسکتاپ (SQLite)" : "مرورگر (IndexedDB)" };
-  }, [revision]);
+type TabId = "general" | "appearance" | "accounting" | "backup" | "system";
 
-  async function saveGeneral() {
-    setSavingGeneral(true);
-    try {
-      const gs = await first<any>(`SELECT id FROM general_settings ORDER BY id LIMIT 1`);
-      if (gs) await run(`UPDATE general_settings SET records_switch_roznamcha=? WHERE id=?`, [roznamcha, gs.id]);
-      else await run(`INSERT INTO general_settings(uid, branch_id, records_switch_roznamcha, created_at, import_query) VALUES(?,?,?,?,?)`,
-        ["", "", roznamcha, new Date().toISOString().slice(0, 19).replace("T", " "), "no"]);
-      toast.push("تنظیمات ذخیره شد");
-      reload();
-    } catch (e: any) { toast.push(String(e?.message || e), "error"); }
-    finally { setSavingGeneral(false); }
-  }
+const ACCENTS: Array<{ id: Accent; label: string; color: string }> = [
+  { id: "indigo", label: "نیلی", color: "#4f46e5" },
+  { id: "emerald", label: "زمردی", color: "#0f9d76" },
+  { id: "blue", label: "آبی", color: "#2563eb" },
+  { id: "rose", label: "گلی", color: "#e11d48" },
+  { id: "amber", label: "کهربایی", color: "#b45309" },
+];
 
-  if (tab === "languages") return <LanguagesSettings />;
-  if (tab === "expense-account") return <ExpenseAccountSettings />;
-
-  return (
-    <>
-      <PageHead title="تنظیمات" desc="ظاهر، زبان و ترجیحات برنامه" />
-
-      <div className="grid grid-2">
-        <div className="card">
-          <div className="card-head">
-            <div>
-              <h3>نمایش روزنامچه</h3>
-              <div className="sub">سندهای پیش‌فرض صفحهٔ روزنامچه</div>
-            </div>
-          </div>
-          <div className="card-body">
-            <div className="seg" style={{ width: "fit-content" }}>
-              <button className={roznamcha === "cash" ? "active" : ""} onClick={() => setRoznamcha("cash")}>فقط نقد</button>
-              <button className={roznamcha === "all" ? "active" : ""} onClick={() => setRoznamcha("all")}>همهٔ اسناد</button>
-            </div>
-            <p className="muted-note">
-              این گزینه تعیین می‌کند روزنامچه در شروع کار چه سندهایی را نشان دهد. از خود صفحهٔ روزنامچه هم قابل تغییر است.
-            </p>
-            <div className="card-actions">
-              <button className="btn btn-primary" disabled={savingGeneral} onClick={saveGeneral}>
-                {savingGeneral ? <Loader2 className="spin" size={15} /> : <CheckCircle2 size={15} />} ذخیره
-              </button>
-            </div>
-          </div>
-        </div>
-
-        <div className="card">
-          <div className="card-head">
-            <div>
-              <h3>زبان و حساب هزینه</h3>
-              <div className="sub">ترجیحات پرکاربرد</div>
-            </div>
-          </div>
-          <div className="card-body">
-            <Link className="setting-row" to="/settings?tab=languages">
-              <span className="setting-row-icon"><Languages size={17} /></span>
-              <span className="setting-row-copy"><b>زبان برنامه</b><small>دری، پښتو یا English</small></span>
-              <ChevronLeft className="setting-row-chevron" size={17} />
-            </Link>
-            <Link className="setting-row" to="/settings?tab=expense-account">
-              <span className="setting-row-icon"><Wallet size={17} /></span>
-              <span className="setting-row-copy"><b>حساب هزینه</b><small>{data?.account ? "انتخاب‌شده" : "انتخاب نشده"}</small></span>
-              <ChevronLeft className="setting-row-chevron" size={17} />
-            </Link>
-            <Link className="setting-row" to="/roznamcha">
-              <span className="setting-row-icon"><ReceiptText size={17} /></span>
-              <span className="setting-row-copy"><b>روزنامچه</b><small>مشاهدهٔ دفتر روزانه</small></span>
-              <ChevronLeft className="setting-row-chevron" size={17} />
-            </Link>
-          </div>
-        </div>
-      </div>
-
-      <div className="card" style={{ marginTop: 16 }}>
-        <div className="card-head"><h3>اطلاعات برنامه</h3></div>
-        <div className="card-body">
-          <div className="kv">
-            <dt>برنامه</dt><dd>صرافی سلطانی — نسخهٔ ۱.۰</dd>
-            <dt>حالت اجرا</dt><dd>{data?.engine}</dd>
-            <dt>ذخیره‌سازی</dt><dd>کاملاً محلی و آفلاین</dd>
-          </div>
-        </div>
-      </div>
-    </>
-  );
+function tabs(): Array<{ id: TabId; label: string; icon: any }> {
+  return [
+    { id: "general", label: "عمومی", icon: SlidersHorizontal },
+    { id: "appearance", label: "ظاهر", icon: Palette },
+    { id: "accounting", label: "حسابداری", icon: Wallet },
+    { id: "backup", label: "داده و پشتیبان", icon: Database },
+    { id: "system", label: "سیستم", icon: Info },
+  ];
 }
 
-/* ------------------------------------------------------------------ */
-/* زبان                                                                */
-/* ------------------------------------------------------------------ */
-function LanguagesSettings() {
-  const { lang, setLang } = useI18n();
-  const stats = translationStats();
-  const pct = (n: number) => Math.round((n / Math.max(1, stats.total)) * 100);
+export default function Settings() {
+  const [params, setParams] = useSearchParams();
+  const raw = params.get("tab") || "general";
+  const tab: TabId = (["general", "appearance", "accounting", "backup", "system"] as string[]).includes(raw)
+    ? (raw as TabId)
+    : raw === "languages" ? "general" : raw === "expense-account" ? "accounting" : "general";
+
   return (
     <>
-      <PageHead title="زبان سیستم" desc="تغییر فوری زبان و جهت صفحه" />
-      <div className="lang-cards">
-        {LANGS.map((l) => (
-          <div className={`lang-card ${l.id === lang ? "active" : ""}`} key={l.id}>
-            <div className="lang-card-top">
-              <span className="lang-orb">{l.id.toUpperCase()}</span>
-              <div>
-                <b>{l.native}</b>
-                <small>{l.english}</small>
-              </div>
-              <span className={`chip ${l.id === lang ? "green" : "gray"}`}>{l.dir.toUpperCase()}</span>
-            </div>
-            <div className="lang-progress"><i style={{ width: `${l.id === "fa" ? 100 : pct(l.id === "en" ? stats.en : stats.ps)}%` }} /></div>
-            <div className="lang-card-meta">
-              <span>{l.id === "fa" ? "زبان اصلی" : `${pct(l.id === "en" ? stats.en : stats.ps)}٪ ترجمه`}</span>
-              {l.id === lang
-                ? <span className="chip green">فعال</span>
-                : <button className="btn btn-sm btn-primary" onClick={() => setLang(l.id)}>انتخاب</button>}
-            </div>
-          </div>
+      <PageHead title="تنظیمات" desc="برنامه را مطابق کار روزانهٔ خود تنظیم کنید" />
+      <div className="tabs settings-tabs">
+        {tabs().map((t) => (
+          <button key={t.id} className={tab === t.id ? "active" : ""} onClick={() => setParams({ tab: t.id }, { replace: true })}>
+            <t.icon size={14} /> {t.label}
+          </button>
         ))}
       </div>
-      <div className="card" style={{ marginTop: 16 }}>
-        <div className="card-body">
-          <p className="muted-note" style={{ margin: 0 }}>
-            متن دری مرجع است و هر عبارت به‌صورت خودکار به پشتو و انگلیسی ترجمه می‌شود.
-            تغییر زبان فوری است، جهت صفحه (RTL/LTR) خودکار عوض می‌شود و انتخاب شما روی همین دستگاه ذخیره می‌ماند.
-          </p>
-        </div>
-      </div>
+      {tab === "general" && <GeneralTab />}
+      {tab === "appearance" && <AppearanceTab />}
+      {tab === "accounting" && <AccountingTab />}
+      {tab === "backup" && <BackupTab />}
+      {tab === "system" && <SystemTab />}
     </>
   );
 }
 
 /* ------------------------------------------------------------------ */
-/* حساب هزینه                                                          */
+/* عمومی                                                               */
 /* ------------------------------------------------------------------ */
-function ExpenseAccountSettings() {
+function GeneralTab() {
+  const { lang, setLang } = useI18n();
+  const [prefs, setPrefs] = useState<Prefs>(getPrefs());
+  const stats = translationStats();
+  const pct = (n: number) => Math.round((n / Math.max(1, stats.total)) * 100);
+
+  function update(patch: Partial<Prefs>) { setPrefs(savePrefs(patch)); }
+
+  return (
+    <div className="grid grid-2">
+      <div className="card">
+        <div className="card-head"><div><h3>زبان برنامه</h3><div className="sub">تغییر فوری، بدون راه‌اندازی مجدد</div></div></div>
+        <div className="card-body">
+          <div className="lang-cards compact">
+            {LANGS.map((l) => (
+              <div className={`lang-card ${l.id === lang ? "active" : ""}`} key={l.id}>
+                <div className="lang-card-top">
+                  <span className="lang-orb">{l.id.toUpperCase()}</span>
+                  <div><b>{l.native}</b><small>{l.english}</small></div>
+                </div>
+                <div className="lang-progress"><i style={{ width: `${l.id === "fa" ? 100 : pct(l.id === "en" ? stats.en : stats.ps)}%` }} /></div>
+                <div className="lang-card-meta">
+                  <span>{l.id === "fa" ? "زبان مرجع" : `${pct(l.id === "en" ? stats.en : stats.ps)}٪ ترجمه`}</span>
+                  {l.id === lang ? <span className="chip green">فعال</span>
+                    : <button className="btn btn-sm btn-primary" onClick={() => setLang(l.id)}>انتخاب</button>}
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+
+      <div className="card">
+        <div className="card-head"><div><h3>قالب اعداد</h3><div className="sub">روش نمایش مبلغ‌ها در کل برنامه</div></div></div>
+        <div className="card-body">
+          <div className="seg" style={{ width: "fit-content" }}>
+            <button className={prefs.digits === "latin" ? "active" : ""} onClick={() => update({ digits: "latin" })}>۱۲۳ لاتین</button>
+            <button className={prefs.digits === "persian" ? "active" : ""} onClick={() => update({ digits: "persian" })}>۱۲۳ دری</button>
+          </div>
+          <p className="muted-note">مبلغ‌ها، شماره حواله و تاریخ‌ها با همین قالب نمایش داده می‌شوند. ورودی‌ها در هر حالت با اعداد لاتین هم پذیرفته می‌شوند.</p>
+          <div className="stat" style={{ marginTop: 16, boxShadow: "none" }}>
+            <div className="label">نمونهٔ نمایش</div>
+            <div className="value" dir={prefs.digits === "persian" ? "rtl" : "ltr"}>{fmt(1245600)}</div>
+            <div className="foot">مبلغ نمونه به ارز اصلی</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* ظاهر                                                                */
+/* ------------------------------------------------------------------ */
+function AppearanceTab() {
+  const [prefs, setPrefs] = useState<Prefs>(getPrefs());
   const toast = useToast();
+
+  function update(patch: Partial<Prefs>) {
+    const next = savePrefs(patch);
+    setPrefs(next);
+    applyPrefs(next);
+  }
+
+  return (
+    <div className="grid grid-2">
+      <div className="card">
+        <div className="card-head"><div><h3>رنگ تأکیدی</h3><div className="sub">دکمه‌ها، منوی فعال و نمودارها</div></div></div>
+        <div className="card-body">
+          <div className="accent-grid">
+            {ACCENTS.map((a) => (
+              <button key={a.id} className={`accent-swatch ${prefs.accent === a.id ? "active" : ""}`} onClick={() => update({ accent: a.id })}>
+                <span className="accent-dot" style={{ background: a.color }} />
+                <span>{a.label}</span>
+                {prefs.accent === a.id && <Check size={14} />}
+              </button>
+            ))}
+          </div>
+          <div className="section-title" style={{ marginTop: 22 }}>چگالی نمایش</div>
+          <div className="seg" style={{ width: "fit-content" }}>
+            <button className={prefs.density === "comfortable" ? "active" : ""} onClick={() => update({ density: "comfortable" } as Partial<Prefs>)}>راحت</button>
+            <button className={prefs.density === "compact" ? "active" : ""} onClick={() => update({ density: "compact" } as Partial<Prefs>)}>فشرده</button>
+          </div>
+          <p className="muted-note">چگالی فشرده برای نمایش جدول‌های بزرگ و صفحه‌های کوچک مناسب‌تر است.</p>
+        </div>
+      </div>
+
+      <div className="card">
+        <div className="card-head"><div><h3>پیش‌نمایش</h3><div className="sub">تغییرات بی‌درنگ اعمال می‌شوند</div></div></div>
+        <div className="card-body">
+          <div className="ui-preview">
+            <div className="ui-preview-side">
+              <Logo size={30} />
+              <span className="ui-preview-nav active" />
+              <span className="ui-preview-nav" />
+              <span className="ui-preview-nav short" />
+            </div>
+            <div className="ui-preview-main">
+              <div className="ui-preview-title">داشبورد</div>
+              <div className="ui-preview-cards">
+                <div><small>موجودی</small><b>{fmt(245000)}</b></div>
+                <div><small>سود امروز</small><b>{fmt(1280)}</b></div>
+              </div>
+              <button className="btn btn-primary btn-sm" onClick={() => toast.push("این فقط یک پیش‌نمایش است")}>دکمهٔ اصلی</button>
+            </div>
+          </div>
+          <div className="card-actions">
+            <button className="btn" onClick={() => { setPrefs(savePrefs(DEFAULT_PREFS)); applyPrefs(DEFAULT_PREFS); }}>بازگشت به پیش‌فرض</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* حسابداری                                                             */
+/* ------------------------------------------------------------------ */
+function AccountingTab() {
+  const { currencies, company, branchName } = useApp();
+  const toast = useToast();
+  const [prefs, setPrefs] = useState<Prefs>(getPrefs());
   const [account, setAccount] = useState("");
   const [saving, setSaving] = useState(false);
-  const { data } = useAsync(async () => {
+  const { data: customers } = useAsync(async () => {
     const [rows, saved] = await Promise.all([
-      all<any>(`SELECT uid, TRIM(COALESCE(firstname,'')||' '||COALESCE(lastname,'')) AS name_full, account FROM customers ORDER BY firstname`),
+      (await import("../db/database")).all<any>(
+        `SELECT uid, TRIM(COALESCE(firstname,'')||' '||COALESCE(lastname,'')) AS name_full, account, type
+         FROM customers ORDER BY firstname`
+      ),
       getMeta("expense_account"),
     ]);
     if (saved) setAccount(saved);
     return rows;
   }, []);
-  async function save() {
+
+  function setDefaultCurrency(uid: string) {
+    const next = savePrefs({ defaultCurrency: uid });
+    setPrefs(next);
+    toast.push("ارز پیش‌فرض ذخیره شد");
+  }
+
+  async function saveAccount() {
     setSaving(true);
     try { await setMeta("expense_account", account); toast.push("حساب هزینه ذخیره شد"); }
     catch (e: any) { toast.push(String(e?.message || e), "error"); }
     finally { setSaving(false); }
   }
+
   return (
-    <>
-      <PageHead title="حساب هزینه" desc="حسابی که مصارف از آن پرداخت می‌شود" />
+    <div className="grid grid-2">
       <div className="card">
+        <div className="card-head"><div><h3>ارز پیش‌فرض فرم‌ها</h3><div className="sub">برای حواله، ژورنال، تبادله و انتقالات</div></div></div>
         <div className="card-body">
-          <div className="field" style={{ maxWidth: 420 }}>
+          <div className="field">
+            <label>ارز</label>
+            <select className="select" value={prefs.defaultCurrency} onChange={(e) => setDefaultCurrency(e.target.value)}>
+              <option value="">ارز اصلی سیستم (خودکار)</option>
+              {currencies.map((c: any) => <option key={c.uid} value={c.uid}>{c.name} {c.symbol ? `— ${c.symbol}` : ""}</option>)}
+            </select>
+          </div>
+          <p className="muted-note">اگر انتخاب نشود، ارزی که در جدول اسعار «ارز اصلی» علامت خورده است استفاده می‌شود.</p>
+          <div className="kv" style={{ marginTop: 16 }}>
+            <dt>حساب شرکت</dt><dd>{company.name || "—"}</dd>
+            <dt>شعبهٔ فعال</dt><dd>{branchName || "—"}</dd>
+          </div>
+        </div>
+      </div>
+
+      <div className="card">
+        <div className="card-head"><div><h3>حساب هزینه</h3><div className="sub">حسابی که مصارف از آن پرداخت می‌شود</div></div></div>
+        <div className="card-body">
+          <div className="field">
             <label>حساب</label>
-            <CustomerPicker customers={data || []} value={account} onChange={(v) => setAccount(v)} placeholder="انتخاب حساب…" />
+            <CustomerPicker customers={customers || []} value={account} onChange={setAccount} placeholder="انتخاب حساب…" />
           </div>
           <div className="card-actions">
-            <button className="btn btn-primary" disabled={saving} onClick={save}>
-              {saving ? <Loader2 className="spin" size={15} /> : null} انتخاب
+            <button className="btn btn-primary" disabled={saving} onClick={saveAccount}>
+              {saving ? <Loader2 className="spin" size={15} /> : null} ذخیره
             </button>
+          </div>
+          <Notice kind="info">مصرف‌های جدید به‌صورت خودکار از این حساب پرداخت می‌شوند. اگر خالی باشد، اولین حساب از نوع مصرف استفاده می‌شود.</Notice>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* داده و پشتیبان                                                       */
+/* ------------------------------------------------------------------ */
+function BackupTab() {
+  const toast = useToast();
+  const { refresh } = useApp();
+  const [mode, setMode] = useState<"replace" | "merge">("replace");
+  const [busy, setBusy] = useState(false);
+  const [progress, setProgress] = useState<ImportProgress | null>(null);
+  const [result, setResult] = useState<ImportResult | null>(null);
+  const [counts, setCounts] = useState<Record<string, number> | null>(null);
+  const [exporting, setExporting] = useState("");
+  const fileRef = useRef<HTMLInputElement>(null);
+  const { data } = useAsync(async () => ({
+    size: await databaseSize(),
+    stats: await databaseStats(),
+  }), []);
+
+  const totalRows = data?.stats.reduce((s, t) => s + t.rows, 0) ?? 0;
+
+  async function verifyCounts(): Promise<Record<string, number>> {
+    const tables = ["customers", "currencies", "journal", "statement", "transactions", "sent_hawala", "recieved_hawala", "exchange", "cheques", "expenses"];
+    const out: Record<string, number> = {};
+    for (const t of tables) {
+      try { out[t] = Number((await scalar<number>(`SELECT COUNT(*) FROM "${t}"`)) ?? 0); } catch { out[t] = 0; }
+    }
+    return out;
+  }
+
+  async function handleImport(file: File) {
+    if (!isAdmin()) { toast.push("فقط مدیر سیستم می‌تواند بکاپ وارد کند", "error"); return; }
+    if (mode === "replace" && !confirm("داده‌های فعلی با محتوای این فایل جایگزین شوند؟")) return;
+    setBusy(true); setResult(null); setCounts(null);
+    try {
+      setProgress({ phase: "parse", percent: 1, rows: 0, totalRows: 0, message: `آماده‌سازی فایل ${(file.size / 1024 / 1024).toFixed(1)} MB…` });
+      const res = await importSqlFile(file, { replace: mode === "replace", onProgress: setProgress });
+      await setMeta("demo_seeded", "0");
+      await setMeta("blank_start", "1");
+      await ensureDefaultAdmin();
+      const c = await verifyCounts();
+      setCounts(c);
+      if (!c.customers) res.errors.push("هیچ مشتری‌ای وارد نشد — ساختار فایل با برنامه سازگار نبود");
+      setResult(res);
+      try { await refresh(); } catch { /* داده‌ها وارد شده‌اند؛ فقط رابط را تازه می‌کنیم */ }
+      toast.push(res.errors.length ? `وارد شد با ${res.errors.length} هشدار — جزئیات را ببینید` : `بکاپ وارد شد — ${fmt(res.rows)} ردیف`,
+        res.errors.length ? "error" : undefined);
+    } catch (e: any) {
+      toast.push(String(e?.message || e), "error");
+      setProgress(null);
+    } finally { setBusy(false); }
+  }
+
+  async function exportSql() {
+    setExporting("sql");
+    try {
+      const blob = await buildSqlDump((done, total, table) => setProgress({
+        phase: "data", percent: Math.round((done / Math.max(1, total)) * 100), rows: done, totalRows: total, message: `آماده‌سازی ${table}…`,
+      }));
+      const name = `sarafi-soltani-backup-${new Date().toISOString().slice(0, 10)}.sql`;
+      await saveBlob(blob, name);
+      toast.push(`بکاپ ذخیره شد (${(blob.size / 1024 / 1024).toFixed(1)} MB)`);
+    } catch (e: any) { toast.push(String(e?.message || e), "error"); }
+    finally { setExporting(""); setProgress(null); }
+  }
+
+  async function exportJson() {
+    setExporting("json");
+    try {
+      const blob = await buildJsonDump();
+      await saveBlob(blob, `sarafi-soltani-data-${new Date().toISOString().slice(0, 10)}.json`);
+      toast.push("خروجی JSON ذخیره شد");
+    } catch (e: any) { toast.push(String(e?.message || e), "error"); }
+    finally { setExporting(""); }
+  }
+
+  return (
+    <>
+      <div className="grid grid-3" style={{ marginBottom: 16 }}>
+        <div className="stat"><div className="label">حجم پایگاه‌داده</div><div className="value" dir="ltr">{((data?.size || 0) / 1024 / 1024).toFixed(1)} <small>MB</small></div><div className="foot">ذخیره‌سازی محلی</div></div>
+        <div className="stat"><div className="label">کل ردیف‌ها</div><div className="value">{fmt(totalRows)}</div><div className="foot">{data?.stats.length || 0} جدول دارای داده</div></div>
+        <div className="stat"><div className="label">ساختار</div><div className="value">{TABLES.length}</div><div className="foot">جدول سازگار با Mastersoft</div></div>
+      </div>
+
+      <div className="grid grid-2">
+        <div className="card">
+          <div className="card-head"><div><h3>بازیابی بکاپ</h3><div className="sub">دامپ SQL مای‌اس‌کیوال / Mastersoft</div></div></div>
+          <div className="card-body">
+            <Notice kind="warn" title="قبل از بازیابی">
+              از داده‌های فعلی بکاپ بگیرید. «جایگزینی کامل» همهٔ داده‌ها را پاک می‌کند؛ «ادغام» ردیف‌های هم‌شناسه را به‌روزرسانی می‌کند.
+            </Notice>
+            <div className="seg" style={{ margin: "14px 0", width: "fit-content" }}>
+              <button className={mode === "replace" ? "active" : ""} onClick={() => setMode("replace")}>جایگزینی کامل</button>
+              <button className={mode === "merge" ? "active" : ""} onClick={() => setMode("merge")}>ادغام</button>
+            </div>
+            <input ref={fileRef} type="file" accept=".sql,.txt,text/plain" style={{ display: "none" }}
+              onChange={(e) => { const f = e.target.files?.[0]; if (f) handleImport(f); e.target.value = ""; }} />
+            <button className="btn btn-primary btn-block" disabled={busy} onClick={() => fileRef.current?.click()}>
+              {busy ? <Loader2 className="spin" size={16} /> : <Upload size={16} />} انتخاب فایل بکاپ
+            </button>
+            <div className="muted-note" style={{ marginTop: 10 }}>
+              فایل‌های چند گیگابایتی به‌صورت جریانی خوانده می‌شوند و کامل در حافظه بار نمی‌شوند.
+            </div>
+
+            {progress && (
+              <div style={{ marginTop: 16 }}>
+                <div className="progress-meta"><span>{progress.message}</span><span>{progress.percent}٪</span></div>
+                <div className="progress"><i style={{ width: `${progress.percent}%` }} /></div>
+              </div>
+            )}
+
+            {result && (
+              <div className={`notice ${result.errors.length ? "warn" : "ok"}`} style={{ marginTop: 14, display: "block" }}>
+                <div style={{ display: "flex", gap: 8, alignItems: "center", fontWeight: 700, marginBottom: 4 }}>
+                  {result.errors.length ? <AlertTriangle size={15} /> : <CheckCircle2 size={15} />} بازیابی کامل شد
+                </div>
+                <div style={{ fontSize: 11, lineHeight: 2 }}>
+                  {fmt(result.rows)} ردیف در {result.tables} جدول · {(result.durationMs / 1000).toFixed(1)} ثانیه
+                  {result.skipped > 0 && <> · {result.skipped} دستور نادیده گرفته شد</>}
+                </div>
+                {counts && (
+                  <div className="import-counts">
+                    {([["customers", "مشتری"], ["currencies", "ارز"], ["journal", "ژورنال"], ["statement", "سند"], ["sent_hawala", "ارسالی"], ["recieved_hawala", "دریافتی"], ["transactions", "انتقال"], ["exchange", "تبادله"], ["cheques", "چک"], ["expenses", "مصرف"]] as [string, string][]).map(([k, label]) => (
+                      <div key={k}><span>{label}</span><b dir="ltr">{fmt(counts[k] || 0)}</b></div>
+                    ))}
+                  </div>
+                )}
+                {result.errors.length > 0 && (
+                  <ul style={{ margin: "8px 0 0", paddingInlineStart: 16, fontSize: 10 }}>
+                    {result.errors.slice(0, 5).map((e, i) => <li key={i}>{e}</li>)}
+                  </ul>
+                )}
+                <button className="btn btn-sm" style={{ marginTop: 10 }} onClick={() => location.reload()}>
+                  <RefreshCw size={13} /> بارگذاری مجدد برنامه
+                </button>
+              </div>
+            )}
+          </div>
+        </div>
+
+        <div className="card">
+          <div className="card-head"><div><h3>گرفتن بکاپ</h3><div className="sub">خروجی کامل و قابل بازیابی</div></div></div>
+          <div className="card-body">
+            <p className="muted-note" style={{ marginTop: 0 }}>
+              بکاپ SQL همهٔ جدول‌ها را با ساختار اصلی Mastersoft تولید می‌کند و در همین برنامه یا نسخهٔ قدیمی قابل بازیابی است.
+            </p>
+            <div className="grid" style={{ gap: 8 }}>
+              <button className="btn btn-primary" disabled={!!exporting} onClick={exportSql}>
+                {exporting === "sql" ? <Loader2 className="spin" size={16} /> : <HardDriveDownload size={16} />} خروجی کامل SQL
+              </button>
+              <button className="btn" disabled={!!exporting} onClick={exportJson}>
+                {exporting === "json" ? <Loader2 className="spin" size={16} /> : <FileJson size={16} />} خروجی JSON
+              </button>
+            </div>
+            <Notice kind="info" title="نگهداری ایمن">
+              بکاپ شامل معلومات هویتی مشتریان است؛ آن را در جای امن نگه دارید و در کانال عمومی منتشر نکنید.
+            </Notice>
+            <div className="section-title" style={{ marginTop: 18 }}>آخرین وضعیت</div>
+            <div className="kv">
+              <dt>جدول‌های دارای داده</dt><dd>{data?.stats.length || 0}</dd>
+              <dt>کل ردیف‌ها</dt><dd>{fmt(totalRows)}</dd>
+              <dt>موتور</dt><dd>{isTauri() ? "SQLite محلی" : "IndexedDB مرورگر"}</dd>
+            </div>
           </div>
         </div>
       </div>
     </>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* سیستم                                                               */
+/* ------------------------------------------------------------------ */
+function SystemTab() {
+  const toast = useToast();
+  const [confirmReset, setConfirmReset] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const { data } = useAsync(async () => ({
+    size: await databaseSize(),
+    stats: await databaseStats(),
+    demo: await getMeta("demo_seeded"),
+  }), []);
+
+  async function doReset() {
+    if (!isAdmin()) { toast.push("فقط مدیر سیستم می‌تواند داده‌ها را پاک کند", "error"); return; }
+    setBusy(true);
+    try {
+      await resetDatabase();
+      await initDatabase();
+      clearSession();
+      toast.push("دیتابیس خالی شد — برنامه بازنشانی می‌شود");
+      setTimeout(() => location.reload(), 1000);
+    } catch (e: any) { toast.push(String(e?.message || e), "error"); }
+    finally { setBusy(false); setConfirmReset(false); }
+  }
+
+  return (
+    <div className="grid grid-2">
+      <div className="card">
+        <div className="card-head"><h3>اطلاعات برنامه</h3></div>
+        <div className="card-body">
+          <div className="kv">
+            <dt>برنامه</dt><dd>صرافی سلطانی — نسخهٔ ۱.۰</dd>
+            <dt>حالت اجرا</dt><dd>{isTauri() ? "دسکتاپ (Tauri)" : "وب / PWA"}</dd>
+            <dt>ذخیره‌سازی</dt><dd>{isTauri() ? "فایل SQLite محلی" : "IndexedDB مرورگر"}</dd>
+            <dt>حجم داده</dt><dd dir="ltr">{((data?.size || 0) / 1024 / 1024).toFixed(1)} MB</dd>
+            <dt>وضعیت داده</dt><dd>{data?.demo === "1" ? "دادهٔ نمونه" : "دادهٔ واقعی"}</dd>
+            <dt>جدول‌ها</dt><dd>{TABLES.length}</dd>
+          </div>
+          <Notice kind="ok" title="کاملاً آفلاین">داده‌ها فقط روی همین دستگاه ذخیره می‌شوند و برنامه به اینترنت نیاز ندارد.</Notice>
+          <div className="card-actions" style={{ justifyContent: "flex-start" }}>
+            <button className="btn" onClick={() => { clearSession(); location.reload(); }}><LogOut size={15} /> خروج از حساب</button>
+          </div>
+        </div>
+      </div>
+
+      <div className="card">
+        <div className="card-head"><h3>جدول‌های پایگاه‌داده</h3><div className="spacer" /><span className="chip gray">{data?.stats.length || 0} دارای داده</span></div>
+        <div className="table-wrap" style={{ maxHeight: 340, overflow: "auto" }}>
+          <table className="tbl">
+            <thead><tr><th>جدول</th><th className="ltr">ردیف</th></tr></thead>
+            <tbody>
+              {(data?.stats || []).map((t) => <tr key={t.table}><td><span dir="ltr">{t.table}</span></td><td className="ltr">{fmt(t.rows)}</td></tr>)}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div className="card" style={{ gridColumn: "1 / -1" }}>
+        <div className="card-head"><h3>منطقهٔ خطر</h3></div>
+        <div className="card-body">
+          <p className="muted-note" style={{ marginTop: 0 }}>پاک‌سازی کامل، همهٔ اسناد، مشتریان و کاربران را حذف می‌کند و فقط حساب‌های سیستمی و کاربر پیش‌فرض باقی می‌مانند. این عمل برگشت‌پذیر نیست.</p>
+          {!confirmReset ? (
+            <button className="btn btn-danger" onClick={() => setConfirmReset(true)}><RotateCcw size={15} /> پاک‌سازی کامل داده‌ها</button>
+          ) : (
+            <div className="notice danger">
+              <div>
+                <b>آیا مطمئن هستید؟</b> پیش از ادامه بکاپ بگیرید.
+                <div style={{ display: "flex", gap: 6, marginTop: 8 }}>
+                  <button className="btn btn-sm btn-danger" disabled={busy} onClick={doReset}>{busy ? <Loader2 className="spin" size={14} /> : null} بلی، پاک کن</button>
+                  <button className="btn btn-sm" onClick={() => setConfirmReset(false)}>انصراف</button>
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
   );
 }

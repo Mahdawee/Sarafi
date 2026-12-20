@@ -1109,6 +1109,19 @@ export async function updateRowByUid(table: string, uidv: string, data: Record<s
   await updateRow(table, row.id, data);
 }
 
+export async function cancelSentHawala(hawalaUid: string): Promise<void> {
+  const row = await first<any>(`SELECT * FROM sent_hawala WHERE uid=?`, [hawalaUid]);
+  if (!row) return;
+  await transaction(async () => {
+    await run(`DELETE FROM statement WHERE module_uid=?`, [hawalaUid]);
+    await updateRow("sent_hawala", row.id, {
+      status: "cancelled",
+      status_details: `لغو شده در ${todaySql()}`,
+    });
+  });
+  await logActivity("Sent Hawala", "Cancel", hawalaUid, "", getSession() || {});
+}
+
 export async function cancelReceivedHawala(hawalaUid: string): Promise<void> {
   const row = await first<any>(`SELECT * FROM recieved_hawala WHERE uid=?`, [hawalaUid]);
   if (!row) return;

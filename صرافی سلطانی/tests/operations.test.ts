@@ -8,7 +8,7 @@ import { importSqlDump } from "../src/db/sql-import";
 import { hawalaList } from "../src/db/queries";
 import {
   createExchange, createReceivedHawala, createSentHawala, createTransactions, createExpense,
-  currencies, deleteByUid, getCompany, passReceivedHawala, cancelReceivedHawala, setTransactionStatus,
+  currencies, deleteByUid, getCompany, passReceivedHawala, cancelReceivedHawala, cancelSentHawala, setTransactionStatus,
 } from "../src/db/accounting";
 
 class NodeAdapter implements SqlAdapter {
@@ -65,6 +65,16 @@ describe("عملیات تجاری", () => {
     expect(h.from_account).toBe(company.uid);
     const st = await all<any>(`SELECT * FROM statement WHERE module_uid=?`, [h.uid]);
     expect(st.length).toBeGreaterThan(0);
+  });
+
+  it("حوالهٔ ارسالی لغو می‌شود و از لیست فعال کنار می‌رود", async () => {
+    const h = await first<any>(`SELECT * FROM sent_hawala WHERE hawala_num='900001'`);
+    await cancelSentHawala(h.uid);
+    expect(Number(await scalar(`SELECT COUNT(*) FROM statement WHERE module_uid=?`, [h.uid]))).toBe(0);
+    const active = await hawalaList("sent", { pageSize: 200 });
+    expect(active.rows.some((r: any) => r.uid === h.uid)).toBe(false);
+    const cancelled = await hawalaList("sent", { status: "cancelled", pageSize: 200 });
+    expect(cancelled.rows.some((r: any) => r.uid === h.uid)).toBe(true);
   });
 
   it("حوالهٔ دریافتی، پاس و لغو می‌شود", async () => {
