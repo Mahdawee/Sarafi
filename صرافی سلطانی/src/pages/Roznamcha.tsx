@@ -196,7 +196,7 @@ export default function Roznamcha() {
         all<any>(`SELECT * FROM journal WHERE ${endCond("journal_date")} ORDER BY journal_date, id`, scoped ? [end] : []),
         all<any>(`SELECT * FROM exchange WHERE ${endCond("exchange_date")} AND exchange_type='cash_exchange' ORDER BY exchange_date, id`, scoped ? [end] : []),
         all<any>(`SELECT * FROM sent_hawala WHERE ${endCond("hawala_date")} AND hawala_type='sent_hawala_cash' AND COALESCE(status,'passed')<>'cancelled' ORDER BY hawala_date, id`, scoped ? [end] : []),
-        all<any>(`SELECT * FROM recieved_hawala WHERE COALESCE(NULLIF(status_date,''), rec_hawala_date) <= ? AND rec_hawala_type='rec_hawala_without_account' AND status IN ('done','passed') AND COALESCE(cancelled,'no')<>'yes' AND to_account=? ORDER BY rec_hawala_date, id`, scoped ? [end, company.uid] : [end || "9999-12-31", company.uid]),
+        all<any>(`SELECT * FROM recieved_hawala WHERE COALESCE(NULLIF(status_date,''), rec_hawala_date) <= ? AND status IN ('done','passed') AND COALESCE(cancelled,'no')<>'yes' AND to_account=? ORDER BY rec_hawala_date, id`, scoped ? [end, company.uid] : [end || "9999-12-31", company.uid]),
         all<any>(`SELECT * FROM expenses WHERE ${endCond("expense_date")} ORDER BY expense_date, id`, scoped ? [end] : []),
       ]);
 
