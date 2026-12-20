@@ -329,7 +329,43 @@ async function ensureSchema(a: SqlAdapter, onProgress?: (m: string) => void) {
     try { await a.exec(idx); } catch (e) { console.warn("index", idx, e); }
   }
   await a.exec("PRAGMA user_version=1");
+  // اصلاح یک‌بارهٔ وضعیت نمایش استیتمنت: قیدهای افتتاحیه/مشتریِ مخفی در
+  // بکاپ‌های قدیمی نباید کل گردش حساب را از چشم کاربر پنهان کنند.
+  try { await applyStatementVisibility(a); } catch (e) { console.warn("statement visibility", e); }
   await a.persist();
+}
+
+/**
+ * قیدهای Opening Balance با مبلغ صفر را پنهان و قیدهای مشتری را — که در
+ * بکاپ‌های Mastersoft با hide=yes آمده‌اند — نمایان می‌کند. فقط یک بار روی
+ * هر پایگاه‌داده اجرا می‌شود؛ پنهان‌کردن دستی بعدی کاربر دست‌نخورده می‌ماند.
+ */
+async function applyStatementVisibility(a: SqlAdapter, force = false): Promise<void> {
+  const key = "statement_visibility_v2";
+  try {
+    const done = await a.all<{ v: string }>(`SELECT v FROM ${META_TABLE} WHERE k=?`, [key]);
+    if (!force && done[0]?.v === "1") return;
+    await a.run(`UPDATE statement SET hide='yes'
+      WHERE module_name='Opening Balance'
+        AND COALESCE(CAST(debit AS REAL),0)=0 AND COALESCE(CAST(credit AS REAL),0)=0`);
+    await a.run(`UPDATE statement SET hide='no'
+      WHERE module_name='Opening Balance'
+        AND (COALESCE(CAST(debit AS REAL),0)<>0 OR COALESCE(CAST(credit AS REAL),0)<>0)`);
+    await a.run(`UPDATE statement SET hide='no'
+      WHERE COALESCE(hide,'no')='yes' AND COALESCE(entry_type,'')='customer'
+        AND (COALESCE(CAST(debit AS REAL),0)<>0 OR COALESCE(CAST(credit AS REAL),0)<>0)
+        AND customer NOT IN (SELECT uid FROM customers WHERE COALESCE(built_in,'no')='yes')`);
+    await a.run(`INSERT OR REPLACE INTO ${META_TABLE} (k,v) VALUES (?,?)`, [key, "1"]);
+    await a.persist();
+  } catch (e) {
+    console.warn("applyStatementVisibility", e);
+  }
+}
+
+/** اجرای دوبارهٔ اصلاح نمایش استیتمنت پس از وارد‌سازی بکاپ. */
+export async function normalizeStatementVisibility(): Promise<void> {
+  if (!adapter) return;
+  await applyStatementVisibility(adapter, true);
 }
 
 /** اگر بکاپ Mastersoft ستون تازه‌ای داشت، بدون از دست دادن داده اضافه می‌شود */

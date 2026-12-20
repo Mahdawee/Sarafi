@@ -61,7 +61,9 @@ export async function loadCustomersForPicker(limit = 100000): Promise<any[]> {
     `SELECT uid, firstname, lastname, phone, whatsapp, account, type, is_safe_equalance, built_in,
             TRIM(COALESCE(firstname,'') || ' ' || COALESCE(lastname,'')) AS name_full
      FROM customers
-     ORDER BY (built_in='yes') DESC, id DESC LIMIT ?`,
+     ORDER BY CASE WHEN account GLOB '[0-9]*' THEN CAST(account AS INTEGER) ELSE 2147483647 END,
+              account COLLATE NOCASE, id
+     LIMIT ?`,
     [limit]
   );
   const typeLabel: Record<string, string> = {

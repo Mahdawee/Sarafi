@@ -1073,7 +1073,7 @@ export async function setOpeningBalance(customerUid: string, currencyUid: string
       date: todaySql(), customer: customerUid, currency: currencyUid,
       debit, credit, moduleUid: obUid, moduleName: "Opening Balance",
       link: `customers/edit/${customerUid}`, description: "Customer Opening Balance",
-      hide: true, crossCheck: `customer_opening_balance${obUid}`,
+      hide: false, crossCheck: `customer_opening_balance${obUid}`,
       remarks: "ماندهٔ افتتاحیه",
     }]);
   }

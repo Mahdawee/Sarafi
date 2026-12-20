@@ -151,7 +151,7 @@ export default function ReceivedHawala() {
                       <SortTh label="کمیشن شعبه" col="debit_commission" sort={sorted.sort} onSort={sorted.toggle} className="ltr" />
                       <SortTh label="کمیشن پاس" col="pass_commission" sort={sorted.sort} onSort={sorted.toggle} className="ltr" />
                       <SortTh label="ثبت‌کننده" col="user_name" sort={sorted.sort} onSort={sorted.toggle} />
-                      <th style={{ width: 104 }}>عملیات</th>
+                      <th style={{ width: 132 }}>عملیات</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -189,6 +189,7 @@ export default function ReceivedHawala() {
                             <button className="act" title="جزئیات" onClick={() => setSelected(h)}><Eye /></button>
                             {h.status === "pending" && h.cancelled !== "yes" && <button className="act" title="پاس به حساب" onClick={() => setPassing(h)}><CheckCircle2 /></button>}
                             {h.cancelled !== "yes" && <button className="act act-view" title="ویرایش" onClick={() => setEditing(h)}><Pencil /></button>}
+                            {h.cancelled !== "yes" && h.status !== "cancelled" && <button className="act danger" title="لغو حواله" onClick={() => setCancelling(h)}><XCircle /></button>}
                             <button className="act danger" title="حذف" onClick={() => setDeleting(h)}><Trash2 /></button>
                           </div>
                         </td>

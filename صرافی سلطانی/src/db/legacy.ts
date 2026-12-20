@@ -8,7 +8,7 @@
  * هیچ ردیفی بی‌صدا دور ریخته نمی‌شود.
  */
 import wasmUrl from "sql.js/dist/sql-wasm.wasm?url";
-import { all, db, run, scalar, tableColumns, setMeta } from "./database";
+import { all, db, normalizeStatementVisibility, run, scalar, tableColumns, setMeta } from "./database";
 import { TABLES } from "./schema.generated";
 import { jalaliToGregorian } from "../lib/jalali";
 import { parseCreate, parseValues, statements, type ColumnDef, type ImportResult } from "./sql-import";
@@ -802,6 +802,7 @@ async function migrateStaged(
   inserted += await insertRows("statement", stmtRows);
 
   await resetStaging();
+  await normalizeStatementVisibility();
   await setMeta("blank_start", "1");
   await setMeta("demo_seeded", "0");
   onProgress?.({ phase: "finalize", percent: 100, rows: inserted, totalRows: inserted, message: "تبدیل بکاپ قدیمی کامل شد" });

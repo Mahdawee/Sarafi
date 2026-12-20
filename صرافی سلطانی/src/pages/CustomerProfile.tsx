@@ -39,7 +39,7 @@ function markTint(v?: string | null) {
   const hex = (v || "").replace("#", "");
   if (!/^[0-9a-f]{6}$/i.test(hex)) return undefined;
   const n = parseInt(hex, 16);
-  return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, .10)`;
+  return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, .20)`;
 }
 
 function typeLabels(): Record<string, string> {
@@ -90,6 +90,18 @@ export default function CustomerProfile() {
     return list.map((r) => ({ ...r, ccy: cmap.find((c) => c.uid === r.currency) }));
   }, [id, currency, module, from, to, kw, direction, revision]);
 
+  // مانده پیش از «از تاریخ» تا ستون مانده حساب در بازه‌های فیلترشده هم درست باشد.
+  const { data: priorBalance } = useAsync(async () => {
+    if (!from) return 0;
+    const where = ["customer=?", "statement_date < ?"];
+    const p: any[] = [id, from];
+    if (currency) { where.push("currency=?"); p.push(currency); }
+    const r = await first<{ n: number }>(
+      `SELECT COALESCE(SUM(CAST(credit AS REAL)-CAST(debit AS REAL)),0) AS n FROM statement WHERE ${where.join(" AND ")}`, p
+    );
+    return toNum(r?.n);
+  }, [id, currency, from, revision]);
+
   function changeCurrency(v: string) {
     setCurrency(v);
     const next = new URLSearchParams(searchParams);
@@ -129,12 +141,21 @@ export default function CustomerProfile() {
   useEffect(() => { if (!currency && defaultCurrency) setCurrency(defaultCurrency); }, [defaultCurrency, currency]);
 
   const displayRows = useMemo(() => {
-    let bal = 0;
-    return (rows || []).map((r) => {
+    let bal = from ? toNum(priorBalance) : 0;
+    const out: any[] = [];
+    if (from) {
+      out.push({
+        id: "__prior", uid: "__prior", statement_date: from, sorting_date_time: `${from} 00:00:00`,
+        module_name: "Opening Balance", description: "مانده پیش از این تاریخ", debit: "0", credit: "0",
+        running: bal, ccy: (ccys || []).find((c: any) => c.uid === currency), isPrior: true,
+      });
+    }
+    for (const r of rows || []) {
       bal += toNum(r.credit) - toNum(r.debit);
-      return { ...r, running: bal };
-    });
-  }, [rows]);
+      out.push({ ...r, running: bal });
+    }
+    return out;
+  }, [rows, from, priorBalance, currency, ccys]);
 
   const totals = useMemo(() => {
     return displayRows.reduce((s, r) => ({ d: s.d + toNum(r.debit), c: s.c + toNum(r.credit) }), { d: 0, c: 0 });
@@ -335,7 +356,10 @@ export default function CustomerProfile() {
                         const time = r.sorting_date_time ? formatCalendarTime(r.sorting_date_time) : "";
                         return (
                           <tr key={r.uid + r.id}
-                            style={r.color_code_statement && r.color_code_statement !== "#ffffff" ? { background: markTint(r.color_code_statement) } : undefined}>
+                            style={r.color_code_statement && r.color_code_statement !== "#ffffff" ? {
+                              background: markTint(r.color_code_statement),
+                              boxShadow: `inset 3px 0 0 ${r.color_code_statement}`,
+                            } : undefined}>
                             <td className="stmt-idx">{index + 1}</td>
                             <td className="stmt-date">
                               <b><DateText value={r.statement_date} /></b>
@@ -348,15 +372,15 @@ export default function CustomerProfile() {
                             <td className={`ltr money ${toNum(r.credit) ? "pos" : "zero"}`}>{toNum(r.credit) ? fmt(r.credit) : "0"} <small>{r.ccy?.name || ""}</small></td>
                             <td className={`ltr money ${toNum(r.debit) ? "neg" : "zero"}`}>{toNum(r.debit) ? `${fmt(r.debit)}-` : "0"} <small>{r.ccy?.name || ""}</small></td>
                             <td className={`ltr money ${r.running < 0 ? "neg" : r.running > 0 ? "pos" : "zero"}`}>{fmt(Math.abs(r.running))}{r.running < 0 ? "-" : ""} <small>{r.ccy?.name || ""}</small></td>
-                            <td className="stmt-check"><input type="checkbox" aria-label="ملاحظه شد" checked={r.check_status === "yes"} onChange={(e) => setChecked(r, e.target.checked)} /></td>
+                            <td className="stmt-check">{r.isPrior ? "—" : <input type="checkbox" aria-label="ملاحظه شد" checked={r.check_status === "yes"} onChange={(e) => setChecked(r, e.target.checked)} />}</td>
                             <td>
-                              <select className="stmt-color-select" aria-label="رنگ علامت"
+                              {r.isPrior ? "—" : <select className="stmt-color-select" aria-label="رنگ علامت"
                                 value={r.color_code_statement || "#ffffff"} onChange={(e) => setMark(r, e.target.value)}
                                 style={{ borderColor: markColor(r.color_code_statement).value }}>
                                 {MARK_COLORS.map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}
-                              </select>
+                              </select>}
                             </td>
-                            <td><button className="act danger" title="پنهان‌کردن ردیف" type="button" onClick={() => hideRow(r)}><Trash2 size={12} /></button></td>
+                            <td>{r.isPrior ? "—" : <button className="act danger" title="پنهان‌کردن ردیف" type="button" onClick={() => hideRow(r)}><Trash2 size={12} /></button>}</td>
                           </tr>
                         );
                       })}

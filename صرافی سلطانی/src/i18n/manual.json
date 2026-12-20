@@ -5299,4 +5299,62 @@
 "en": "Paid to",
 "ps": "ورکړل شو ته"
 }
+,
+"آمد و رفت نقدی حساب شرکت بر اساس ارزهای نمایش‌داده‌شده؛ کیش هر روز = آمد منهای رفت همان روز": {
+"en": "Cash inflow and outflow of the company account by displayed currencies; daily cash = inflow minus outflow of that day",
+"ps": "د شرکت حساب نغدي راتګ او وتل د ښودل شوو پیسو له مخې؛ د هرې ورځې کیش = هماغې ورځې راتګ منفي وتل"
+},
+"از قبل": {
+"en": "than before",
+"ps": "له مخکې"
+},
+"بیشتر": {
+"en": "More",
+"ps": "ډېر"
+},
+"کمتر": {
+"en": "Less",
+"ps": "لږ"
+},
+"تفاوت با قبل": {
+"en": "Difference vs previous",
+"ps": "له مخکې سره توپیر"
+},
+"کیش امروز": {
+"en": "Today's cash",
+"ps": "د نن کیش"
+},
+"کیش این روز": {
+"en": "Cash of this day",
+"ps": "د دې ورځې کیش"
+},
+"کیش این ماه": {
+"en": "Cash of this month",
+"ps": "د دې میاشتې کیش"
+},
+"کیش دورهٔ قبل": {
+"en": "Cash of previous period",
+"ps": "د مخکې دورې کیش"
+},
+"کیش دیروز": {
+"en": "Yesterday's cash",
+"ps": "د پرون کیش"
+},
+"کیش روز قبل": {
+"en": "Previous day's cash",
+"ps": "د مخکې ورځې کیش"
+},
+"کیش ماه قبل": {
+"en": "Previous month's cash",
+"ps": "د مخکې میاشتې کیش"
+},
+"کیش کل دوره": {
+"en": "Cash of the whole period",
+"ps": "د ټولې دورې کیش"
+}
+,
+"موجودی تا این روز": {
+"en": "Balance up to this day",
+"ps": "تر دې ورځې پورې موجودي"
+}
 }

@@ -553,7 +553,14 @@ export function CustomerPicker({
   const [box, setBox] = useState<{ top?: number; bottom?: number; left: number; width: number } | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
-  const selected = customers.find((c) => c.uid === value);
+  const ordered = useMemo(() => [...customers].sort((a, b) => {
+    const na = Number(String(a?.account ?? "").replace(/\D/g, ""));
+    const nb = Number(String(b?.account ?? "").replace(/\D/g, ""));
+    const va = Number.isFinite(na) && na > 0 ? na : Number.MAX_SAFE_INTEGER;
+    const vb = Number.isFinite(nb) && nb > 0 ? nb : Number.MAX_SAFE_INTEGER;
+    return va - vb || String(a?.account ?? "").localeCompare(String(b?.account ?? ""), "fa");
+  }), [customers]);
+  const selected = ordered.find((c) => c.uid === value);
   const labelOf = (c: any) => {
     const name = c?.name_full || `${c?.firstname ?? ""} ${c?.lastname ?? ""}`.trim();
     return `${c?.account != null && c?.account !== "" ? `${c.account} — ` : ""}${name || "(بی‌نام)"}`;
@@ -589,7 +596,7 @@ export function CustomerPicker({
   }, [open, place]);
 
   const needle = q.trim().toLowerCase();
-  const filtered = customers.filter((c) => {
+  const filtered = ordered.filter((c) => {
     if (!needle) return true;
     const label = (c.name_full || `${c.firstname ?? ""} ${c.lastname ?? ""}`).toLowerCase();
     return label.includes(needle)

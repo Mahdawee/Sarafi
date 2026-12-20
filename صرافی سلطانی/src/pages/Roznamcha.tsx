@@ -10,7 +10,7 @@ import { all } from "../db/database";
 import { DatePicker, DateText, Empty, ErrorBox, Loading, PageHead, Pagination, SearchInput } from "../components/ui";
 import { fmt, num } from "../lib/format";
 import { todaySql } from "../db/util";
-import { formatCalendarTime, monthRange, toJalaliLong } from "../lib/jalali";
+import { addDays, formatCalendarTime, monthRange, toJalaliLong } from "../lib/jalali";
 import { getPrefs, isCurrencyHidden, savePrefs, type RoznamchaFilter } from "../lib/prefs";
 
 type View = "cash" | "ledger" | "daily";
@@ -190,6 +190,7 @@ export default function Roznamcha() {
     const cashFlows: CashRow[] = [];
     const effects: Flow[] = [];
     let opening: Array<{ currency: string; net: number }> = [];
+    let prior: Array<{ currency: string; net: number }> = [];
     if (company.uid) {
       const endCond = (col: string) => scoped ? `${col} <= ?` : "1=1";
       const [allJournals, allExchanges, allSent, allRec, allExpenses] = await Promise.all([
@@ -292,6 +293,14 @@ export default function Roznamcha() {
         const before = new Map<string, number>();
         for (const f of effects) if (f.date < start) before.set(f.ccy, (before.get(f.ccy) || 0) + f.inAmount - f.outAmount);
         opening = [...before.entries()].map(([currency, net]) => ({ currency, net }));
+        // «کیش روز/ماه قبل» باید خودِ گردش همان دوره باشد، نه ماندهٔ تجمعی.
+        const prevStart = scope === "month" ? monthRange(addDays(start, -1))[0] : addDays(start, -1);
+        const prevEnd = scope === "month" ? monthRange(addDays(start, -1))[1] : addDays(start, -1);
+        const prev = new Map<string, number>();
+        for (const f of effects) {
+          if (f.date >= prevStart && f.date <= prevEnd) prev.set(f.ccy, (prev.get(f.ccy) || 0) + f.inAmount - f.outAmount);
+        }
+        prior = [...prev.entries()].map(([currency, net]) => ({ currency, net }));
       }
       const inRange = (d: string) => !scoped || (d >= start && d <= end);
       const rangeFlows = cashFlows.filter((f) => inRange(f.date));
@@ -300,7 +309,7 @@ export default function Roznamcha() {
       effects.length = 0; effects.push(...rangeEffects);
     }
     cashFlows.sort((a, b) => String(b.date || "").localeCompare(String(a.date || "")) || String(b.time || "").localeCompare(String(a.time || "")));
-    return { entries, cashRows: cashFlows, opening, effects };
+    return { entries, cashRows: cashFlows, opening, effects, prior };
   }, [date, scope, revision, currencies.length, company.uid]);
 
   function setModeAndSave(v: RoznamchaFilter) {
@@ -334,9 +343,21 @@ export default function Roznamcha() {
     return m;
   }, [cashRows, data?.opening, data?.effects, visibleCurrencies]);
 
+  const priorTotals = useMemo(() => {
+    const m = new Map<string, number>();
+    for (const p of data?.prior || []) m.set(p.currency, p.net);
+    return m;
+  }, [data?.prior]);
+
   const cashCards = visibleCurrencies.map((c: any) => {
     const v = cashTotals.get(String(c.uid)) || { open: 0, in: 0, out: 0, count: 0 };
-    return { ...c, open: v.open, in: v.in, out: v.out, close: v.open + v.in - v.out, diff: v.in - v.out, count: v.count };
+    const net = v.in - v.out;
+    const prev = priorTotals.get(String(c.uid)) || 0;
+    return {
+      ...c, open: v.open, in: v.in, out: v.out, close: v.open + v.in - v.out,
+      stockOpen: v.open, stockClose: v.open + v.in - v.out,
+      net, prev, diff: net - prev, count: v.count,
+    };
   });
 
   const cashCurrencyFiltered = cashCcy === "all" ? cashRows : cashRows.filter((r) => r.ccy === cashCcy);
@@ -371,7 +392,7 @@ export default function Roznamcha() {
 
   const title = view === "cash" ? "روزنامچه ۱ — دخل و کیش"
     : view === "ledger" ? "روزنامچه ۲ — دفتر معاملات" : "روزنامچه ۳ — بستن روز";
-  const desc = view === "cash" ? "آمد و رفت نقدی حساب شرکت بر اساس ارزهای نمایش‌داده‌شده، با موجودی کیش امروز و دیروز"
+  const desc = view === "cash" ? "آمد و رفت نقدی حساب شرکت بر اساس ارزهای نمایش‌داده‌شده؛ کیش هر روز = آمد منهای رفت همان روز"
     : view === "ledger" ? "همهٔ معاملات روزنامه با فیلتر همه یا فقط نقد" : "خلاصهٔ بستن روز، تفاوت دخل و جمع ماژول‌ها";
 
   return (
@@ -517,10 +538,10 @@ function CashBook({
   cashTotals: Map<string, { open: number; in: number; out: number; count: number }>;
   dateIsToday: boolean; onLedger: () => void;
 }) {
-  const before = scope === "day" ? (dateIsToday ? "موجودی کیش دیروز" : "موجودی کیش روز قبل")
-    : scope === "month" ? "موجودی کیش اول ماه" : "موجودی کیش شروع";
-  const after = scope === "day" ? (dateIsToday ? "موجودی کیش امروز" : "موجودی کیش این روز")
-    : scope === "month" ? "موجودی کیش آخر ماه" : "موجودی کیش فعلی";
+  const before = scope === "day" ? (dateIsToday ? "کیش دیروز" : "کیش روز قبل")
+    : scope === "month" ? "کیش ماه قبل" : "کیش دورهٔ قبل";
+  const after = scope === "day" ? (dateIsToday ? "کیش امروز" : "کیش این روز")
+    : scope === "month" ? "کیش این ماه" : "کیش کل دوره";
   return (
     <div className="roz-cashbook">
       <div className="roz-cash-cards">
@@ -528,17 +549,18 @@ function CashBook({
           <div className="card roz-cash-card" key={c.uid}>
             <div className="roz-cash-card-head">
               <div><span className="roz-cash-ccy">{c.name}</span><small>{c.symbol || c.name}</small></div>
-              <span className={`chip ${c.diff >= 0 ? "green" : "red"}`}>{c.diff >= 0 ? "افزایش" : "کاهش"} {fmt(Math.abs(c.diff))}</span>
+              <span className={`chip ${c.diff >= 0 ? "green" : "red"}`}>{c.diff >= 0 ? "بیشتر" : "کمتر"} از قبل {fmt(Math.abs(c.diff))}</span>
             </div>
-            <div className="roz-cash-big" dir="ltr">{fmt(c.close)} <small>{c.symbol || ""}</small></div>
+            <div className="roz-cash-big" dir="ltr">{fmt(c.net)} <small>{c.symbol || ""}</small></div>
             <div className="roz-cash-mini">
-              <div><span>{before}</span><b dir="ltr">{fmt(c.open)}</b></div>
-              <div><span>{after}</span><b dir="ltr">{fmt(c.close)}</b></div>
-              <div><span>تفاوت موجودی</span><b dir="ltr" className={c.diff >= 0 ? "pos" : "neg"}>{c.diff >= 0 ? "+" : "−"}{fmt(Math.abs(c.diff))}</b></div>
+              <div><span>{before}</span><b dir="ltr">{fmt(c.prev)}</b></div>
+              <div><span>{after}</span><b dir="ltr">{fmt(c.net)}</b></div>
+              <div><span>تفاوت با قبل</span><b dir="ltr" className={c.diff >= 0 ? "pos" : "neg"}>{c.diff >= 0 ? "+" : "−"}{fmt(Math.abs(c.diff))}</b></div>
             </div>
             <div className="roz-cash-foot">
               <span>آمد <b dir="ltr">{fmt(c.in)}</b></span>
               <span>رفت <b dir="ltr">{fmt(c.out)}</b></span>
+              <span>موجودی تا این روز <b dir="ltr">{fmt(c.stockClose)}</b></span>
               <span>{c.count.toLocaleString("fa-AF")} قید</span>
             </div>
           </div>
@@ -656,11 +678,11 @@ function DailyClose({ cards, scope, moduleSummary, entries, cname, csym }: {
         {cards.map((c) => (
           <div className="card roz-cash-card" key={c.uid}>
             <div className="roz-cash-card-head"><div><span className="roz-cash-ccy">{c.name}</span><small>{c.symbol || c.name}</small></div></div>
-            <div className="roz-cash-big" dir="ltr">{fmt(c.close)} <small>{c.symbol || ""}</small></div>
+            <div className="roz-cash-big" dir="ltr">{fmt(c.stockClose ?? c.close)} <small>{c.symbol || ""}</small></div>
             <div className="roz-cash-mini">
-              <div><span>{before}</span><b dir="ltr">{fmt(c.open)}</b></div>
-              <div><span>{after}</span><b dir="ltr">{fmt(c.close)}</b></div>
-              <div><span>تفاوت موجودی</span><b dir="ltr" className={c.diff >= 0 ? "pos" : "neg"}>{c.diff >= 0 ? "+" : "−"}{fmt(Math.abs(c.diff))}</b></div>
+              <div><span>{before}</span><b dir="ltr">{fmt(c.stockOpen ?? c.open)}</b></div>
+              <div><span>{after}</span><b dir="ltr">{fmt(c.stockClose ?? c.close)}</b></div>
+              <div><span>تفاوت موجودی</span><b dir="ltr" className={(c.stockClose - c.stockOpen) >= 0 ? "pos" : "neg"}>{(c.stockClose - c.stockOpen) >= 0 ? "+" : "−"}{fmt(Math.abs(c.stockClose - c.stockOpen))}</b></div>
             </div>
           </div>
         ))}
