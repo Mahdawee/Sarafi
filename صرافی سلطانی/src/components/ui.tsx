@@ -326,8 +326,9 @@ export function ErrorBox({ error, onRetry }: { error: string; onRetry?: () => vo
   );
 }
 
-export function Pagination({ page, pages, total, onPage, label = "ردیف" }: {
+export function Pagination({ page, pages, total, onPage, label = "ردیف", pageSize, onPageSize, pageSizes = [10, 20, 50, 100] }: {
   page: number; pages: number; total: number; onPage: (p: number) => void; label?: string;
+  pageSize?: number; onPageSize?: (n: number) => void; pageSizes?: number[];
 }) {
   const last = Math.max(1, pages);
   const current = Math.min(last, Math.max(1, page));
@@ -364,6 +365,14 @@ export function Pagination({ page, pages, total, onPage, label = "ردیف" }: {
           <input value={jump} inputMode="numeric" onChange={(e) => setJump(e.target.value)}
             onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); submitJump(); } }}
             onBlur={submitJump} aria-label="شماره صفحه" />
+        </label>
+      )}
+      {pageSize != null && onPageSize && (
+        <label className="page-size" title="تعداد سطرهای این جدول در هر صفحه">
+          <span>در صفحه</span>
+          <select value={pageSize} onChange={(e) => onPageSize(Number(e.target.value))} aria-label="تعداد سطر در صفحه">
+            {pageSizes.map((n) => <option key={n} value={n}>{n.toLocaleString("fa-AF")}</option>)}
+          </select>
         </label>
       )}
     </div>

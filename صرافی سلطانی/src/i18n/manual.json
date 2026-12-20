@@ -5194,5 +5194,109 @@
 "کاهش": {
 "en": "Decrease",
 "ps": "کموالی"
+},
+"آمد و رفت نقدی حساب شرکت بر اساس ارزهای نمایش‌داده‌شده، با موجودی کیش امروز و دیروز": {
+"en": "Company cash inflow/outflow for the currencies shown in Roznamcha, with today's and yesterday's cash balance",
+"ps": "د شرکت نغدي راغل او تلل د روزنامچه ښودل شوو پیسو له مخې، د نن او پرون کیش موجودي سره"
+},
+"آمدی ثبت نشده است": {
+"en": "No inflow recorded",
+"ps": "راغلی نه دی ثبت شوی"
+},
+"ارزی برای نمایش در روزنامچه انتخاب نشده است": {
+"en": "No currency is selected for Roznamcha display",
+"ps": "د روزنامچه لپاره هیڅ پیسې نه دي ټاکل شوې"
+},
+"از صفحهٔ اسعار، ستون «نمایش در روزنامچه» را تنظیم کنید": {
+"en": "Set “Show in Roznamcha” on the Currencies page",
+"ps": "له پیسو پاڼې، د «روزنامچه کې ښودل» اختیار تنظیم کړئ"
+},
+"تعداد سطر در صفحه": {
+"en": "Rows per page",
+"ps": "په مخ کې د سطرو شمېر"
+},
+"تعداد سطرهای این جدول در هر صفحه": {
+"en": "How many rows this table shows per page",
+"ps": "دا جدول په هر مخ کې څو سطرونه ښیي"
+},
+"تفاوت موجودی": {
+"en": "Balance difference",
+"ps": "د موجودۍ توپیر"
+},
+"در صفحه": {
+"en": "per page",
+"ps": "په مخ کې"
+},
+"دفتر": {
+"en": "Ledger",
+"ps": "دفتر"
+},
+"دفتر حساب شرکت": {
+"en": "Company account ledger",
+"ps": "د شرکت حساب دفتر"
+},
+"رفتی ثبت نشده است": {
+"en": "No outflow recorded",
+"ps": "تلل نه دي ثبت شوي"
+},
+"ستون «نمایش در روزنامچه» تعیین می‌کند کدام ارزها در ستون‌های آمد/رفت روزنامچه دیده شوند؛ ارزهای پنهان از آن جدول حذف می‌شوند.": {
+"en": "The “Show in Roznamcha” column decides which currencies appear in the Roznamcha inflow/outflow tables; hidden currencies are removed from those tables.",
+"ps": "د «روزنامچه کې ښودل» ستنه ټاکي چې کومې پیسې د روزنامچه د راغل/تلل ستنو کې وښودل شي؛ پټې پیسې له هغه جدول څخه لیرې کیږي."
+},
+"موجودی کیش آخر ماه": {
+"en": "Month-end cash balance",
+"ps": "د میاشتې پای کیش موجودي"
+},
+"موجودی کیش آغاز دوره": {
+"en": "Opening cash balance",
+"ps": "د دورې پیل کیش موجودي"
+},
+"موجودی کیش امروز": {
+"en": "Today's cash balance",
+"ps": "د نن کیش موجودي"
+},
+"موجودی کیش اول ماه": {
+"en": "Month-start cash balance",
+"ps": "د میاشتې پیل کیش موجودي"
+},
+"موجودی کیش این روز": {
+"en": "Cash balance on this day",
+"ps": "په دې ورځ کیش موجودي"
+},
+"موجودی کیش دیروز": {
+"en": "Yesterday's cash balance",
+"ps": "د پرون کیش موجودي"
+},
+"موجودی کیش روز قبل": {
+"en": "Previous day's cash balance",
+"ps": "د پخوانۍ ورځې کیش موجودي"
+},
+"موجودی کیش شروع": {
+"en": "Opening cash balance",
+"ps": "د پیل کیش موجودي"
+},
+"موجودی کیش فعلی": {
+"en": "Current cash balance",
+"ps": "اوسنۍ کیش موجودي"
+},
+"موجودی کیش پایان دوره": {
+"en": "Closing cash balance",
+"ps": "د دورې پای کیش موجودي"
+},
+"نمایش این ارز در ستون‌های روزنامچه": {
+"en": "Show this currency in Roznamcha columns",
+"ps": "دا پیسې د روزنامچه ستنو کې وښوده"
+},
+"نمایش در روزنامچه": {
+"en": "Show in Roznamcha",
+"ps": "روزنامچه کې ښودل"
+},
+"رسید از": {
+"en": "Received from",
+"ps": "راغلی له"
+},
+"پرداخت به": {
+"en": "Paid to",
+"ps": "ورکړل شو ته"
 }
 }

@@ -63,15 +63,20 @@ export default function Roznamcha() {
   const [onlyCcy, setOnlyCcy] = useState("");
   const [cashCcy, setCashCcy] = useState("all");
   const [ledgerPage, setLedgerPage] = useState(1);
+  const [ledgerPageSize, setLedgerPageSize] = useState(40);
 
   useEffect(() => { setScope("day"); setLedgerPage(1); }, [view]);
-  useEffect(() => { setLedgerPage(1); }, [q, mode, module, onlyCcy, scope, date]);
+  useEffect(() => { setLedgerPage(1); }, [q, mode, module, onlyCcy, scope, date, ledgerPageSize]);
+  useEffect(() => {
+    const ids = new Set(currencies.filter((c: any) => !isCurrencyHidden(c)).map((c: any) => String(c.uid)));
+    if (cashCcy !== "all" && !ids.has(String(cashCcy))) setCashCcy("all");
+    if (onlyCcy && !ids.has(String(onlyCcy))) setOnlyCcy("");
+  }, [currencies, cashCcy, onlyCcy]);
 
   const visibleCurrencies = useMemo(
     () => currencies.filter((c: any) => !isCurrencyHidden(c)),
     [currencies]
   );
-  const topCurrencies = visibleCurrencies.slice(0, 3);
   const cmap = useMemo(() => new Map(currencies.map((c: any) => [c.uid, c])), [currencies]);
   const cname = (u: string) => cmap.get(u)?.name || "";
   const csym = (u: string) => cmap.get(u)?.symbol || cname(u) || "";
@@ -178,30 +183,124 @@ export default function Roznamcha() {
     }
     entries.sort((a, b) => String(a.time || a.date || "").localeCompare(String(b.time || b.date || "")));
 
-    // دفتر دخل/کیش: قیدهای حساب شرکت؛ جمع = آمد و برد = رفت
-    let cashRows: CashRow[] = [];
+    // دفتر دخل/کیش — همان منابع و همان منطق Mastersoft:
+    // ژورنال (اثر نقدی هر سطر) + تبادلهٔ نقدی + حوالهٔ ارسالی نقد + حوالهٔ دریافتی نقدِ اجراشده به شرکت + مصارف.
+    // جدول روزنامچه: هر سطر فقط یک طرف (آمد یا رفت)؛ کارت‌ها: مجموع اثر نقدی هر دو طرف.
+    type Flow = { date: string; ccy: string; inAmount: number; outAmount: number };
+    const cashFlows: CashRow[] = [];
+    const effects: Flow[] = [];
     let opening: Array<{ currency: string; net: number }> = [];
     if (company.uid) {
-      const cashWhere = scoped ? "AND statement_date BETWEEN ? AND ?" : "";
-      const rawCash = await all<any>(
-        `SELECT * FROM statement WHERE customer=? ${cashWhere} ORDER BY statement_date, sorting_date_time, id`,
-        scoped ? [company.uid, start, end] : [company.uid]
-      );
-      cashRows = rawCash.map((r) => ({
-        key: "cash" + r.id, date: r.statement_date, time: r.sorting_date_time,
-        module: r.module_name || "", description: r.description || "",
-        ccy: r.currency, inAmount: num(r.credit), outAmount: num(r.debit),
-        user: r.user_name || "", raw: r,
-      })).filter((r) => r.inAmount || r.outAmount);
-      if (scoped) {
-        opening = await all<any>(
-          `SELECT currency, SUM(CAST(credit AS REAL))-SUM(CAST(debit AS REAL)) AS net
-           FROM statement WHERE customer=? AND statement_date < ? GROUP BY currency`,
-          [company.uid, start]
-        ).then((rows) => rows.map((r) => ({ currency: String(r.currency), net: num(r.net) })));
+      const endCond = (col: string) => scoped ? `${col} <= ?` : "1=1";
+      const [allJournals, allExchanges, allSent, allRec, allExpenses] = await Promise.all([
+        all<any>(`SELECT * FROM journal WHERE ${endCond("journal_date")} ORDER BY journal_date, id`, scoped ? [end] : []),
+        all<any>(`SELECT * FROM exchange WHERE ${endCond("exchange_date")} AND exchange_type='cash_exchange' ORDER BY exchange_date, id`, scoped ? [end] : []),
+        all<any>(`SELECT * FROM sent_hawala WHERE ${endCond("hawala_date")} AND hawala_type='sent_hawala_cash' AND COALESCE(status,'passed')<>'cancelled' ORDER BY hawala_date, id`, scoped ? [end] : []),
+        all<any>(`SELECT * FROM recieved_hawala WHERE COALESCE(NULLIF(status_date,''), rec_hawala_date) <= ? AND rec_hawala_type='rec_hawala_without_account' AND status IN ('done','passed') AND to_account=? ORDER BY rec_hawala_date, id`, scoped ? [end, company.uid] : [end || "9999-12-31", company.uid]),
+        all<any>(`SELECT * FROM expenses WHERE ${endCond("expense_date")} ORDER BY expense_date, id`, scoped ? [end] : []),
+      ]);
+
+      const addEffect = (date: string, ccy: any, inAmt: any, outAmt: any) => {
+        const c = String(ccy || ""), i = num(inAmt), o = num(outAmt);
+        if (!c || (!i && !o)) return;
+        effects.push({ date, ccy: c, inAmount: i, outAmount: o });
+      };
+      const addRow = (kind: "in" | "out", date: string, time: string, module: string, description: string, ccy: any, amount: any, user: any) => {
+        const c = String(ccy || ""), a = num(amount);
+        if (!c || a <= 0) return;
+        cashFlows.push({
+          key: `${module}-${date}-${time}-${cashFlows.length}`,
+          date, time, module, description: description.trim(), ccy: c,
+          inAmount: kind === "in" ? a : 0, outAmount: kind === "out" ? a : 0,
+          user: String(user || ""), raw: null,
+        });
+      };
+
+      for (const j of allJournals) {
+        const trans = String(j.transaction_type) === "credit";
+        const isExchange = String(j.journal_type) === "exchange";
+        const isCompanyRow = String(j.account || "") === String(company.uid);
+        const recCcy = j.recieved_currency, recAmt = j.recieved_amount;
+        const paidCcy = j.paid_currency, paidAmt = j.paid_amount;
+        const desc = String(j.description || "").trim() || `${trans ? "رسید از" : "پرداخت به"} ${j.account_name || ""}`;
+        const d = String(j.journal_date || "");
+        const tm = String(j.sorting_date_time || j.created_at || "");
+        if (!isExchange) {
+          if (trans) { addEffect(d, recCcy, recAmt, 0); addRow("in", d, tm, "ژورنال", desc, recCcy, recAmt, j.user_name); }
+          else { addEffect(d, paidCcy, 0, paidAmt); addRow("out", d, tm, "ژورنال", desc, paidCcy, paidAmt, j.user_name); }
+        } else if (isCompanyRow) {
+          // نقد صندوق: هر دو طرف اثر می‌گذارند؛ در جدول (مانند Mastersoft) طرف خروج نمایش داده می‌شود.
+          addEffect(d, recCcy, recAmt, 0);
+          addEffect(d, paidCcy, 0, paidAmt);
+          addRow("out", d, tm, "ژورنال", desc, paidCcy, paidAmt, j.user_name);
+        } else if (trans) {
+          addEffect(d, paidCcy, paidAmt, 0);
+          addRow("in", d, tm, "ژورنال", desc, paidCcy, paidAmt, j.user_name);
+        } else {
+          addEffect(d, recCcy, 0, recAmt);
+          addRow("out", d, tm, "ژورنال", desc, recCcy, recAmt, j.user_name);
+        }
       }
+
+      for (const e of allExchanges) {
+        const d = String(e.exchange_date || "");
+        const tm = String(e.sorting_date_time || e.created_at || "");
+        const base = String(e.description || "").trim();
+        if (num(e.purchase_amount)) {
+          const desc = `تبادله خرید (نقد) ${e.purchase_account_name || ""} ${base}`.trim();
+          addEffect(d, e.purchase_currency, e.purchase_amount, 0);
+          addRow("in", d, tm, "تبادله", desc, e.purchase_currency, e.purchase_amount, e.user_name);
+        }
+        if (num(e.sale_amount)) {
+          const desc = `تبادله فروش (نقد) ${e.sale_account_name || ""} ${base}`.trim();
+          addEffect(d, e.sale_currency, 0, e.sale_amount);
+          addRow("out", d, tm, "تبادله", desc, e.sale_currency, e.sale_amount, e.user_name);
+        }
+      }
+
+      for (const h of allSent) {
+        const d = String(h.hawala_date || "");
+        const tm = String(h.sorting_date_time || h.created_at || "");
+        const desc = `حواله ارسالی نقد #${h.hawala_num || ""} ${h.sender_name || ""} → ${h.reciever_name || ""} ${h.description || ""}`.trim();
+        addEffect(d, h.send_currency, h.send_amount, 0);
+        addRow("in", d, tm, "حوالهٔ ارسالی", desc, h.send_currency, h.send_amount, h.user_name);
+      }
+
+      for (const h of allRec) {
+        const d = String(h.status_date || h.rec_hawala_date || "");
+        const tm = String(h.sorting_date_time || h.created_at || "");
+        const desc = `حواله دریافتی نقد اجرا #${h.rec_hawala_num || ""} ${h.sender_name || ""} → ${h.reciever_name || ""} ${h.description || ""}`.trim();
+        addEffect(d, h.send_currency, 0, h.send_amount);
+        addRow("out", d, tm, "حوالهٔ دریافتی", desc, h.send_currency, h.send_amount, h.user_name);
+      }
+
+      for (const e of allExpenses) {
+        const d = String(e.expense_date || "");
+        const tm = String(e.sorting_date_time || e.created_at || "");
+        const desc = `مصرف: ${e.expense_title || ""} (${e.expense_category_name || e.expense_category || ""}) ${e.description || ""}`.trim();
+        for (const part of [
+          [e.expense_currency_1, e.expense_amount_1],
+          [e.expense_currency_2, e.expense_amount_2],
+        ] as any[]) {
+          if (!part[0] || !num(part[1])) continue;
+          addEffect(d, part[0], 0, part[1]);
+          addRow("out", d, tm, "مصرف", desc, part[0], part[1], e.user_name);
+        }
+      }
+
+      if (scoped) {
+        const before = new Map<string, number>();
+        for (const f of effects) if (f.date < start) before.set(f.ccy, (before.get(f.ccy) || 0) + f.inAmount - f.outAmount);
+        opening = [...before.entries()].map(([currency, net]) => ({ currency, net }));
+      }
+      const inRange = (d: string) => !scoped || (d >= start && d <= end);
+      const rangeFlows = cashFlows.filter((f) => inRange(f.date));
+      cashFlows.length = 0; cashFlows.push(...rangeFlows);
+      const rangeEffects = effects.filter((f) => inRange(f.date));
+      effects.length = 0; effects.push(...rangeEffects);
     }
-    return { entries, cashRows, opening };
+    cashFlows.sort((a, b) => String(b.date || "").localeCompare(String(a.date || "")) || String(b.time || "").localeCompare(String(a.time || "")));
+    return { entries, cashRows: cashFlows, opening, effects };
   }, [date, scope, revision, currencies.length, company.uid]);
 
   function setModeAndSave(v: RoznamchaFilter) {
@@ -223,15 +322,19 @@ export default function Roznamcha() {
       if (!m.has(r.currency)) continue;
       m.get(r.currency)!.open += r.net;
     }
+    for (const f of data?.effects || []) {
+      const row = m.get(f.ccy);
+      if (!row) continue;
+      row.in += f.inAmount; row.out += f.outAmount;
+    }
     for (const r of cashRows) {
       const row = m.get(r.ccy);
-      if (!row) continue;
-      row.in += r.inAmount; row.out += r.outAmount; row.count += 1;
+      if (row) row.count += 1;
     }
     return m;
-  }, [cashRows, data?.opening, visibleCurrencies]);
+  }, [cashRows, data?.opening, data?.effects, visibleCurrencies]);
 
-  const cashCards = topCurrencies.map((c: any) => {
+  const cashCards = visibleCurrencies.map((c: any) => {
     const v = cashTotals.get(String(c.uid)) || { open: 0, in: 0, out: 0, count: 0 };
     return { ...c, open: v.open, in: v.in, out: v.out, close: v.open + v.in - v.out, diff: v.in - v.out, count: v.count };
   });
@@ -239,12 +342,6 @@ export default function Roznamcha() {
   const cashCurrencyFiltered = cashCcy === "all" ? cashRows : cashRows.filter((r) => r.ccy === cashCcy);
   const cashIn = cashCurrencyFiltered.filter((r) => r.inAmount > 0);
   const cashOut = cashCurrencyFiltered.filter((r) => r.outAmount > 0);
-  const panelTotals = (rows: CashRow[], field: "inAmount" | "outAmount") => {
-    const m = new Map<string, number>();
-    for (const r of rows) m.set(r.ccy, (m.get(r.ccy) || 0) + r[field]);
-    return [...m.entries()];
-  };
-
   const moduleFiltered = useMemo(() => entries.filter((e) => {
     if (mode === "cash" && !e.cash) return false;
     if (module && e.kind !== module) return false;
@@ -254,7 +351,6 @@ export default function Roznamcha() {
     return `${e.description} ${e.debitAccount} ${e.creditAccount} ${e.module} ${e.user}`.toLowerCase().includes(needle);
   }), [entries, mode, module, onlyCcy, q]);
 
-  const ledgerPageSize = 40;
   const ledgerRows = moduleFiltered.slice((ledgerPage - 1) * ledgerPageSize, ledgerPage * ledgerPageSize);
 
   const moduleSummary = useMemo(() => {
@@ -275,7 +371,7 @@ export default function Roznamcha() {
 
   const title = view === "cash" ? "روزنامچه ۱ — دخل و کیش"
     : view === "ledger" ? "روزنامچه ۲ — دفتر معاملات" : "روزنامچه ۳ — بستن روز";
-  const desc = view === "cash" ? "آمد و رفت نقدی حساب شرکت، دخل امروز و دیروز برای سه ارز"
+  const desc = view === "cash" ? "آمد و رفت نقدی حساب شرکت بر اساس ارزهای نمایش‌داده‌شده، با موجودی کیش امروز و دیروز"
     : view === "ledger" ? "همهٔ معاملات روزنامه با فیلتر همه یا فقط نقد" : "خلاصهٔ بستن روز، تفاوت دخل و جمع ماژول‌ها";
 
   return (
@@ -346,8 +442,9 @@ export default function Roznamcha() {
       {loading && !data ? <Loading /> : view === "cash" ? (
         <CashBook
           cards={cashCards} scope={scope} cashIn={cashIn} cashOut={cashOut}
-          cashCcy={cashCcy} setCashCcy={setCashCcy} topCurrencies={topCurrencies}
-          panelTotals={panelTotals} cashTotals={cashTotals} cname={cname} csym={csym}
+          cashCcy={cashCcy} setCashCcy={setCashCcy} currencyCols={visibleCurrencies}
+          cashTotals={cashTotals} dateIsToday={scope === "day" && date === todaySql()}
+          onLedger={() => company.uid && navigate(`/customers/${company.uid}`)}
         />
       ) : view === "ledger" ? (
         <div className="card">
@@ -397,7 +494,8 @@ export default function Roznamcha() {
                 </table>
               </div>
               <Pagination page={ledgerPage} pages={Math.max(1, Math.ceil(moduleFiltered.length / ledgerPageSize))}
-                total={moduleFiltered.length} onPage={setLedgerPage} label="ردیف" />
+                total={moduleFiltered.length} onPage={setLedgerPage} label="ردیف"
+                pageSize={ledgerPageSize} onPageSize={setLedgerPageSize} pageSizes={[20, 40, 80, 120, 200]} />
             </>
           ) : <Empty title="در این بازه معامله‌ای پیدا نشد" desc="بازه یا فیلتر را تغییر دهید" />}
         </div>
@@ -412,16 +510,17 @@ export default function Roznamcha() {
 }
 
 function CashBook({
-  cards, scope, cashIn, cashOut, cashCcy, setCashCcy, topCurrencies, panelTotals, cashTotals, cname, csym,
+  cards, scope, cashIn, cashOut, cashCcy, setCashCcy, currencyCols, cashTotals, dateIsToday, onLedger,
 }: {
   cards: any[]; scope: Scope; cashIn: CashRow[]; cashOut: CashRow[];
-  cashCcy: string; setCashCcy: (v: string) => void; topCurrencies: any[];
-  panelTotals: (rows: CashRow[], field: "inAmount" | "outAmount") => [string, number][];
+  cashCcy: string; setCashCcy: (v: string) => void; currencyCols: any[];
   cashTotals: Map<string, { open: number; in: number; out: number; count: number }>;
-  cname: (u: string) => string; csym: (u: string) => string;
+  dateIsToday: boolean; onLedger: () => void;
 }) {
-  const before = scope === "day" ? "دخل دیروز" : scope === "month" ? "دخل اول ماه" : "دخل شروع";
-  const after = scope === "day" ? "دخل امروز" : scope === "month" ? "دخل آخر ماه" : "دخل فعلی";
+  const before = scope === "day" ? (dateIsToday ? "موجودی کیش دیروز" : "موجودی کیش روز قبل")
+    : scope === "month" ? "موجودی کیش اول ماه" : "موجودی کیش شروع";
+  const after = scope === "day" ? (dateIsToday ? "موجودی کیش امروز" : "موجودی کیش این روز")
+    : scope === "month" ? "موجودی کیش آخر ماه" : "موجودی کیش فعلی";
   return (
     <div className="roz-cashbook">
       <div className="roz-cash-cards">
@@ -435,7 +534,7 @@ function CashBook({
             <div className="roz-cash-mini">
               <div><span>{before}</span><b dir="ltr">{fmt(c.open)}</b></div>
               <div><span>{after}</span><b dir="ltr">{fmt(c.close)}</b></div>
-              <div><span>تفاوت دخل‌ها</span><b dir="ltr" className={c.diff >= 0 ? "pos" : "neg"}>{c.diff >= 0 ? "+" : "−"}{fmt(Math.abs(c.diff))}</b></div>
+              <div><span>تفاوت موجودی</span><b dir="ltr" className={c.diff >= 0 ? "pos" : "neg"}>{c.diff >= 0 ? "+" : "−"}{fmt(Math.abs(c.diff))}</b></div>
             </div>
             <div className="roz-cash-foot">
               <span>آمد <b dir="ltr">{fmt(c.in)}</b></span>
@@ -443,12 +542,12 @@ function CashBook({
               <span>{c.count.toLocaleString("fa-AF")} قید</span>
             </div>
           </div>
-        )) : <div className="card"><Empty title="ارزی تنظیم نشده است" desc="از صفحهٔ اسعار، ارزها را تنظیم کنید" /></div>}
+        )) : <div className="card"><Empty title="ارزی برای نمایش در روزنامچه انتخاب نشده است" desc="از صفحهٔ اسعار، ستون «نمایش در روزنامچه» را تنظیم کنید" /></div>}
       </div>
 
       <div className="roz-cash-tabs">
         <button type="button" className={cashCcy === "all" ? "active" : ""} onClick={() => setCashCcy("all")}>همه ارزها</button>
-        {topCurrencies.map((c: any) => (
+        {currencyCols.map((c: any) => (
           <button key={c.uid} type="button" className={cashCcy === c.uid ? "active" : ""} onClick={() => setCashCcy(c.uid)}>
             {c.name}
             <span>{cashTotals.get(String(c.uid)) ? fmt((cashTotals.get(String(c.uid))!.in - cashTotals.get(String(c.uid))!.out)) : "۰"}</span>
@@ -457,52 +556,84 @@ function CashBook({
       </div>
 
       <div className="roz-cash-split">
-        <div className="card roz-panel in">
-          <div className="card-head">
-            <div><h3><ArrowDownLeft size={16} /> آمدها</h3><div className="sub">پول وارد شده به صندوق / حساب شرکت</div></div>
-            <span className="chip green">{cashIn.length.toLocaleString("fa-AF")} قید</span>
-          </div>
-          <div className="roz-panel-totals">
-            {panelTotals(cashIn, "inAmount").map(([ccy, v]) => <span key={ccy}>{cname(ccy)}: <b dir="ltr">{fmt(v)}</b></span>)}
-            {!cashIn.length && <span style={{ color: "var(--muted-2)" }}>موردی نیست</span>}
-          </div>
-          <div className="roz-cash-list">
-            {cashIn.map((r) => <CashLine key={r.key} row={r} amount={r.inAmount} ccy={r.ccy} kind="in" csym={csym} />)}
-            {!cashIn.length && <Empty title="آمدی ثبت نشده" desc="در این بازه پولی وارد صندوق نشده است" />}
-          </div>
-        </div>
-        <div className="card roz-panel out">
-          <div className="card-head">
-            <div><h3><ArrowUpRight size={16} /> رفت‌ها</h3><div className="sub">پول خارج شده از صندوق / حساب شرکت</div></div>
-            <span className="chip red">{cashOut.length.toLocaleString("fa-AF")} قید</span>
-          </div>
-          <div className="roz-panel-totals">
-            {panelTotals(cashOut, "outAmount").map(([ccy, v]) => <span key={ccy}>{cname(ccy)}: <b dir="ltr">{fmt(v)}</b></span>)}
-            {!cashOut.length && <span style={{ color: "var(--muted-2)" }}>موردی نیست</span>}
-          </div>
-          <div className="roz-cash-list">
-            {cashOut.map((r) => <CashLine key={r.key} row={r} amount={r.outAmount} ccy={r.ccy} kind="out" csym={csym} />)}
-            {!cashOut.length && <Empty title="رفتی ثبت نشده" desc="در این بازه پولی از صندوق خارج نشده است" />}
-          </div>
-        </div>
+        <CashTable kind="in" rows={cashIn} currencyCols={currencyCols} onLedger={onLedger} resetKey={cashCcy} />
+        <CashTable kind="out" rows={cashOut} currencyCols={currencyCols} onLedger={onLedger} resetKey={cashCcy} />
       </div>
     </div>
   );
 }
 
-function CashLine({ row, amount, ccy, kind, csym }: {
-  row: CashRow; amount: number; ccy: string; kind: "in" | "out"; csym: (u: string) => string;
+function CashTable({ kind, rows, currencyCols, onLedger, resetKey }: {
+  kind: "in" | "out"; rows: CashRow[]; currencyCols: any[]; onLedger: () => void; resetKey: string;
 }) {
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
+  const pages = Math.max(1, Math.ceil(rows.length / pageSize));
+  const current = Math.min(page, pages);
+  const visible = rows.slice((current - 1) * pageSize, current * pageSize);
+  useEffect(() => { setPage(1); }, [rows.length, pageSize, resetKey]);
+  const amountOf = (r: CashRow) => kind === "in" ? r.inAmount : r.outAmount;
+  const totalOf = (c: any) => rows.reduce((sum, r) => sum + (String(r.ccy) === String(c.uid) ? amountOf(r) : 0), 0);
+  const isIn = kind === "in";
   return (
-    <div className={`roz-cash-line ${kind}`}>
-      <span className={`roz-cash-dot ${kind}`}>{kind === "in" ? <ArrowDownLeft size={13} /> : <ArrowUpRight size={13} />}</span>
-      <div className="roz-cash-line-main">
-        <b>{row.description || row.module || "قید نقدی"}</b>
-        <span>{row.module || "—"} · {formatCalendarTime(row.time)} · {row.user || "سیستم"}</span>
+    <div className={`card roz-panel ${kind}`}>
+      <div className="card-head">
+        <div>
+          <h3>{isIn ? <ArrowDownLeft size={16} /> : <ArrowUpRight size={16} />} {isIn ? "آمد" : "رفت"}</h3>
+          <div className="sub">{isIn ? "پول وارد شده به صندوق / حساب شرکت" : "پول خارج شده از صندوق / حساب شرکت"}</div>
+        </div>
+        <span className={`chip ${isIn ? "green" : "red"}`}>{rows.length.toLocaleString("fa-AF")} قید</span>
       </div>
-      <div className="roz-cash-line-amt" dir="ltr">
-        {kind === "in" ? "+" : "−"}{fmt(amount)} <small>{csym(ccy)}</small>
+      <div className="table-wrap roz-cash-table-wrap">
+        <table className="tbl roz-cash-tbl">
+          <thead>
+            <tr>
+              <th style={{ width: 30 }}>#</th>
+              <th style={{ width: 84 }}>تاریخ</th>
+              <th>تفصیلات</th>
+              {currencyCols.map((c: any) => <th key={c.uid} className="ltr" style={{ width: 82 }}>{c.name}</th>)}
+              <th style={{ width: 78 }}>توسط</th>
+              <th style={{ width: 34 }}>دفتر</th>
+            </tr>
+          </thead>
+          <tbody>
+            {visible.map((r, i) => (
+              <tr key={r.key}>
+                <td style={{ fontSize: 10, color: "var(--muted-2)" }}>{(current - 1) * pageSize + i + 1}</td>
+                <td style={{ whiteSpace: "nowrap" }}>
+                  <DateText value={r.date} />
+                  <small className="roz-row-time">{formatCalendarTime(r.time)}</small>
+                </td>
+                <td className="roz-cash-detail" style={{ fontSize: 11, minWidth: 160 }} title={r.description || r.module || "قید نقدی"}>
+                  <b style={{ fontWeight: 600 }}>{r.description || r.module || "قید نقدی"}</b>
+                  {r.module && <small className="roz-row-module">{r.module}</small>}
+                </td>
+                {currencyCols.map((c: any) => (
+                  <td key={c.uid} className="ltr money" style={{ fontSize: 11 }}>
+                    {String(r.ccy) === String(c.uid) ? <b className={isIn ? "pos" : "neg"}>{fmt(amountOf(r))}</b> : <span style={{ color: "var(--muted-2)" }}>—</span>}
+                  </td>
+                ))}
+                <td style={{ fontSize: 10, color: "var(--muted-2)" }}>{r.user || "—"}</td>
+                <td>
+                  <button type="button" className="act act-view" title="دفتر حساب شرکت" onClick={onLedger}><BookOpen size={13} /></button>
+                </td>
+              </tr>
+            ))}
+            {!visible.length && (
+              <tr><td colSpan={5 + currencyCols.length}><div className="roz-cash-empty">{isIn ? "آمدی ثبت نشده است" : "رفتی ثبت نشده است"}</div></td></tr>
+            )}
+          </tbody>
+          <tfoot>
+            <tr className={isIn ? "tot-in" : "tot-out"}>
+              <td colSpan={3} style={{ fontWeight: 900 }}>جمع</td>
+              {currencyCols.map((c: any) => <td key={c.uid} className="ltr" style={{ fontWeight: 900 }}>{fmt(totalOf(c))}</td>)}
+              <td colSpan={2} />
+            </tr>
+          </tfoot>
+        </table>
       </div>
+      <Pagination page={current} pages={pages} total={rows.length} onPage={setPage}
+        label={isIn ? "آمد" : "رفت"} pageSize={pageSize} onPageSize={setPageSize} />
     </div>
   );
 }
@@ -511,8 +642,14 @@ function DailyClose({ cards, scope, moduleSummary, entries, cname, csym }: {
   cards: any[]; scope: Scope; moduleSummary: Array<{ module: ModuleKind; ccy: string; count: number; debit: number; credit: number }>;
   entries: Entry[]; cname: (u: string) => string; csym: (u: string) => string;
 }) {
-  const before = scope === "day" ? "دخل دیروز" : "دخل آغاز دوره";
-  const after = scope === "day" ? "دخل امروز" : "دخل پایان دوره";
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(20);
+  const pages = Math.max(1, Math.ceil(moduleSummary.length / pageSize));
+  const current = Math.min(page, pages);
+  const visible = moduleSummary.slice((current - 1) * pageSize, current * pageSize);
+  useEffect(() => { setPage(1); }, [moduleSummary.length, pageSize]);
+  const before = scope === "day" ? "موجودی کیش دیروز" : "موجودی کیش آغاز دوره";
+  const after = scope === "day" ? "موجودی کیش امروز" : "موجودی کیش پایان دوره";
   return (
     <div className="roz-daily">
       <div className="roz-cash-cards">
@@ -523,7 +660,7 @@ function DailyClose({ cards, scope, moduleSummary, entries, cname, csym }: {
             <div className="roz-cash-mini">
               <div><span>{before}</span><b dir="ltr">{fmt(c.open)}</b></div>
               <div><span>{after}</span><b dir="ltr">{fmt(c.close)}</b></div>
-              <div><span>تفاوت</span><b dir="ltr" className={c.diff >= 0 ? "pos" : "neg"}>{c.diff >= 0 ? "+" : "−"}{fmt(Math.abs(c.diff))}</b></div>
+              <div><span>تفاوت موجودی</span><b dir="ltr" className={c.diff >= 0 ? "pos" : "neg"}>{c.diff >= 0 ? "+" : "−"}{fmt(Math.abs(c.diff))}</b></div>
             </div>
           </div>
         ))}
@@ -538,7 +675,7 @@ function DailyClose({ cards, scope, moduleSummary, entries, cname, csym }: {
             <table className="tbl tbl-roz">
               <thead><tr><th>ماژول</th><th>ارز</th><th>تعداد</th><th>بنام</th><th>جمع</th><th>خالص</th></tr></thead>
               <tbody>
-                {moduleSummary.map((r) => (
+                {visible.map((r) => (
                   <tr key={`${r.module}-${r.ccy}`}>
                     <td><span className={`chip ${moduleChip(r.module)}`}>{MODULE_LABEL[r.module]}</span></td>
                     <td>{cname(r.ccy)}</td>
@@ -552,6 +689,8 @@ function DailyClose({ cards, scope, moduleSummary, entries, cname, csym }: {
             </table>
           </div>
         ) : <Empty title="در این بازه معامله‌ای نیست" desc="بازه را تغییر دهید" />}
+        <Pagination page={current} pages={pages} total={moduleSummary.length} onPage={setPage}
+          label="ردیف" pageSize={pageSize} onPageSize={setPageSize} pageSizes={[10, 20, 50, 100]} />
       </div>
 
       <div className="notice info" style={{ marginTop: 14 }}>

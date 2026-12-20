@@ -86,6 +86,7 @@ export default function Currencies() {
           ارزهای پایین‌تر (افغانی، کلدار) — نرخ = تعداد واحد در یک دالر و تقسیم می‌شود.
           نرخ ترازنامه برای محاسبهٔ ارزش دفتری استفاده می‌گردد.
           <b style={{ display: "block", marginTop: 4 }}>با فلش‌های «ترتیب» جای ارزها را عوض کنید؛ همان ترتیب در همهٔ فرم‌ها، فیلترها و گزارش‌ها اعمال می‌شود.</b>
+          <b style={{ display: "block", marginTop: 4 }}>ستون «نمایش در روزنامچه» تعیین می‌کند کدام ارزها در ستون‌های آمد/رفت روزنامچه دیده شوند؛ ارزهای پنهان از آن جدول حذف می‌شوند.</b>
         </div>
       </div>
 
@@ -96,7 +97,7 @@ export default function Currencies() {
               <thead>
                 <tr>
                   <th style={{ width: 86 }}>ترتیب</th><th>نام ارز</th><th>علامت</th><th className="ltr">حداکثر حد</th><th>بالاتر از دالر</th><th>افغانی</th>
-                  <th className="ltr">نرخ دالر</th><th className="ltr">نرخ دفتر</th><th className="ltr">نرخ ترازنامه</th><th>پنهان</th><th>ثبت‌کننده</th>
+                  <th className="ltr">نرخ دالر</th><th className="ltr">نرخ دفتر</th><th className="ltr">نرخ ترازنامه</th><th>نمایش در روزنامچه</th><th>ثبت‌کننده</th>
                 </tr>
               </thead>
               <tbody>
@@ -122,7 +123,7 @@ export default function Currencies() {
                     <td><input className="input ltr" style={{ width: 100, height: 30 }} value={r.db_rate || ""} onChange={(e) => set(i, "db_rate", e.target.value)} /></td>
                     <td><input className="input ltr" style={{ width: 100, height: 30 }} value={r.balancesheet_rate || ""} onChange={(e) => set(i, "balancesheet_rate", e.target.value)} /></td>
                     <td>
-                      <select className="select" style={{ width: 78, height: 30 }} value={r.is_hide === "yes" ? "yes" : "no"} onChange={(e) => set(i, "is_hide", e.target.value)}>
+                      <select className="select" style={{ width: 112, height: 30 }} title="نمایش این ارز در ستون‌های روزنامچه" value={r.is_hide === "yes" ? "yes" : "no"} onChange={(e) => set(i, "is_hide", e.target.value)}>
                         <option value="no">نمایش</option><option value="yes">پنهان</option>
                       </select>
                     </td>
@@ -178,7 +179,7 @@ function AddCurrency({ open, onClose, onSaved }: any) {
       </div>
       <div className="grid grid-2">
         <Field label="حداکثر حد"><input className="input ltr" value={f.limit} onChange={(e) => set("limit", e.target.value)} /></Field>
-        <Field label="روزنامچه">
+        <Field label="نمایش در روزنامچه">
           <select className="select" value={f.roznamcha} onChange={(e) => set("roznamcha", e.target.value)}>
             <option value="show">نمایش</option><option value="hide">پنهان</option>
           </select>
