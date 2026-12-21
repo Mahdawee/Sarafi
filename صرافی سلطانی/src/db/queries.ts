@@ -328,7 +328,12 @@ export async function receivedCashHawalas(companyUid: string, end?: string): Pro
   let sql = `SELECT * FROM recieved_hawala
              WHERE status IN ('done','passed')
                AND COALESCE(cancelled,'no')<>'yes'
-               AND (to_account=? OR LOWER(COALESCE(rec_hawala_type,'')) <> 'rec_hawala_with_account')`;
+               AND (
+                 to_account=?
+                 OR COALESCE(to_account,'')=''
+                 OR LOWER(COALESCE(rec_hawala_type,''))='rec_hawala_without_account'
+                 OR LOWER(COALESCE(rec_hawala_type,'')) LIKE '%cash%'
+               )`;
   if (end) {
     sql += ` AND date(COALESCE(NULLIF(status_date,''), rec_hawala_date)) <= ?`;
     params.push(end);

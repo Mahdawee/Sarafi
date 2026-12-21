@@ -43,14 +43,16 @@ describe("حوالهٔ دریافتی نقد در روزنامچه", () => {
     await insert("CASH-COMPANY", "passed", "rec_hawala_without_account", "COMP");
     await insert("ACCOUNT-CUSTOMER", "passed", "rec_hawala_with_account", "CUST");
     await insert("ACCOUNT-COMPANY", "passed", "rec_hawala_with_account", "COMP");
+    await insert("ACCOUNT-NULL", "passed", "rec_hawala_with_account", null);
+    await insert("TYPE-EMPTY-CUSTOMER", "passed", "", "CUST");
     await insert("CASH-PENDING", "pending", "rec_hawala_without_account", null);
     await insert("CASH-CANCELLED", "passed", "rec_hawala_without_account", null, "yes");
     await insert("CASH-OTHER-DAY", "passed", "rec_hawala_without_account", null, "no", "2026-07-21", "2026-07-21");
 
     const all = await receivedCashHawalas("COMP");
-    expect(all.map((r: any) => r.uid).sort()).toEqual(["ACCOUNT-COMPANY", "CASH-COMPANY", "CASH-NULL", "CASH-OTHER-DAY"]);
+    expect(all.map((r: any) => r.uid).sort()).toEqual(["ACCOUNT-COMPANY", "ACCOUNT-NULL", "CASH-COMPANY", "CASH-NULL", "CASH-OTHER-DAY"]);
 
     const day = await receivedCashHawalas("COMP", "2026-07-20");
-    expect(day.map((r: any) => r.uid).sort()).toEqual(["ACCOUNT-COMPANY", "CASH-COMPANY", "CASH-NULL"]);
+    expect(day.map((r: any) => r.uid).sort()).toEqual(["ACCOUNT-COMPANY", "ACCOUNT-NULL", "CASH-COMPANY", "CASH-NULL"]);
   }, 60000);
 });
