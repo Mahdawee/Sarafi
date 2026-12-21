@@ -158,9 +158,9 @@ export function ColumnMenu({ labels, hidden, onToggle, onReset, widths = {}, onW
 
   return (
     <>
-      <button ref={btnRef} type="button" className="btn btn-sm btn-ghost col-menu-btn" onClick={() => setOpen((v) => !v)}
-        title="نمایش، پنهان‌سازی و عرض ستون‌ها">
-        <Columns3 size={13} /> ستون‌ها {hidden.length ? <span className="col-count">{hidden.length}</span> : null}
+      <button ref={btnRef} type="button" className="btn btn-sm col-menu-btn" onClick={() => setOpen((v) => !v)}
+        title="نمایش، پنهان‌سازی و عرض ستون‌ها" aria-expanded={open}>
+        <Columns3 size={14} /> <span className="col-menu-text">تنظیم ستون‌ها</span> {hidden.length ? <span className="col-count">{hidden.length}</span> : null}
       </button>
       {open && box && createPortal(
         <div ref={panelRef} className="col-menu" style={box}>

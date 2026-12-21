@@ -115,7 +115,7 @@ export function AutoColumns() {
       button.className = "auto-col-btn";
       button.title = "تنظیم ستون‌ها";
       button.setAttribute("aria-label", "تنظیم ستون‌ها");
-      button.innerHTML = '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 12h16M4 18h16"/><circle cx="8" cy="6" r="2" fill="var(--card)"/><circle cx="16" cy="12" r="2" fill="var(--card)"/><circle cx="10" cy="18" r="2" fill="var(--card)"/></svg>';
+      button.innerHTML = '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 12h16M4 18h16"/><circle cx="8" cy="6" r="2" fill="var(--card)"/><circle cx="16" cy="12" r="2" fill="var(--card)"/><circle cx="10" cy="18" r="2" fill="var(--card)"/></svg><span>ستون‌ها</span>';
       const entry: TableEntry = { table, key, labels, host, button };
       button.addEventListener("click", (ev) => {
         ev.preventDefault();

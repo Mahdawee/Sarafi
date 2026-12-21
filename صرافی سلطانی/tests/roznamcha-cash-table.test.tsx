@@ -38,6 +38,16 @@ describe("جدول آمد/رفت روزنامچه", () => {
     expect(html).not.toContain("قید");
   });
 
+
+  it("وقتی فیلتر هیچ ردیفی ندارد، پیام مناسب فیلتر را نشان می‌دهد", () => {
+    const html = renderToStaticMarkup(
+      <CashTable kind="in" rows={[]} currencyCols={[{ uid: "USD", name: "دالر", symbol: "$" }]}
+        activeCcy="all" onLedger={() => {}} resetKey="q" pageSize={20} onPageSize={() => {}}
+        onEdit={() => {}} onDelete={() => {}} filtered />
+    );
+    expect(html).toContain("برای این فیلتر قیدی پیدا نشد");
+  });
+
   it("ردیف کمیشن چسبیده به حواله حتی با صفحه‌بندی یک‌ردیفی جدا نمی‌شود", () => {
     const parent = row("p", "USD", 500);
     const child = { ...row("c", "AFN", 2), attached: true, parentKey: "p" };

@@ -417,23 +417,63 @@ export default function Roznamcha() {
     };
   });
 
-  const cashCurrencyFiltered = cashCcy === "all" ? cashRows : cashRows.filter((r) => r.ccy === cashCcy);
+  // فیلترهای مشترک هر سه بخش روزنامچه: جستجو + ماژول + ارز.
+  // در «دخل و کیش» ارز از نوار ارزها انتخاب می‌شود و در دو بخش دیگر از همین select.
+  const cashFiltered = useMemo(() => {
+    const needle = q.trim().toLowerCase();
+    const match = (r: CashRow) => {
+      if (module && r.kind !== module) return false;
+      if (!needle) return true;
+      const c = cmap.get(String(r.ccy));
+      return [
+        r.description, r.module, r.user, r.date, r.time, c?.name, c?.symbol,
+        fmt(r.inAmount), fmt(r.outAmount), r.inAmount, r.outAmount,
+      ].join(" ").toLowerCase().includes(needle);
+    };
+    if (!needle && !module) return cashRows;
+    const matched = cashRows.filter(match);
+    if (!matched.length) return [];
+    // قید کمیشن باید همراه حوالهٔ والدش بماند و اگر خودش پیدا شد، والدش هم نمایش داده شود.
+    const keep = new Set(matched.map((r) => r.key));
+    const matchedParents = new Set(matched.filter((r) => !r.attached).map((r) => r.key));
+    for (const r of matched) if (r.attached && r.parentKey) keep.add(r.parentKey);
+    for (const r of cashRows) if (r.attached && r.parentKey && matchedParents.has(r.parentKey)) keep.add(r.key);
+    return cashRows.filter((r) => keep.has(r.key));
+  }, [cashRows, module, q, cmap]);
+
+  const cashCurrencyFiltered = cashCcy === "all" ? cashFiltered : cashFiltered.filter((r) => r.ccy === cashCcy);
   const cashIn = cashCurrencyFiltered.filter((r) => r.inAmount > 0);
   const cashOut = cashCurrencyFiltered.filter((r) => r.outAmount > 0);
-  const moduleFiltered = useMemo(() => entries.filter((e) => {
-    if (mode === "cash" && !e.cash) return false;
-    if (module && e.kind !== module) return false;
-    if (onlyCcy && e.debitCcy !== onlyCcy && e.creditCcy !== onlyCcy) return false;
-    if (!q.trim()) return true;
-    const needle = q.toLowerCase();
-    return `${e.description} ${e.debitAccount} ${e.creditAccount} ${e.module} ${e.user}`.toLowerCase().includes(needle);
-  }), [entries, mode, module, onlyCcy, q]);
+
+  const periodEntries = useMemo(() => {
+    const needle = q.trim().toLowerCase();
+    return entries.filter((e) => {
+      if (module && e.kind !== module) return false;
+      if (onlyCcy && e.debitCcy !== onlyCcy && e.creditCcy !== onlyCcy) return false;
+      if (!needle) return true;
+      return [
+        e.description, e.debitAccount, e.creditAccount, e.module, e.user, e.date,
+        e.debitCcy, e.creditCcy, e.cash ? "نقد" : "",
+        csym(e.debitCcy), csym(e.creditCcy), fmt(e.debitAmount), fmt(e.creditAmount),
+      ].join(" ").toLowerCase().includes(needle);
+    });
+  }, [entries, module, onlyCcy, q, cmap]);
+
+  const moduleFiltered = useMemo(
+    () => mode === "cash" ? periodEntries.filter((e) => e.cash) : periodEntries,
+    [periodEntries, mode]
+  );
 
   const ledgerRows = moduleFiltered.slice((ledgerPage - 1) * pageSize, ledgerPage * pageSize);
 
+  const hasFilters = !!q.trim() || !!module || (view === "cash" ? cashCcy !== "all" : !!onlyCcy);
+  const clearFilters = () => {
+    setQ(""); setModule(""); setOnlyCcy(""); setCashCcy("all"); setLedgerPage(1);
+  };
+
   const moduleSummary = useMemo(() => {
     const m = new Map<string, { module: ModuleKind; ccy: string; count: number; debit: number; credit: number }>();
-    for (const e of entries) {
+    for (const e of periodEntries) {
       const add = (ccy: string, debit: number, credit: number) => {
         if (!ccy || (!debit && !credit)) return;
         const key = `${e.kind}|${ccy}`;
@@ -445,7 +485,7 @@ export default function Roznamcha() {
     }
     const rank = new Map(visibleCurrencies.map((c: any, i: number) => [String(c.uid), i]));
     return [...m.values()].sort((a, b) => a.module.localeCompare(b.module) || (rank.get(a.ccy) ?? 99) - (rank.get(b.ccy) ?? 99));
-  }, [entries, visibleCurrencies]);
+  }, [periodEntries, visibleCurrencies]);
 
   const title = view === "cash" ? "روزنامچه ۱ — دخل و کیش"
     : view === "ledger" ? "روزنامچه ۲ — دفتر معاملات" : "روزنامچه ۳ — بستن روز";
@@ -487,31 +527,34 @@ export default function Roznamcha() {
             </span>
             <button className="btn btn-sm" onClick={() => setDate(todaySql())}>امروز</button>
           </div>
-          {view !== "daily" && (
+          {view === "ledger" && (
             <div className="roz-mode" role="group" aria-label="همه معاملات یا فقط نقد">
-              <button type="button" className={view === "ledger" && mode === "all" ? "active" : ""}
-                onClick={() => { setModeAndSave("all"); if (view !== "ledger") navigate("/roznamcha?view=ledger"); }}>
+              <button type="button" className={mode === "all" ? "active" : ""}
+                onClick={() => setModeAndSave("all")}>
                 همه معاملات
               </button>
-              <button type="button" className={view === "cash" || (view === "ledger" && mode === "cash") ? "active" : ""}
-                onClick={() => { setModeAndSave("cash"); if (view !== "ledger") navigate("/roznamcha?view=ledger"); }}>
+              <button type="button" className={mode === "cash" ? "active" : ""}
+                onClick={() => setModeAndSave("cash")}>
                 فقط نقدها
               </button>
             </div>
           )}
-          {view === "ledger" && (
-            <>
-              <select className="select" value={module} onChange={(e) => setModule(e.target.value)} style={{ width: 145 }}>
-                <option value="">همه ماژول‌ها</option>
-                {Object.entries(MODULE_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-              </select>
-              <select className="select" value={onlyCcy} onChange={(e) => setOnlyCcy(e.target.value)} style={{ width: 130 }}>
-                <option value="">همه ارزها</option>
-                {visibleCurrencies.map((c: any) => <option key={c.uid} value={c.uid}>{c.name}</option>)}
-              </select>
-              <SearchInput value={q} onChange={setQ} placeholder="جستجو در شرح، حساب یا کاربر…" style={{ marginRight: "auto", width: 250 }} />
-              {q && <button className="btn btn-sm btn-ghost" onClick={() => setQ("")}><X size={13} /></button>}
-            </>
+          <select className="select" value={module} onChange={(e) => setModule(e.target.value)} style={{ width: 145 }} aria-label="فیلتر ماژول">
+            <option value="">همه ماژول‌ها</option>
+            {Object.entries(MODULE_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+          </select>
+          {view !== "cash" && (
+            <select className="select" value={onlyCcy} onChange={(e) => setOnlyCcy(e.target.value)} style={{ width: 130 }} aria-label="فیلتر ارز">
+              <option value="">همه ارزها</option>
+              {visibleCurrencies.map((c: any) => <option key={c.uid} value={c.uid}>{c.name}</option>)}
+            </select>
+          )}
+          <SearchInput value={q} onChange={setQ} placeholder="جستجو در شرح، حساب یا کاربر…"
+            style={{ flex: "1 1 220px", minWidth: 190, maxWidth: 340 }} />
+          {hasFilters && (
+            <button type="button" className="btn btn-sm btn-ghost" onClick={clearFilters} title="پاک کردن همه فیلترها">
+              <X size={13} /> پاک کردن
+            </button>
           )}
         </div>
       </div>
@@ -521,7 +564,7 @@ export default function Roznamcha() {
         <CashBook
           cards={cashCards} cashIn={cashIn} cashOut={cashOut}
           cashCcy={cashCcy} setCashCcy={setCashCcy} currencyCols={visibleCurrencies}
-          cashTotals={cashTotals}
+          cashTotals={cashTotals} filterKey={`${cashCcy}|${q}|${module}|${date}|${scope}`} filtered={hasFilters}
           pageSize={pageSize} onPageSize={(n) => { setPageSize(n); }}
           onEdit={editCashRow} onDelete={setCashDeleting}
           onLedger={() => company.uid && navigate(`/customers/${company.uid}`)}
@@ -588,7 +631,7 @@ export default function Roznamcha() {
       ) : (
         <DailyClose
           cards={cashCards} moduleSummary={moduleSummary}
-          entries={entries} cname={cname} csym={csym}
+          entries={periodEntries} cname={cname} csym={csym} filterKey={`${q}|${module}|${onlyCcy}|${date}|${scope}`}
           pageSize={pageSize} onPageSize={(n) => { setPageSize(n); }}
         />
       )}
@@ -620,11 +663,12 @@ export function CashCards({ cards }: { cards: any[] }) {
 }
 
 function CashBook({
-  cards, cashIn, cashOut, cashCcy, setCashCcy, currencyCols, cashTotals, onLedger, pageSize, onPageSize, onEdit, onDelete,
+  cards, cashIn, cashOut, cashCcy, setCashCcy, currencyCols, cashTotals, filterKey, filtered, onLedger, pageSize, onPageSize, onEdit, onDelete,
 }: {
   cards: any[]; cashIn: CashRow[]; cashOut: CashRow[];
   cashCcy: string; setCashCcy: (v: string) => void; currencyCols: any[];
   cashTotals: Map<string, { open: number; in: number; out: number; count: number }>;
+  filterKey: string; filtered: boolean;
   onLedger: () => void; pageSize: number; onPageSize: (n: number) => void;
   onEdit: (r: CashRow) => void; onDelete: (r: CashRow) => void;
 }) {
@@ -644,23 +688,24 @@ function CashBook({
             </button>
           ))}
         </div>
+        <span className="chip blue">{(cashIn.length + cashOut.length).toLocaleString("fa-AF")} قید</span>
         <ColumnMenu labels={labels} hidden={columns.hidden} onToggle={columns.toggle} onReset={columns.reset}
           widths={columns.widths} onWidth={columns.setWidth} onResetWidths={columns.resetWidths} />
       </div>
 
-      <div className={`roz-cash-split${currencyCols.length > 2 ? " stack" : ""}`}>
-        <CashTable kind="in" rows={cashIn} currencyCols={currencyCols} activeCcy={cashCcy} onLedger={onLedger} resetKey={cashCcy} pageSize={pageSize} onPageSize={onPageSize} onEdit={onEdit} onDelete={onDelete} hidden={columns.hidden} widths={columns.widths} />
-        <CashTable kind="out" rows={cashOut} currencyCols={currencyCols} activeCcy={cashCcy} onLedger={onLedger} resetKey={cashCcy} pageSize={pageSize} onPageSize={onPageSize} onEdit={onEdit} onDelete={onDelete} hidden={columns.hidden} widths={columns.widths} />
+      <div className="roz-cash-split">
+        <CashTable kind="in" rows={cashIn} currencyCols={currencyCols} activeCcy={cashCcy} onLedger={onLedger} resetKey={filterKey} pageSize={pageSize} onPageSize={onPageSize} onEdit={onEdit} onDelete={onDelete} hidden={columns.hidden} widths={columns.widths} filtered={filtered} />
+        <CashTable kind="out" rows={cashOut} currencyCols={currencyCols} activeCcy={cashCcy} onLedger={onLedger} resetKey={filterKey} pageSize={pageSize} onPageSize={onPageSize} onEdit={onEdit} onDelete={onDelete} hidden={columns.hidden} widths={columns.widths} filtered={filtered} />
       </div>
     </div>
   );
 }
 
-export function CashTable({ kind, rows, currencyCols, activeCcy, onLedger, resetKey, pageSize, onPageSize, onEdit, onDelete, hidden = [], widths = {} }: {
+export function CashTable({ kind, rows, currencyCols, activeCcy, onLedger, resetKey, pageSize, onPageSize, onEdit, onDelete, hidden = [], widths = {}, filtered = false }: {
   kind: "in" | "out"; rows: CashRow[]; currencyCols: any[]; activeCcy: string; onLedger: () => void; resetKey: string;
   pageSize: number; onPageSize: (n: number) => void;
   onEdit: (r: CashRow) => void; onDelete: (r: CashRow) => void;
-  hidden?: number[]; widths?: Record<string, number>;
+  hidden?: number[]; widths?: Record<string, number>; filtered?: boolean;
 }) {
   const [page, setPage] = useState(1);
   // سطر حواله و سطر کمیشنِ چسبیده به آن هرگز بین دو صفحه جدا نمی‌شوند.
@@ -779,7 +824,7 @@ export function CashTable({ kind, rows, currencyCols, activeCcy, onLedger, reset
               </tr>
             ))}
             {!visible.length && (
-              <tr><td colSpan={colCount}><div className="roz-cash-empty">{isIn ? "آمدی ثبت نشده است" : "رفتی ثبت نشده است"}</div></td></tr>
+              <tr><td colSpan={colCount}><div className="roz-cash-empty">{filtered ? "برای این فیلتر قیدی پیدا نشد" : (isIn ? "آمدی ثبت نشده است" : "رفتی ثبت نشده است")}</div></td></tr>
             )}
           </tbody>
           <tfoot>
@@ -803,9 +848,9 @@ export function CashTable({ kind, rows, currencyCols, activeCcy, onLedger, reset
   );
 }
 
-function DailyClose({ cards, moduleSummary, entries, cname, csym, pageSize, onPageSize }: {
+function DailyClose({ cards, moduleSummary, entries, cname, csym, filterKey, pageSize, onPageSize }: {
   cards: any[]; moduleSummary: Array<{ module: ModuleKind; ccy: string; count: number; debit: number; credit: number }>;
-  entries: Entry[]; cname: (u: string) => string; csym: (u: string) => string;
+  entries: Entry[]; cname: (u: string) => string; csym: (u: string) => string; filterKey: string;
   pageSize: number; onPageSize: (n: number) => void;
 }) {
   const [page, setPage] = useState(1);
@@ -814,7 +859,7 @@ function DailyClose({ cards, moduleSummary, entries, cname, csym, pageSize, onPa
   const pages = Math.max(1, Math.ceil(moduleSummary.length / pageSize));
   const current = Math.min(page, pages);
   const visible = moduleSummary.slice((current - 1) * pageSize, current * pageSize);
-  useEffect(() => { setPage(1); }, [moduleSummary.length, pageSize]);
+  useEffect(() => { setPage(1); }, [moduleSummary.length, pageSize, filterKey]);
   return (
     <div className="roz-daily">
       <CashCards cards={cards} />
@@ -847,7 +892,7 @@ function DailyClose({ cards, moduleSummary, entries, cname, csym, pageSize, onPa
               </tbody>
             </table>
           </div>
-        ) : <Empty title="در این بازه معامله‌ای نیست" desc="بازه را تغییر دهید" />}
+        ) : <Empty title="در این بازه معامله‌ای نیست" desc="بازه یا فیلتر را تغییر دهید" />}
         <Pagination page={current} pages={pages} total={moduleSummary.length} onPage={setPage}
           label="ردیف" pageSize={pageSize} onPageSize={(n) => { onPageSize(n); setPage(1); }} />
       </div>
