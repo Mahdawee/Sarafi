@@ -44,10 +44,18 @@ function applyWidth(el: HTMLElement, width?: number) {
 
 function apply(table: HTMLTableElement, settings: AutoSettings) {
   Array.from(table.rows).forEach((tr) => {
-    if (tr.querySelector("[colspan]")) return;
-    Array.from(tr.cells).forEach((cell, i) => {
-      cell.classList.toggle("row-hidden", settings.hidden.includes(i));
-      applyWidth(cell, settings.widths[String(i)]);
+    let index = 0;
+    Array.from(tr.cells).forEach((cell) => {
+      // ستون‌های جمع/پابرگ معمولاً colspan دارند؛ اگر یک ستون پنهان شود،
+      // colspan باید کم شود تا سرستون‌ها و ردیف جمع با هم جابه‌جا نشوند.
+      if (!("colBaseSpan" in cell.dataset)) cell.dataset.colBaseSpan = String(cell.colSpan || 1);
+      const span = Math.max(1, Number(cell.dataset.colBaseSpan) || 1);
+      const hiddenInside = settings.hidden.filter((i) => i >= index && i < index + span).length;
+      const remaining = span - hiddenInside;
+      cell.colSpan = Math.max(1, remaining);
+      cell.classList.toggle("row-hidden", remaining <= 0);
+      if (span === 1) applyWidth(cell, settings.widths[String(index)]);
+      index += span;
     });
   });
 }
@@ -133,9 +141,10 @@ export function AutoColumns() {
         host.classList.add("floating");
         entryWrap.parentNode?.insertBefore(host, entryWrap);
       } else if (wrap) {
-        host.classList.add("overlay");
-        wrap.style.position = "relative";
-        wrap.appendChild(host);
+        // اگر کارت سرصفحه ندارد، دکمه را به‌صورت نواری بالای جدول می‌گذاریم
+        // نه روی خود جدول؛ دکمهٔ شناور روی داده‌ها دیده می‌شد و خواندن را مختل می‌کرد.
+        host.classList.add("floating");
+        wrap.parentNode?.insertBefore(host, wrap);
       } else {
         return;
       }

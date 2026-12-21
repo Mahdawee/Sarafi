@@ -485,7 +485,7 @@ export function SearchSelect({
   useEffect(() => { setActive((i) => Math.max(0, Math.min(i, filtered.length - 1))); }, [filtered.length]);
   useEffect(() => {
     const el = panelRef.current?.querySelector<HTMLElement>(".select-row.active");
-    el?.scrollIntoView({ block: "nearest" });
+    el?.scrollIntoView?.({ block: "nearest" });
   }, [active, open]);
 
   function choose(opt?: Option) {
@@ -514,13 +514,21 @@ export function SearchSelect({
   }
 
   return (
-    <div className={`select-wrap${disabled ? " is-disabled" : ""} ${className}`} style={style}>
+    <div className={`select-wrap${open ? " is-open" : ""}${disabled ? " is-disabled" : ""} ${className}`} style={style}>
       <input
         ref={inputRef} className="input select2-input" value={q} disabled={disabled}
         placeholder={placeholder} role="combobox" aria-expanded={open} aria-autocomplete="list"
-        aria-disabled={disabled || undefined}
-        onFocus={() => { setOpen(true); setActive(Math.max(0, all.findIndex((o) => o.value === value))); }}
-        onClick={() => { if (!disabled) setOpen(true); }}
+        aria-haspopup="listbox" aria-disabled={disabled || undefined}
+        onFocus={(e) => {
+          setOpen(true);
+          setActive(Math.max(0, all.findIndex((o) => o.value === value)));
+          if (selected) e.currentTarget.select();
+        }}
+        onClick={(e) => {
+          if (disabled) return;
+          setOpen(true);
+          if (!open) e.currentTarget.select();
+        }}
         onChange={(e) => { setQ(e.target.value); setOpen(true); }}
         onKeyDown={onKeyDown}
         onBlur={() => setTimeout(() => { setOpen(false); setQ(selected?.label || ""); }, 150)}
@@ -530,7 +538,9 @@ export function SearchSelect({
         <div ref={panelRef} className="drop-panel" style={{ ...box }} onMouseDown={(e) => e.preventDefault()}>
           {filtered.map((o, i) => (
             <div key={`${o.value}-${i}`} className={`select-row ${i === active ? "active" : ""}`}
-              onMouseEnter={() => setActive(i)} onMouseDown={() => choose(o)}>
+              onMouseEnter={() => setActive(i)}
+              onMouseDown={(e) => { e.preventDefault(); choose(o); }}
+              onClick={() => choose(o)}>
               <span>{t(o.label)}</span>
               {o.sub && <small>{o.sub}</small>}
               {o.value === value && <Check className="check" size={12} />}
@@ -557,14 +567,15 @@ export function CurrencySelect({ value, onChange, currencies, includeAll, placeh
 }
 
 export function CustomerPicker({
-  value, onChange, placeholder = "جستجوی مشتری…", customers, allowEmpty = true, autoFocus,
+  value, onChange, placeholder = "جستجوی مشتری…", customers, allowEmpty = true, autoFocus, disabled,
 }: {
   value: string; onChange: (uid: string, customer?: any) => void; placeholder?: string;
-  customers: any[]; allowEmpty?: boolean; autoFocus?: boolean;
+  customers: any[]; allowEmpty?: boolean; autoFocus?: boolean; disabled?: boolean;
 }) {
   const [q, setQ] = useState("");
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(0);
+  const [showAll, setShowAll] = useState(false);
   const [box, setBox] = useState<{ top?: number; bottom?: number; left: number; width: number } | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
@@ -623,72 +634,97 @@ export function CustomerPicker({
       || String(c.type_label ?? "").toLowerCase().includes(needle);
   });
 
-  // نمایش حداکثر ۶۰ نتیجه کافی است؛ رندر هزاران ردیف در هر تایپ صفحه را کند می‌کند.
+  // برای سرعت، ابتدا ۶۰ نتیجه نشان می‌دهیم؛ ولی با دکمهٔ «نمایش همه» کاربر
+  // می‌تواند تمام مشتریان را ببیند. دیگر پیام «جستجو را دقیق‌تر کنید» بدون
+  // جستجو نمایش داده نمی‌شود.
   const MAX_DROPDOWN = 60;
-  const visible = filtered.length > MAX_DROPDOWN ? filtered.slice(0, MAX_DROPDOWN) : filtered;
-  useEffect(() => { setActive(0); }, [needle, open]);
+  const visible = showAll ? filtered : filtered.slice(0, MAX_DROPDOWN);
+  const hiddenCount = filtered.length - visible.length;
+
+  useEffect(() => { setActive(0); }, [needle, open, showAll]);
+  useEffect(() => { setActive((i) => Math.min(i, Math.max(0, visible.length - 1))); }, [visible.length]);
+  useEffect(() => { if (!open) setShowAll(false); }, [open]);
   useEffect(() => {
     const el = panelRef.current?.querySelector<HTMLElement>(".drop-row.active");
-    el?.scrollIntoView({ block: "nearest" });
+    el?.scrollIntoView?.({ block: "nearest" });
   }, [active, open]);
 
-  function pick(index: number) {
-    const c = visible[index];
+  function chooseCustomer(c: any) {
     if (!c) return;
-    onChange(c.uid, c); setOpen(false);
+    onChange(c.uid, c);
+    setQ(labelOf(c));
+    setOpen(false);
+  }
+
+  function pick(index: number) {
+    chooseCustomer(visible[index]);
+  }
+
+  function openList() {
+    if (disabled) return;
+    setOpen(true);
   }
 
   function onKeyDown(e: React.KeyboardEvent<HTMLInputElement>) {
     if (e.key === "ArrowDown") {
       e.preventDefault();
       if (!open) { setOpen(true); return; }
-      setActive((i) => Math.min(filtered.length - 1, i + 1));
+      setActive((i) => Math.min(Math.max(0, visible.length - 1), i + 1));
     } else if (e.key === "ArrowUp") {
       e.preventDefault();
       setActive((i) => Math.max(0, i - 1));
     } else if (e.key === "Enter") {
-      if (open && filtered[active]) { e.preventDefault(); pick(active); }
+      if (open) { e.preventDefault(); pick(active); }
     } else if (e.key === "Escape") {
       setOpen(false); setQ(selected ? labelOf(selected) : "");
+    } else if (e.key === "Tab") {
+      setOpen(false);
     }
   }
 
   return (
-    <div>
+    <div className={`select-wrap customer-picker${open ? " is-open" : ""}${disabled ? " is-disabled" : ""}`}>
       <input
         ref={inputRef}
-        className="input select2-input" value={q} autoFocus={autoFocus}
-        placeholder={placeholder}
-        aria-expanded={open}
-        onClick={() => setOpen(true)}
+        className="input select2-input" value={q} autoFocus={autoFocus} disabled={disabled}
+        placeholder={placeholder} role="combobox" aria-expanded={open} aria-autocomplete="list"
+        aria-haspopup="listbox" aria-disabled={disabled || undefined}
+        onClick={(e) => { openList(); if (!open) e.currentTarget.select(); }}
         onChange={(e) => { setQ(e.target.value); setOpen(true); if (!e.target.value && allowEmpty) onChange(""); }}
-        onFocus={() => setOpen(true)}
+        onFocus={(e) => { openList(); if (selected) e.currentTarget.select(); }}
         onKeyDown={onKeyDown}
         onBlur={() => setTimeout(() => { setOpen(false); setQ(selected ? labelOf(selected) : ""); }, 160)}
       />
+      <ChevronDown className="select-chev" size={13} />
       {open && box && createPortal(
-        <div ref={panelRef} className="drop-panel" style={{ ...box }} onMouseDown={(e) => e.preventDefault()}>
-          {allowEmpty && <div className="cust-cell drop-row" onMouseDown={() => { onChange(""); setOpen(false); }}>
+        <div ref={panelRef} className="drop-panel" style={{ ...box }} role="listbox"
+          onMouseDown={(e) => e.preventDefault()}>
+          {allowEmpty && <div className="cust-cell drop-row" onClick={() => { onChange(""); setQ(""); setOpen(false); }}>
             <span className="select2-acc">—</span>
-            <b>بدون حساب / نقد</b>
+            <b>{t("بدون حساب / نقد")}</b>
           </div>}
           {visible.map((c, i) => {
             const name = c.name_full || `${c.firstname ?? ""} ${c.lastname ?? ""}`.trim();
             return (
               <div key={c.uid} className={`cust-cell drop-row ${i === active ? "active" : ""}`}
+                role="option" aria-selected={c.uid === value}
                 onMouseEnter={() => setActive(i)}
-                onMouseDown={() => { onChange(c.uid, c); setOpen(false); }}>
+                onMouseDown={(e) => { e.preventDefault(); chooseCustomer(c); }}
+                onClick={() => chooseCustomer(c)}>
                 <span className="select2-acc" dir="ltr">{c.account != null && c.account !== "" ? c.account : "—"}</span>
                 <div style={{ minWidth: 0 }}>
                   <b>{name || "(بی‌نام)"}</b>
                   <span>{c.type_label || c.type || "مشتری"}</span>
                 </div>
+                {c.uid === value && <Check className="check" size={12} />}
               </div>
             );
           })}
-          {!visible.length && <div className="drop-empty">مشتری پیدا نشد</div>}
-          {filtered.length > visible.length && (
-            <div className="drop-more">برای دیدن نتایج بیشتر، جستجو را دقیق‌تر کنید ({filtered.length.toLocaleString("fa-AF")} نتیجه)</div>
+          {!visible.length && <div className="drop-empty">{t("مشتری پیدا نشد")}</div>}
+          {hiddenCount > 0 && (
+            <button type="button" className="drop-more drop-more-btn" onClick={() => { setShowAll(true); setActive(0); }}>
+              {t("نمایش همه")} ({filtered.length.toLocaleString("fa-AF")})
+            </button>
           )}
         </div>,
         document.body

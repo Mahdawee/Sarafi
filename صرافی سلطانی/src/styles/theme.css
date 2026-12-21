@@ -1485,9 +1485,17 @@ html[data-theme="contrast-legacy"] th.sortable:hover { background: #242c37; }
 /* combobox */
 .select-wrap { position: relative; }
 .select-wrap .select2-input { cursor: pointer; padding-inline-end: 28px; }
+.select-wrap.is-open .select2-input { cursor: text; }
 .select-wrap .select2-input:disabled { cursor: not-allowed; }
 .select-wrap .select-chev { position: absolute; inset-inline-end: 9px; top: 50%; transform: translateY(-50%); pointer-events: none; color: var(--muted-2); }
 .select-wrap.is-disabled .select-chev { opacity: .35; }
+.drop-more-btn {
+  display: block; width: 100%; margin-top: 4px; padding: 8px 9px;
+  border: 1px dashed var(--accent-soft-2); border-radius: 8px;
+  background: var(--accent-soft); color: var(--accent-ink);
+  font: inherit; font-size: 10.5px; font-weight: 700; cursor: pointer;
+}
+.drop-more-btn:hover { border-color: var(--accent); background: var(--accent-soft-2); }
 .drop-panel .select-row { display: flex; align-items: center; gap: 8px; padding: 7px 9px; border-radius: 8px; cursor: pointer; font-size: 11.5px; }
 .drop-panel .select-row:hover, .drop-panel .select-row.active { background: var(--accent-soft); color: var(--ink); }
 .drop-panel .select-row .check { margin-inline-start: auto; color: var(--accent); }
