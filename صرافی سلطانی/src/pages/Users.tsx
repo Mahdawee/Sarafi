@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { KeyRound, Plus, ShieldCheck, Trash2, UserCog, UserX } from "lucide-react";
 import { useApp } from "../state/app";
 import { useAsync } from "../lib/hooks";
@@ -9,6 +9,7 @@ import { DateText, Empty, Field, Modal, PageHead, useToast, UserCell } from "../
 import { getSession } from "../state/session";
 import { isAdmin } from "../state/session";
 import { LANGS } from "../i18n/runtime";
+import { ColumnHider, ColumnMenu, useColumnVisibility } from "../components/DataTools";
 
 export default function Users() {
   const { revision, refresh } = useApp();
@@ -17,6 +18,8 @@ export default function Users() {
   const [busy, setBusy] = useState(false);
   const [f, setF] = useState({ name: "", username: "", password: "", role: "manager", branch_id: "", language: "fa", list_type: "black_list", status: "active" });
   const sess = getSession();
+  const tableScope = useRef<HTMLDivElement>(null);
+  const cols = useColumnVisibility("users");
   const { data, reload } = useAsync(async () => {
     const [rows, branches] = await Promise.all([
       all<any>(`SELECT u.*, (SELECT name FROM branches b WHERE b.uid = u.branch_id) AS branch_name FROM users u ORDER BY u.id`),
@@ -58,9 +61,12 @@ export default function Users() {
   return (
     <>
       <PageHead title="کاربران و دسترسی‌ها" desc="مدیریت کاربران سیستم"
-        actions={<button className="btn btn-primary" onClick={() => setOpen(true)}><Plus size={16} /> کاربر جدید</button>} />
+        actions={<><ColumnMenu labels={["شماره", "نام", "نام کاربری", "وضعیت", "شعبه", "نقش", "آخرین ورود", "عملیات"]}
+          hidden={cols.hidden} onToggle={cols.toggle} onReset={cols.reset}
+          widths={cols.widths} onWidth={cols.setWidth} onResetWidths={cols.resetWidths} /><button className="btn btn-primary" onClick={() => setOpen(true)}><Plus size={16} /> کاربر جدید</button></>} />
       <div className="card">
-        <div className="table-wrap">
+        <div className="table-wrap" ref={tableScope}>
+          <ColumnHider scopeRef={tableScope} hidden={cols.hidden} widths={cols.widths} />
           {rows.length ? (
             <table className="tbl">
               <thead><tr><th style={{ width: 55 }}>شماره</th><th>نام</th><th>نام کاربری</th><th>وضعیت</th><th>شعبه</th><th>نقش</th><th>آخرین ورود</th><th style={{ width: 86 }}>عملیات</th></tr></thead>

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { ChevronDown, ChevronUp, CircleDollarSign, Plus, Save } from "lucide-react";
 import { useApp } from "../state/app";
@@ -9,6 +9,7 @@ import { insertRow, nowSql, uid, updateRow } from "../db/util";
 import { Field, Loading, Modal, PageHead, useToast } from "../components/ui";
 import { num } from "../lib/format";
 import { getPrefs, savePrefs, sortCurrencies } from "../lib/prefs";
+import { ColumnHider, ColumnMenu, useColumnVisibility } from "../components/DataTools";
 
 export default function Currencies() {
   const { revision, refresh } = useApp();
@@ -18,6 +19,8 @@ export default function Currencies() {
   const [busy, setBusy] = useState(false);
   const [params] = useSearchParams();
   const ratesOnly = params.get("tab") === "rates";
+  const tableScope = useRef<HTMLDivElement>(null);
+  const cols = useColumnVisibility("currencies");
 
   const { data, loading, reload } = useAsync(() => all<any>(`SELECT * FROM currencies ORDER BY is_high DESC, id`), [revision]);
   useEffect(() => {
@@ -78,7 +81,9 @@ export default function Currencies() {
   return (
     <>
       <PageHead title="اسعار و نرخ‌ها" desc="نرخ هر ارز در برابر دالر و نرخ‌های ترازنامه"
-        actions={<><button className="btn" onClick={() => setOpen(true)}><Plus size={15} /> ارز جدید</button><button className="btn btn-primary" disabled={busy} onClick={saveAll}>{busy ? <span className="spinner light" /> : <Save size={15} />} ذخیرهٔ نرخ‌ها</button></>} />
+        actions={<><ColumnMenu labels={["ترتیب", "نام ارز", "علامت", "حداکثر حد", "بالاتر از دالر", "افغانی", "نرخ دالر", "نرخ دفتر", "نرخ ترازنامه", "نمایش در روزنامچه", "ثبت‌کننده"]}
+          hidden={cols.hidden} onToggle={cols.toggle} onReset={cols.reset}
+          widths={cols.widths} onWidth={cols.setWidth} onResetWidths={cols.resetWidths} /><button className="btn" onClick={() => setOpen(true)}><Plus size={15} /> ارز جدید</button><button className="btn btn-primary" disabled={busy} onClick={saveAll}>{busy ? <span className="spinner light" /> : <Save size={15} />} ذخیرهٔ نرخ‌ها</button></>} />
 
       <div className="notice info" style={{ marginBottom: 14 }}>
         <div>
@@ -92,7 +97,8 @@ export default function Currencies() {
 
       <div className="card">
         {loading ? <Loading /> : (
-          <div className="table-wrap">
+          <div className="table-wrap" ref={tableScope}>
+            <ColumnHider scopeRef={tableScope} hidden={cols.hidden} widths={cols.widths} />
             <table className="tbl">
               <thead>
                 <tr>

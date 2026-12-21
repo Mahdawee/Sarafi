@@ -23,6 +23,7 @@ describe("جدول آمد/رفت روزنامچه", () => {
     expect((html.match(/>100</g) || []).length).toBeGreaterThan(0);
     expect((html.match(/>6,500</g) || []).length).toBeGreaterThan(0);
     expect(html).not.toContain(">توسط<");
+    expect((html.match(/class="roz-cash-op"/g) || []).length).toBe(4);
   });
 
   it("کارت موجودی فقط سه چیز را نشان می‌دهد: موجودی تا این روز، مجموع آمد و مجموع رفت", () => {

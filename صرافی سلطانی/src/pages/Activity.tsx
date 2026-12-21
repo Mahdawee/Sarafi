@@ -42,11 +42,11 @@ export default function Activity() {
             options={(data?.modules || []).map((m: any) => ({ value: m.module, label: m.module || "—", sub: String(m.n) }))} />
           <DatePicker className="input" value={from} onChange={(e) => { setFrom(e.target.value); setPage(1); }} style={{ width: 135 }} title="از تاریخ" />
           <DatePicker className="input" value={to} onChange={(e) => { setTo(e.target.value); setPage(1); }} style={{ width: 135 }} title="تا تاریخ" />
-          <ColumnMenu labels={colLabels} hidden={cols.hidden} onToggle={cols.toggle} onReset={cols.reset} />
+          <ColumnMenu labels={colLabels} hidden={cols.hidden} onToggle={cols.toggle} onReset={cols.reset} widths={cols.widths} onWidth={cols.setWidth} onResetWidths={cols.resetWidths} />
           <ExportTools scopeRef={tableScope} filename="activity" title="فعالیت‌های سیستم" />
         </div>
         {loading ? <Loading /> : (
-          <div className="table-wrap" ref={tableScope}><ColumnHider scopeRef={tableScope} hidden={cols.hidden} />
+          <div className="table-wrap" ref={tableScope}><ColumnHider scopeRef={tableScope} hidden={cols.hidden} widths={cols.widths} />
             {data?.rows.length ? (
               <table className="tbl">
                 <thead><tr>

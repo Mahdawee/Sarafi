@@ -16,6 +16,7 @@ import { todayDisplayTime } from "../lib/jalali";
 import { currentZoom, setZoom } from "../lib/prefs";
 import { LetterheadBlock } from "./Letterhead";
 import { useI18n } from "../i18n/runtime";
+import { AutoColumns } from "./AutoColumns";
 
 function navItems(): any[] {
   return [
@@ -385,6 +386,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
             <LetterheadBlock title={printTitle} subtitle={info.crumb} />
           </div>
           {children}
+          <AutoColumns />
         </main>
       </div>
 

@@ -1,0 +1,220 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import { Columns3, RotateCcw } from "lucide-react";
+import { WidthInput } from "./WidthInput";
+
+type AutoSettings = { hidden: number[]; widths: Record<string, number> };
+type TableEntry = { table: HTMLTableElement; key: string; labels: string[]; host: HTMLElement; button: HTMLButtonElement };
+
+const KEY = "soltani.autoColumns.v1";
+
+function store(): Record<string, AutoSettings> {
+  try { return JSON.parse(localStorage.getItem(KEY) || "{}"); } catch { return {}; }
+}
+
+function read(key: string): AutoSettings {
+  const all = store();
+  const value = all[key];
+  return {
+    hidden: Array.isArray(value?.hidden) ? value.hidden.filter((n: any) => Number.isInteger(n)) : [],
+    widths: value?.widths && typeof value.widths === "object" ? value.widths : {},
+  };
+}
+
+function write(key: string, value: AutoSettings) {
+  try {
+    const all = store();
+    all[key] = value;
+    localStorage.setItem(KEY, JSON.stringify(all));
+  } catch { /* ignore */ }
+}
+
+
+function applyWidth(el: HTMLElement, width?: number) {
+  if (!("colBaseW" in el.dataset)) el.dataset.colBaseW = el.style.width;
+  if (!("colBaseMinW" in el.dataset)) el.dataset.colBaseMinW = el.style.minWidth;
+  if (width) {
+    el.style.width = `${width}px`;
+    el.style.minWidth = `${width}px`;
+  } else {
+    el.style.width = el.dataset.colBaseW || "";
+    el.style.minWidth = el.dataset.colBaseMinW || "";
+  }
+}
+
+function apply(table: HTMLTableElement, settings: AutoSettings) {
+  Array.from(table.rows).forEach((tr) => {
+    if (tr.querySelector("[colspan]")) return;
+    Array.from(tr.cells).forEach((cell, i) => {
+      cell.classList.toggle("row-hidden", settings.hidden.includes(i));
+      applyWidth(cell, settings.widths[String(i)]);
+    });
+  });
+}
+
+function headerLabels(table: HTMLTableElement): string[] {
+  const row = table.tHead?.rows[table.tHead.rows.length - 1];
+  return row ? Array.from(row.cells).map((c) => (c.textContent || "").trim()).filter(Boolean) : [];
+}
+
+function tableKey(table: HTMLTableElement, labels: string[]): string {
+  let base = `${location.pathname}|${labels.join("|")}`;
+  let n = 0;
+  const all = document.querySelectorAll("table.tbl");
+  for (const t of Array.from(all)) {
+    if (t === table) break;
+    const row = (t as HTMLTableElement).tHead?.rows[(t as HTMLTableElement).tHead!.rows.length - 1];
+    const l = row ? Array.from(row.cells).map((c) => (c.textContent || "").trim()).join("|") : "";
+    if (l === labels.join("|")) n += 1;
+  }
+  return n ? `${base}#${n}` : base;
+}
+
+/** دکمهٔ کوچک تنظیم ستون‌ها برای هر جدولی که خودش منوی ستون ندارد. */
+export function AutoColumns() {
+  const entriesRef = useRef<TableEntry[]>([]);
+  const [active, setActive] = useState<TableEntry | null>(null);
+  const [box, setBox] = useState<{ top: number; left: number } | null>(null);
+  const [settings, setSettings] = useState<AutoSettings>({ hidden: [], widths: {} });
+  const panelRef = useRef<HTMLDivElement>(null);
+
+  const open = useCallback((entry: TableEntry, settingsValue: AutoSettings) => {
+    const r = entry.button.getBoundingClientRect();
+    setBox({ top: Math.max(6, Math.min(window.innerHeight - 426, r.bottom + 6)), left: Math.max(6, Math.min(r.left, window.innerWidth - 326)) });
+    setActive(entry);
+    setSettings(settingsValue);
+    apply(entry.table, settingsValue);
+  }, []);
+
+  const scan = useCallback(() => {
+    const next: TableEntry[] = [];
+    const seen = new Set<HTMLTableElement>();
+    document.querySelectorAll<HTMLTableElement>("table.tbl").forEach((table) => {
+      if (table.dataset.colManaged === "1") {
+        // منوی اختصاصی همان صفحه فعال است.
+        const managed = entriesRef.current.find((e) => e.table === table);
+        managed?.host.remove();
+        delete table.dataset.autoCols;
+        return;
+      }
+      const labels = headerLabels(table);
+      if (!labels.length) return;
+      const key = tableKey(table, labels);
+      const old = entriesRef.current.find((e) => e.table === table);
+      if (old?.host.isConnected && old.table.isConnected) {
+        old.key = key; old.labels = labels;
+        next.push(old); seen.add(table); return;
+      }
+      const card = table.closest(".card");
+      const head = card?.querySelector(".card-head") as HTMLElement | null;
+      const wrap = table.closest(".table-wrap") as HTMLElement | null;
+      const host = document.createElement("span");
+      host.className = "auto-col-host";
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "auto-col-btn";
+      button.title = "تنظیم ستون‌ها";
+      button.setAttribute("aria-label", "تنظیم ستون‌ها");
+      button.innerHTML = '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 12h16M4 18h16"/><circle cx="8" cy="6" r="2" fill="var(--card)"/><circle cx="16" cy="12" r="2" fill="var(--card)"/><circle cx="10" cy="18" r="2" fill="var(--card)"/></svg>';
+      const entry: TableEntry = { table, key, labels, host, button };
+      button.addEventListener("click", (ev) => {
+        ev.preventDefault();
+        ev.stopPropagation();
+        const value = read(entry.key);
+        open(entry, value);
+      });
+      host.appendChild(button);
+      if (head) {
+        head.appendChild(host);
+      } else if (wrap) {
+        host.classList.add("overlay");
+        wrap.style.position = "relative";
+        wrap.appendChild(host);
+      } else {
+        return;
+      }
+      table.dataset.autoCols = "1";
+      next.push(entry);
+      seen.add(table);
+    });
+    // حذف دکمه‌های جدول‌هایی که دیگر روی صفحه نیستند.
+    entriesRef.current.forEach((e) => {
+      if (!seen.has(e.table) || !e.host.isConnected) e.host.remove();
+    });
+    entriesRef.current = next;
+  }, [open]);
+
+  useEffect(() => {
+    scan();
+    let raf = 0;
+    const mo = new MutationObserver(() => {
+      cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(scan);
+    });
+    mo.observe(document.body, { childList: true, subtree: true });
+    return () => { cancelAnimationFrame(raf); mo.disconnect(); entriesRef.current.forEach((e) => e.host.remove()); };
+  }, [scan]);
+
+  useEffect(() => {
+    if (!active) return;
+    const onDown = (e: MouseEvent) => {
+      const t = e.target as Node;
+      if (panelRef.current?.contains(t) || active.button.contains(t)) return;
+      setActive(null);
+    };
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setActive(null); };
+    document.addEventListener("mousedown", onDown);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", onDown);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [active]);
+
+  function update(next: AutoSettings) {
+    if (!active) return;
+    setSettings(next);
+    write(active.key, next);
+    apply(active.table, next);
+  }
+
+  function toggle(i: number) {
+    update({ ...settings, hidden: settings.hidden.includes(i) ? settings.hidden.filter((x) => x !== i) : [...settings.hidden, i] });
+  }
+
+  function setWidth(i: number, width: number) {
+    const widths = { ...settings.widths };
+    if (width >= 40 && width <= 520) widths[String(i)] = Math.round(width);
+    else delete widths[String(i)];
+    update({ ...settings, widths });
+  }
+
+  return (
+    <>
+      {active && box && createPortal(
+        <div ref={panelRef} className="col-menu auto-col-menu" style={box}>
+          <div className="col-menu-head"><span>تنظیم ستون‌ها</span><span>{active.labels.length - settings.hidden.length} از {active.labels.length}</span></div>
+          <div className="col-menu-sub">ستون‌ها را نمایش/پنهان کنید و در صورت نیاز عرض پیکسلی بدهید؛ خالی = خودکار.</div>
+          {active.labels.map((label, i) => (
+            <div className="col-row" key={`${label}-${i}`}>
+              <label className="col-pick">
+                <input type="checkbox" checked={!settings.hidden.includes(i)} onChange={() => toggle(i)} />
+                <span>{label}</span>
+              </label>
+              <span className="col-width">
+                <WidthInput value={settings.widths[String(i)]} onCommit={(w) => setWidth(i, w)} />
+                <small>px</small>
+              </span>
+            </div>
+          ))}
+          <div className="col-actions">
+            <button type="button" onClick={() => update({ ...settings, hidden: [] })}><RotateCcw size={11} /> نمایش همه</button>
+            <button type="button" onClick={() => update({ ...settings, widths: {} })}><RotateCcw size={11} /> عرض پیش‌فرض</button>
+            <button type="button" onClick={() => setActive(null)}>بستن</button>
+          </div>
+        </div>,
+        document.body
+      )}
+    </>
+  );
+}

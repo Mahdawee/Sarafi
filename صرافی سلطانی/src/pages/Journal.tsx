@@ -139,7 +139,7 @@ export default function Journal() {
           </Field>
         </div>
         <div className="ms-filter-actions">
-          <ColumnMenu labels={colLabels} hidden={cols.hidden} onToggle={cols.toggle} onReset={cols.reset} />
+          <ColumnMenu labels={colLabels} hidden={cols.hidden} onToggle={cols.toggle} onReset={cols.reset} widths={cols.widths} onWidth={cols.setWidth} onResetWidths={cols.resetWidths} />
           <button className="btn btn-primary ms-filter-btn" onClick={() => setPage(1)}><Search size={15} /> جستجو</button>
         </div>
       </div>
@@ -148,7 +148,7 @@ export default function Journal() {
         {error && <ErrorBox error={error} onRetry={reload} />}
         {loading && !data ? <Loading /> : data ? (
           <>
-            <ColumnHider scopeRef={tableScope} hidden={cols.hidden} />
+            <ColumnHider scopeRef={tableScope} hidden={cols.hidden} widths={cols.widths} />
             <div className="table-wrap" ref={tableScope}>
               {data.rows.length ? (
                 <table className="tbl">

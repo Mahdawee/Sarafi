@@ -83,7 +83,7 @@ export default function Customers() {
             <option value="">همه انواع حساب</option>
             {FILTER_TYPES.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
           </select>
-          <ColumnMenu labels={colLabels} hidden={cols.hidden} onToggle={cols.toggle} onReset={cols.reset} />
+          <ColumnMenu labels={colLabels} hidden={cols.hidden} onToggle={cols.toggle} onReset={cols.reset} widths={cols.widths} onWidth={cols.setWidth} onResetWidths={cols.resetWidths} />
           <ExportTools scopeRef={tableScope} filename="customers" title="مشتریان" />
           {(q || type) && <button className="btn btn-sm btn-ghost" onClick={() => { setQ(""); changeType(""); }}><X size={13} /> پاک کردن</button>}
           <div style={{ marginRight: "auto", fontSize: 10.5, color: "var(--muted-2)" }}>مانده‌ها به دالر معادل‌سازی شده‌اند</div>
@@ -91,7 +91,7 @@ export default function Customers() {
         {error && <ErrorBox error={error} onRetry={reload} />}
         {loading && !data ? <Loading /> : data ? (
           <>
-            <ColumnHider scopeRef={tableScope} hidden={cols.hidden} />
+            <ColumnHider scopeRef={tableScope} hidden={cols.hidden} widths={cols.widths} />
             <div className="table-wrap" ref={tableScope}>
               {data.rows.length ? (
                 <table className="tbl ms-teal-table">

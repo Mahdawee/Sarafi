@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import initSqlJs from "sql.js";
 import { installAdapter, run, type RunResult, type SqlAdapter, type SqlValue } from "../src/db/database";
-import { isRecHawalaPassedToCustomer, receivedCashHawalas } from "../src/db/queries";
+import { isRecHawalaCash, isRecHawalaPassedToCustomer, receivedCashHawalas } from "../src/db/queries";
 
 class NodeAdapter implements SqlAdapter {
   readonly kind = "browser" as const;
@@ -37,7 +37,7 @@ const insert = (uid: string, status: string, type: string, to: string | null, ca
        VALUES (?,?,?,?,?,?,?,?,?,?)`, [uid, status, cancelled, type, to, statusDate, recDate, "USD", "100", 1]);
 
 describe("حوالهٔ دریافتی نقد در روزنامچه", () => {
-  it("اجراشدهٔ نقدی با مقصد خالی/شرکت می‌آید؛ اجرا به حساب مشتری، ازحساب و نااجرا نمی‌آید", async () => {
+  it("همهٔ حواله‌های نقدِ پاس‌شده با هر مبدا/مقصد می‌آیند؛ حسابی و نااجرا نمی‌آیند", async () => {
     await fresh();
     await insert("CASH-NULL", "passed", "rec_hawala_without_account", null);
     await insert("CASH-COMPANY", "passed", "rec_hawala_without_account", "COMP");
@@ -51,10 +51,16 @@ describe("حوالهٔ دریافتی نقد در روزنامچه", () => {
     await insert("CASH-OTHER-DAY", "passed", "rec_hawala_without_account", null, "no", "2026-07-21", "2026-07-21");
 
     const all = await receivedCashHawalas("COMP");
-    expect(all.map((r: any) => r.uid).sort()).toEqual(["ACCOUNT-COMPANY", "ACCOUNT-NULL", "CASH-COMPANY", "CASH-NULL", "CASH-OTHER-DAY"]);
+    expect(all.map((r: any) => r.uid).sort()).toEqual(["CASH-COMPANY", "CASH-CUSTOMER", "CASH-NULL", "CASH-OTHER-DAY"]);
 
     const day = await receivedCashHawalas("COMP", "2026-07-20");
-    expect(day.map((r: any) => r.uid).sort()).toEqual(["ACCOUNT-COMPANY", "ACCOUNT-NULL", "CASH-COMPANY", "CASH-NULL"]);
+    expect(day.map((r: any) => r.uid).sort()).toEqual(["CASH-COMPANY", "CASH-CUSTOMER", "CASH-NULL"]);
+    expect(isRecHawalaCash({ rec_hawala_type: "rec_hawala_without_account", to_account: "CUST" })).toBe(true);
+    expect(isRecHawalaCash({ rec_hawala_type: "rec_hawala_with_account", to_account: "COMP" })).toBe(false);
+    expect(isRecHawalaCash({ rec_hawala_type: "", to_account: "" })).toBe(true);
+    expect(isRecHawalaCash({ rec_hawala_type: "", to_account: "COMP" })).toBe(false);
+    expect(isRecHawalaPassedToCustomer({ status: "passed", to_account: "CUST", rec_hawala_type: "rec_hawala_with_account" }, "COMP")).toBe(true);
+    expect(isRecHawalaPassedToCustomer({ status: "passed", to_account: "CUST", rec_hawala_type: "rec_hawala_without_account" }, "COMP")).toBe(false);
     expect(isRecHawalaPassedToCustomer({ status: "passed", to_account: "CUST" }, "COMP")).toBe(true);
     expect(isRecHawalaPassedToCustomer({ status: "done", to_account: "COMP" }, "COMP")).toBe(false);
     expect(isRecHawalaPassedToCustomer({ status: "passed", to_account: "" }, "COMP")).toBe(false);

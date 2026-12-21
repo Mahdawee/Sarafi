@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import {
   ArrowDownLeft, ArrowUpRight, BookOpen, CalendarDays, ChefHat, Pencil, Printer, Scale, Trash2, Wallet, X,
@@ -7,13 +7,14 @@ import { useApp } from "../state/app";
 import { t } from "../i18n/runtime";
 import { useAsync, useTablePageSize } from "../lib/hooks";
 import { all } from "../db/database";
-import { isRecHawalaPassedToCustomer, receivedCashHawalas } from "../db/queries";
+import { isRecHawalaCash, isRecHawalaPassedToCustomer, receivedCashHawalas } from "../db/queries";
 import { Confirm, DatePicker, DateText, Empty, ErrorBox, Loading, PageHead, Pagination, SearchInput, useToast } from "../components/ui";
 import { fmt, num } from "../lib/format";
 import { todaySql } from "../db/util";
 import { deleteByUid } from "../db/accounting";
 import { addDays, formatCalendarTime, monthRange, toJalaliLong } from "../lib/jalali";
 import { getPrefs, isCurrencyHidden, savePrefs, type RoznamchaFilter } from "../lib/prefs";
+import { ColumnHider, ColumnMenu, useColumnVisibility } from "../components/DataTools";
 import { sentCashCommission } from "../lib/hawala";
 
 type View = "cash" | "ledger" | "daily";
@@ -79,6 +80,8 @@ export default function Roznamcha() {
   const [cashCcy, setCashCcy] = useState("all");
   const [cashDeleting, setCashDeleting] = useState<CashRow | null>(null);
   const [ledgerPage, setLedgerPage] = useState(1);
+  const ledgerScope = useRef<HTMLDivElement>(null);
+  const ledgerCols = useColumnVisibility("roznamcha-ledger");
   const [pageSize, setPageSize] = useTablePageSize();
 
   useEffect(() => { setScope("day"); setLedgerPage(1); }, [view]);
@@ -144,7 +147,8 @@ export default function Roznamcha() {
       });
     }
     for (const h of rec) {
-      // حوالهٔ دریافتی که به حساب مشتری پاس شده، مثل انتقال است و در روزنامچه نمی‌آید.
+      // حوالهٔ «نقده» همیشه در روزنامچه است، حتی اگر به حساب مشتری پاس شده باشد.
+      // فقط حوالهٔ حسابیِ پاس‌شده به حساب مشتری، مثل انتقال، بیرون می‌ماند.
       if (isRecHawalaPassedToCustomer(h, company.uid)) continue;
       entries.push({
         key: "r" + h.uid, date: h.rec_hawala_date || h.status_date, time: h.sorting_date_time, module: "دریافتی",
@@ -152,7 +156,7 @@ export default function Roznamcha() {
         debitAccount: h.from_account_name || "", creditAccount: h.to_account_name || (h.status === "pending" ? t("در انتظار") : ""),
         debitCcy: h.send_currency, debitAmount: num(h.send_amount),
         creditCcy: h.rec_currency, creditAmount: h.status === "pending" ? 0 : num(h.rec_amount),
-        user: h.user_name || "", cash: isCompany(h.to_account) || String(h.rec_hawala_type || "").toLowerCase() === "rec_hawala_without_account" || /cash/i.test(String(h.rec_hawala_type || "")), raw: h,
+        user: h.user_name || "", cash: isRecHawalaCash(h), raw: h,
       });
     }
     for (const e of ex) {
@@ -191,7 +195,7 @@ export default function Roznamcha() {
     entries.sort((a, b) => String(a.time || a.date || "").localeCompare(String(b.time || b.date || "")));
 
     // دفتر دخل/کیش — همان منابع و همان منطق Mastersoft:
-    // ژورنال (اثر نقدی هر سطر) + تبادلهٔ نقدی + حوالهٔ ارسالی نقد + حوالهٔ دریافتی نقدِ اجراشده به شرکت + مصارف.
+    // ژورنال (اثر نقدی هر سطر) + تبادلهٔ نقدی + حوالهٔ ارسالی نقد + حوالهٔ دریافتی نقد (بر اساس نوعیت) + مصارف.
     // جدول روزنامچه: هر سطر فقط یک طرف (آمد یا رفت)؛ کارت‌ها: مجموع اثر نقدی هر دو طرف.
     type Flow = { date: string; ccy: string; inAmount: number; outAmount: number };
     const cashFlows: CashRow[] = [];
@@ -529,14 +533,20 @@ export default function Roznamcha() {
             <span>از {entries.length.toLocaleString("fa-AF")} معامله</span>
             {mode === "cash" && <span className="chip amber">فقط نقدها</span>}
             {module && <span className="chip blue">{MODULE_LABEL[module as ModuleKind]}</span>}
+            <span style={{ marginInlineStart: "auto" }}>
+              <ColumnMenu labels={["تاریخ", "ساعت", "ماژول", "شرح", "از / به حساب", "بنام", "جمع", "کاربر"]}
+                hidden={ledgerCols.hidden} onToggle={ledgerCols.toggle} onReset={ledgerCols.reset}
+                widths={ledgerCols.widths} onWidth={ledgerCols.setWidth} onResetWidths={ledgerCols.resetWidths} />
+            </span>
           </div>
           {moduleFiltered.length ? (
             <>
-              <div className="table-wrap">
+              <div className="table-wrap" ref={ledgerScope}>
+                <ColumnHider scopeRef={ledgerScope} hidden={ledgerCols.hidden} widths={ledgerCols.widths} />
                 <table className="tbl tbl-roz">
                   <thead>
                     <tr>
-                      {scope !== "day" && <th>تاریخ</th>}
+                      <th>تاریخ</th>
                       <th>ساعت</th>
                       <th>ماژول</th>
                       <th>شرح</th>
@@ -549,7 +559,7 @@ export default function Roznamcha() {
                   <tbody>
                     {ledgerRows.map((e) => (
                       <tr key={e.key}>
-                        {scope !== "day" && <td><DateText value={e.date} /></td>}
+                        <td><DateText value={e.date} /></td>
                         <td style={{ fontSize: 10, color: "var(--muted-2)" }}>{formatCalendarTime(e.time)}</td>
                         <td><span className={`chip ${moduleChip(e.kind)}`}>{e.module}</span>{e.cash && <span className="chip green" style={{ marginInlineStart: 4 }}>نقد</span>}</td>
                         <td style={{ fontSize: 11.5, minWidth: 180 }}>{e.description || "—"}</td>
@@ -618,32 +628,39 @@ function CashBook({
   onLedger: () => void; pageSize: number; onPageSize: (n: number) => void;
   onEdit: (r: CashRow) => void; onDelete: (r: CashRow) => void;
 }) {
+  const columns = useColumnVisibility("roznamcha-cash");
+  const labels = ["#", "تاریخ", "تفصیلات", ...currencyCols.map((c: any) => c.name), "عملیات"];
   return (
     <div className="roz-cashbook">
       <CashCards cards={cards} />
 
-      <div className="roz-cash-tabs">
-        <button type="button" className={cashCcy === "all" ? "active" : ""} onClick={() => setCashCcy("all")}>همه ارزها</button>
-        {currencyCols.map((c: any) => (
-          <button key={c.uid} type="button" className={cashCcy === c.uid ? "active" : ""} onClick={() => setCashCcy(c.uid)}>
-            {c.name}
-            <span>{cashTotals.get(String(c.uid)) ? fmt((cashTotals.get(String(c.uid))!.in - cashTotals.get(String(c.uid))!.out)) : "۰"}</span>
-          </button>
-        ))}
+      <div className="roz-cash-toolbar">
+        <div className="roz-cash-tabs">
+          <button type="button" className={cashCcy === "all" ? "active" : ""} onClick={() => setCashCcy("all")}>همه ارزها</button>
+          {currencyCols.map((c: any) => (
+            <button key={c.uid} type="button" className={cashCcy === c.uid ? "active" : ""} onClick={() => setCashCcy(c.uid)}>
+              {c.name}
+              <span>{cashTotals.get(String(c.uid)) ? fmt((cashTotals.get(String(c.uid))!.in - cashTotals.get(String(c.uid))!.out)) : "۰"}</span>
+            </button>
+          ))}
+        </div>
+        <ColumnMenu labels={labels} hidden={columns.hidden} onToggle={columns.toggle} onReset={columns.reset}
+          widths={columns.widths} onWidth={columns.setWidth} onResetWidths={columns.resetWidths} />
       </div>
 
-      <div className={`roz-cash-split${currencyCols.length > 3 ? " stack" : ""}`}>
-        <CashTable kind="in" rows={cashIn} currencyCols={currencyCols} activeCcy={cashCcy} onLedger={onLedger} resetKey={cashCcy} pageSize={pageSize} onPageSize={onPageSize} onEdit={onEdit} onDelete={onDelete} />
-        <CashTable kind="out" rows={cashOut} currencyCols={currencyCols} activeCcy={cashCcy} onLedger={onLedger} resetKey={cashCcy} pageSize={pageSize} onPageSize={onPageSize} onEdit={onEdit} onDelete={onDelete} />
+      <div className={`roz-cash-split${currencyCols.length > 2 ? " stack" : ""}`}>
+        <CashTable kind="in" rows={cashIn} currencyCols={currencyCols} activeCcy={cashCcy} onLedger={onLedger} resetKey={cashCcy} pageSize={pageSize} onPageSize={onPageSize} onEdit={onEdit} onDelete={onDelete} hidden={columns.hidden} widths={columns.widths} />
+        <CashTable kind="out" rows={cashOut} currencyCols={currencyCols} activeCcy={cashCcy} onLedger={onLedger} resetKey={cashCcy} pageSize={pageSize} onPageSize={onPageSize} onEdit={onEdit} onDelete={onDelete} hidden={columns.hidden} widths={columns.widths} />
       </div>
     </div>
   );
 }
 
-export function CashTable({ kind, rows, currencyCols, activeCcy, onLedger, resetKey, pageSize, onPageSize, onEdit, onDelete }: {
+export function CashTable({ kind, rows, currencyCols, activeCcy, onLedger, resetKey, pageSize, onPageSize, onEdit, onDelete, hidden = [], widths = {} }: {
   kind: "in" | "out"; rows: CashRow[]; currencyCols: any[]; activeCcy: string; onLedger: () => void; resetKey: string;
   pageSize: number; onPageSize: (n: number) => void;
   onEdit: (r: CashRow) => void; onDelete: (r: CashRow) => void;
+  hidden?: number[]; widths?: Record<string, number>;
 }) {
   const [page, setPage] = useState(1);
   // سطر حواله و سطر کمیشنِ چسبیده به آن هرگز بین دو صفحه جدا نمی‌شوند.
@@ -680,8 +697,20 @@ export function CashTable({ kind, rows, currencyCols, activeCcy, onLedger, reset
     return m;
   }, [rows, kind]);
   const isIn = kind === "in";
-  const colCount = 3 + currencyCols.length + 1;
-  const minWidth = 26 + 112 + 170 + currencyCols.length * 82 + 100;
+  const actionIndex = 3 + currencyCols.length;
+  const show = (i: number) => !hidden.includes(i);
+  const widthOf = (i: number) => {
+    const custom = Number(widths[String(i)] || 0);
+    if (custom) return i === actionIndex ? Math.max(84, custom) : custom;
+    if (i === 0) return 26;
+    if (i === 1) return 108;
+    if (i === 2) return 150;
+    if (i === actionIndex) return 96;
+    return 78;
+  };
+  const visibleIndexes = Array.from({ length: actionIndex + 1 }, (_, i) => i).filter(show);
+  const colCount = Math.max(1, visibleIndexes.length);
+  const minWidth = visibleIndexes.reduce((sum, i) => sum + widthOf(i), 0);
   return (
     <div className={`card roz-panel ${kind}`}>
       <div className="card-head">
@@ -692,60 +721,61 @@ export function CashTable({ kind, rows, currencyCols, activeCcy, onLedger, reset
         <span className={`chip ${isIn ? "green" : "red"}`}>{rows.length.toLocaleString("fa-AF")} قید</span>
       </div>
       <div className="table-wrap roz-cash-table-wrap">
-        <table className="tbl roz-cash-tbl" style={{ minWidth }}>
+        <table className="tbl roz-cash-tbl" style={{ minWidth }} data-col-managed="1">
           <colgroup>
-            <col style={{ width: 26 }} />
-            <col style={{ width: 112 }} />
-            <col />
-            {currencyCols.map((c: any) => <col key={c.uid} style={{ width: 82 }} />)}
-            <col style={{ width: 100 }} />
+            {visibleIndexes.map((i) => (
+              <col key={i} style={i === 2 && !widths[String(i)] ? undefined : { width: widthOf(i) }} />
+            ))}
           </colgroup>
           <thead>
             <tr>
-              <th>#</th>
-              <th>تاریخ</th>
-              <th>تفصیلات</th>
-              {currencyCols.map((c: any) => (
+              {show(0) && <th>#</th>}
+              {show(1) && <th>تاریخ</th>}
+              {show(2) && <th>تفصیلات</th>}
+              {currencyCols.map((c: any, j) => show(3 + j) ? (
                 <th key={c.uid} className={`roz-ccy-col${String(activeCcy) === String(c.uid) ? " active" : ""}`} title={c.name}>
                   <span>{c.symbol || c.name}</span>
                   {c.symbol && c.name && c.symbol !== c.name ? <small>{c.name}</small> : null}
                 </th>
-              ))}
-              <th>عملیات</th>
+              ) : null)}
+              {show(actionIndex) && <th className="roz-cash-op" style={{ width: widthOf(actionIndex), minWidth: widthOf(actionIndex) }}>عملیات</th>}
             </tr>
           </thead>
           <tbody>
             {visible.map((r, i) => (
               <tr key={r.key} className={r.attached ? "roz-cash-child" : parentKeys.has(r.key) ? "roz-cash-parent" : undefined}>
-                <td style={{ fontSize: 10, color: "var(--muted-2)" }}>{rowNo.get(r.key) ?? i + 1}</td>
-                <td className="roz-cash-when">
-                  <DateText value={r.date} />
-                  <small className="roz-row-time">{formatCalendarTime(r.time)}</small>
-                </td>
-                <td className="roz-cash-detail" style={{ fontSize: 11 }} title={r.description || r.module || "قید نقدی"}>
-                  <b style={{ fontWeight: 600 }}>
-                    {r.attached && <span className="roz-cash-child-mark" aria-hidden="true">↳</span>}
-                    {r.description || r.module || "قید نقدی"}
-                  </b>
-                  {r.module && <small className="roz-row-module">{r.module}</small>}
-                </td>
-                {currencyCols.map((c: any) => {
-                  const match = String(c.uid) === String(r.ccy);
-                  return (
-                    <td key={c.uid} className="ltr money roz-cash-amt">
-                      {match ? <b className={isIn ? "pos" : "neg"}>{fmt(amountOf(r))}</b> : null}
-                    </td>
-                  );
-                })}
-                <td>
-                  {!r.attached && (
-                    <div className="roz-cash-actions">
-                      <button type="button" className="act act-view" title="دفتر حساب شرکت" onClick={onLedger}><BookOpen size={12} /></button>
-                      <button type="button" className="act act-view" title="ویرایش همین قید" onClick={() => onEdit(r)}><Pencil size={12} /></button>
-                      <button type="button" className="act danger" title="حذف همین قید" onClick={() => onDelete(r)}><Trash2 size={12} /></button>
-                    </div>
-                  )}
-                </td>
+                {show(0) && <td style={{ fontSize: 10, color: "var(--muted-2)" }}>{rowNo.get(r.key) ?? i + 1}</td>}
+                {show(1) && (
+                  <td className="roz-cash-when">
+                    <DateText value={r.date} />
+                    <small className="roz-row-time">{formatCalendarTime(r.time)}</small>
+                  </td>
+                )}
+                {show(2) && (
+                  <td className="roz-cash-detail" style={{ fontSize: 11 }} title={r.description || r.module || "قید نقدی"}>
+                    <b style={{ fontWeight: 600 }}>
+                      {r.attached && <span className="roz-cash-child-mark" aria-hidden="true">↳</span>}
+                      {r.description || r.module || "قید نقدی"}
+                    </b>
+                    {r.module && <small className="roz-row-module">{r.module}</small>}
+                  </td>
+                )}
+                {currencyCols.map((c: any, j) => show(3 + j) ? (
+                  <td key={c.uid} className="ltr money roz-cash-amt">
+                    {String(c.uid) === String(r.ccy) ? <b className={isIn ? "pos" : "neg"}>{fmt(amountOf(r))}</b> : null}
+                  </td>
+                ) : null)}
+                {show(actionIndex) && (
+                  <td className="roz-cash-op" style={{ width: widthOf(actionIndex), minWidth: widthOf(actionIndex) }}>
+                    {!r.attached && (
+                      <div className="roz-cash-actions">
+                        <button type="button" className="act act-view" title="دفتر حساب شرکت" onClick={onLedger}><BookOpen size={12} /></button>
+                        <button type="button" className="act act-view" title="ویرایش همین قید" onClick={() => onEdit(r)}><Pencil size={12} /></button>
+                        <button type="button" className="act danger" title="حذف همین قید" onClick={() => onDelete(r)}><Trash2 size={12} /></button>
+                      </div>
+                    )}
+                  </td>
+                )}
               </tr>
             ))}
             {!visible.length && (
@@ -754,16 +784,15 @@ export function CashTable({ kind, rows, currencyCols, activeCcy, onLedger, reset
           </tbody>
           <tfoot>
             <tr className={isIn ? "tot-in" : "tot-out"}>
-              <td colSpan={3} style={{ fontWeight: 900 }}>جمع</td>
-              {currencyCols.map((c: any) => {
-                const v = totals.get(String(c.uid)) || 0;
-                return (
-                  <td key={c.uid} className="ltr money roz-cash-amt" style={{ fontWeight: 900 }}>
-                    {v ? fmt(v) : <span className="roz-cash-na">—</span>}
-                  </td>
-                );
-              })}
-              <td />
+              {(["0", "1", "2"] as const).some((x) => show(Number(x))) && (
+                <td colSpan={Math.max(1, [0, 1, 2].filter(show).length)} style={{ fontWeight: 900 }}>جمع</td>
+              )}
+              {currencyCols.map((c: any, j) => show(3 + j) ? (
+                <td key={c.uid} className="ltr money roz-cash-amt" style={{ fontWeight: 900 }}>
+                  {(totals.get(String(c.uid)) || 0) ? fmt(totals.get(String(c.uid)) || 0) : <span className="roz-cash-na">—</span>}
+                </td>
+              ) : null)}
+              {show(actionIndex) && <td className="roz-cash-op" style={{ width: widthOf(actionIndex), minWidth: widthOf(actionIndex) }} />}
             </tr>
           </tfoot>
         </table>
@@ -780,6 +809,8 @@ function DailyClose({ cards, moduleSummary, entries, cname, csym, pageSize, onPa
   pageSize: number; onPageSize: (n: number) => void;
 }) {
   const [page, setPage] = useState(1);
+  const tableScope = useRef<HTMLDivElement>(null);
+  const cols = useColumnVisibility("roznamcha-daily");
   const pages = Math.max(1, Math.ceil(moduleSummary.length / pageSize));
   const current = Math.min(page, pages);
   const visible = moduleSummary.slice((current - 1) * pageSize, current * pageSize);
@@ -790,10 +821,16 @@ function DailyClose({ cards, moduleSummary, entries, cname, csym, pageSize, onPa
 
       <div className="card" style={{ marginTop: 16 }}>
         <div className="card-head"><div><h3>جمع ماژول‌ها</h3><div className="sub">تعداد و جمع بنام/جمع هر ماژول به تفکیک ارز</div></div>
-          <span className="chip blue">{entries.length.toLocaleString("fa-AF")} معامله</span>
+          <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+            <span className="chip blue">{entries.length.toLocaleString("fa-AF")} معامله</span>
+            <ColumnMenu labels={["ماژول", "ارز", "تعداد", "بنام", "جمع", "خالص"]}
+              hidden={cols.hidden} onToggle={cols.toggle} onReset={cols.reset}
+              widths={cols.widths} onWidth={cols.setWidth} onResetWidths={cols.resetWidths} />
+          </div>
         </div>
         {moduleSummary.length ? (
-          <div className="table-wrap">
+          <div className="table-wrap" ref={tableScope}>
+            <ColumnHider scopeRef={tableScope} hidden={cols.hidden} widths={cols.widths} />
             <table className="tbl tbl-roz">
               <thead><tr><th>ماژول</th><th>ارز</th><th>تعداد</th><th>بنام</th><th>جمع</th><th>خالص</th></tr></thead>
               <tbody>

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Building2, Pencil, Plus } from "lucide-react";
 import { useApp } from "../state/app";
 import { useAsync } from "../lib/hooks";
@@ -6,12 +6,15 @@ import { all, run } from "../db/database";
 import { insertRow, nowSql, uid, updateRow } from "../db/util";
 import { DateText, Empty, Field, Modal, PageHead, useToast } from "../components/ui";
 import { fmt } from "../lib/format";
+import { ColumnHider, ColumnMenu, useColumnVisibility } from "../components/DataTools";
 
 export default function Branches() {
   const { revision, refresh } = useApp();
   const toast = useToast();
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState<any>(null);
+  const tableScope = useRef<HTMLDivElement>(null);
+  const cols = useColumnVisibility("branches");
   const { data, reload } = useAsync(() => all<any>(`SELECT * FROM branches ORDER BY central DESC, id`), [revision]);
 
   const [f, setF] = useState<any>({ name: "", address: "", banner: "", phone_1: "", phone_2: "", phone_3: "", central: "no" });
@@ -43,9 +46,12 @@ export default function Branches() {
   return (
     <>
       <PageHead title="شعبات" desc="مدیریت شعبات و حساب‌های شرکت"
-        actions={<button className="btn btn-primary" onClick={() => { setEditing(null); setOpen(true); }}><Plus size={16} /> شعبهٔ جدید</button>} />
+        actions={<><ColumnMenu labels={["شماره", "نام شعبه", "حساب شرکت", "آدرس", "تلیفون", "ثبت‌کننده", "عملیات"]}
+          hidden={cols.hidden} onToggle={cols.toggle} onReset={cols.reset}
+          widths={cols.widths} onWidth={cols.setWidth} onResetWidths={cols.resetWidths} /><button className="btn btn-primary" onClick={() => { setEditing(null); setOpen(true); }}><Plus size={16} /> شعبهٔ جدید</button></>} />
       <div className="card">
-        <div className="table-wrap">
+        <div className="table-wrap" ref={tableScope}>
+          <ColumnHider scopeRef={tableScope} hidden={cols.hidden} widths={cols.widths} />
           {(data || []).length ? (
             <table className="tbl">
               <thead><tr><th style={{ width: 55 }}>شماره</th><th>نام شعبه</th><th>حساب شرکت</th><th>آدرس</th><th>تلیفون</th><th>ثبت‌کننده</th><th style={{ width: 58 }}>عملیات</th></tr></thead>

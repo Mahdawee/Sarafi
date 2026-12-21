@@ -3,45 +3,108 @@ import { createPortal } from "react-dom";
 import { ArrowDown, ArrowUp, ArrowUpDown, Columns3, Download, FileSpreadsheet, Printer, RotateCcw } from "lucide-react";
 import { exportCsv, exportExcel } from "../lib/csv";
 import { t } from "../i18n/runtime";
+import { WidthInput } from "./WidthInput";
 
 /* ------------------------------------------------------------------ */
 /* ستون‌های قابل تنظیم                                                */
 /* ------------------------------------------------------------------ */
-const COL_KEY = "soltani.columns.v1";
+const COL_KEY = "soltani.columns.v2";
+const OLD_COL_KEY = "soltani.columns.v1";
 
-function loadHidden(page: string): number[] {
+type ColumnSettings = { hidden: number[]; widths: Record<string, number> };
+
+function readStore(key: string): any {
+  try { return JSON.parse(localStorage.getItem(key) || "{}"); } catch { return {}; }
+}
+
+
+/** عرض پیکسلی را روی سلول اعمال می‌کند و عرض اصلیِ inline را برای بازگردانی نگه می‌دارد. */
+function applyWidth(el: HTMLElement, width?: number) {
+  if (!("colBaseW" in el.dataset)) el.dataset.colBaseW = el.style.width;
+  if (!("colBaseMinW" in el.dataset)) el.dataset.colBaseMinW = el.style.minWidth;
+  if (width) {
+    el.style.width = `${width}px`;
+    el.style.minWidth = `${width}px`;
+  } else {
+    el.style.width = el.dataset.colBaseW || "";
+    el.style.minWidth = el.dataset.colBaseMinW || "";
+  }
+}
+
+function loadSettings(page: string): ColumnSettings {
+  const all = readStore(COL_KEY);
+  const value = all?.[page];
+  if (value && !Array.isArray(value)) {
+    return {
+      hidden: Array.isArray(value.hidden) ? value.hidden.filter((n: any) => Number.isInteger(n)) : [],
+      widths: value.widths && typeof value.widths === "object" ? value.widths : {},
+    };
+  }
+  // مهاجرت از نسخهٔ قدیمی که فقط ستون‌های پنهان را ذخیره می‌کرد.
+  const old = readStore(OLD_COL_KEY);
+  return { hidden: Array.isArray(old?.[page]) ? old[page].filter((n: any) => Number.isInteger(n)) : [], widths: {} };
+}
+
+function saveSettings(page: string, settings: ColumnSettings) {
   try {
-    const all = JSON.parse(localStorage.getItem(COL_KEY) || "{}");
-    return Array.isArray(all[page]) ? all[page].filter((n: any) => Number.isInteger(n)) : [];
-  } catch { return []; }
+    const all = readStore(COL_KEY);
+    all[page] = settings;
+    localStorage.setItem(COL_KEY, JSON.stringify(all));
+  } catch { /* ignore */ }
 }
 
 export function useColumnVisibility(page: string) {
-  const [hidden, setHidden] = useState<number[]>(() => loadHidden(page));
-  useEffect(() => {
-    try {
-      const all = JSON.parse(localStorage.getItem(COL_KEY) || "{}");
-      all[page] = hidden;
-      localStorage.setItem(COL_KEY, JSON.stringify(all));
-    } catch { /* ignore */ }
-  }, [hidden, page]);
-  const toggle = useCallback((i: number) => {
-    setHidden((prev) => prev.includes(i) ? prev.filter((x) => x !== i) : [...prev, i]);
+  const [store, setStore] = useState<{ page: string; settings: ColumnSettings }>(() => ({ page, settings: loadSettings(page) }));
+  // اگر کلید صفحه/جدول عوض شود (مثلاً تب یا نوع مشتری)، تنظیمات همان جدول بارگذاری می‌شود.
+  if (store.page !== page) setStore({ page, settings: loadSettings(page) });
+  const settings = store.settings;
+  const setSettings = useCallback((update: ColumnSettings | ((prev: ColumnSettings) => ColumnSettings)) => {
+    setStore((prev) => ({ page: prev.page, settings: typeof update === "function" ? update(prev.settings) : update }));
   }, []);
-  return { hidden, setHidden, toggle, reset: () => setHidden([]), showAll: () => setHidden([]) };
+  useEffect(() => { if (store.page === page) saveSettings(page, store.settings); }, [store, page]);
+  const toggle = useCallback((i: number) => {
+    setSettings((prev) => ({
+      ...prev,
+      hidden: prev.hidden.includes(i) ? prev.hidden.filter((x) => x !== i) : [...prev.hidden, i],
+    }));
+  }, []);
+  const setWidth = useCallback((i: number, width: number) => {
+    setSettings((prev) => {
+      const widths = { ...prev.widths };
+      if (Number.isFinite(width) && width >= 40 && width <= 520) widths[String(i)] = Math.round(width);
+      else delete widths[String(i)];
+      return { ...prev, widths };
+    });
+  }, []);
+  const resetWidths = useCallback(() => setSettings((prev) => ({ ...prev, widths: {} })), []);
+  const reset = useCallback(() => setSettings({ hidden: [], widths: {} }), []);
+  return {
+    hidden: settings.hidden, widths: settings.widths, toggle, reset, setWidth, resetWidths,
+    setHidden: (hidden: number[]) => setSettings((prev) => ({ ...prev, hidden })),
+    showAll: () => setSettings((prev) => ({ ...prev, hidden: [] })),
+  };
 }
 
-export function ColumnHider({ scopeRef, hidden }: {
-  scopeRef: React.RefObject<HTMLElement | null>; hidden: number[];
+export function ColumnHider({ scopeRef, hidden, widths = {} }: {
+  scopeRef: React.RefObject<HTMLElement | null>; hidden: number[]; widths?: Record<string, number>;
 }) {
   useEffect(() => {
     const root = scopeRef.current;
     if (!root) return;
     const apply = () => {
-      root.querySelectorAll<HTMLTableRowElement>("table.tbl tr").forEach((tr) => {
-        if (tr.querySelector("[colspan]")) return;
-        Array.from(tr.children).forEach((cell, i) => {
-          cell.classList.toggle("row-hidden", hidden.includes(i));
+      root.querySelectorAll<HTMLTableElement>("table.tbl").forEach((table) => {
+        table.dataset.colManaged = "1";
+        const headRow = table.tHead?.rows[table.tHead.rows.length - 1];
+        if (!headRow) return;
+        const colgroup = table.querySelector("colgroup");
+        const cols = colgroup && colgroup.children.length === headRow.cells.length ? colgroup.children : null;
+        Array.from(table.rows).forEach((tr) => {
+          if (tr.querySelector("[colspan]")) return;
+          Array.from(tr.cells).forEach((cell, i) => {
+            cell.classList.toggle("row-hidden", hidden.includes(i));
+            applyWidth(cell as HTMLElement, widths[String(i)]);
+            if (cols?.[i]) applyWidth(cols[i] as HTMLElement, widths[String(i)]);
+          });
         });
       });
     };
@@ -49,12 +112,13 @@ export function ColumnHider({ scopeRef, hidden }: {
     const mo = new MutationObserver(apply);
     mo.observe(root, { childList: true, subtree: true });
     return () => mo.disconnect();
-  }, [scopeRef, hidden]);
+  }, [scopeRef, hidden, widths]);
   return null;
 }
 
-export function ColumnMenu({ labels, hidden, onToggle, onReset }: {
+export function ColumnMenu({ labels, hidden, onToggle, onReset, widths = {}, onWidth, onResetWidths }: {
   labels: string[]; hidden: number[]; onToggle: (i: number) => void; onReset: () => void;
+  widths?: Record<string, number>; onWidth?: (i: number, width: number) => void; onResetWidths?: () => void;
 }) {
   const [open, setOpen] = useState(false);
   const btnRef = useRef<HTMLButtonElement>(null);
@@ -65,8 +129,8 @@ export function ColumnMenu({ labels, hidden, onToggle, onReset }: {
     const r = btnRef.current?.getBoundingClientRect();
     if (!r) return;
     setBox({
-      top: r.bottom + 6,
-      left: Math.max(6, Math.min(r.left, window.innerWidth - 246)),
+      top: Math.max(6, Math.min(r.bottom + 6, window.innerHeight - 426)),
+      left: Math.max(6, Math.min(r.left, window.innerWidth - 326)),
     });
   }, []);
 
@@ -94,20 +158,31 @@ export function ColumnMenu({ labels, hidden, onToggle, onReset }: {
 
   return (
     <>
-      <button ref={btnRef} type="button" className="btn btn-sm btn-ghost" onClick={() => setOpen((v) => !v)}>
+      <button ref={btnRef} type="button" className="btn btn-sm btn-ghost col-menu-btn" onClick={() => setOpen((v) => !v)}
+        title="نمایش، پنهان‌سازی و عرض ستون‌ها">
         <Columns3 size={13} /> ستون‌ها {hidden.length ? <span className="col-count">{hidden.length}</span> : null}
       </button>
       {open && box && createPortal(
         <div ref={panelRef} className="col-menu" style={box}>
-          <div className="col-menu-head"><span>نمایش ستون‌ها</span><span>{labels.length - hidden.length} از {labels.length}</span></div>
+          <div className="col-menu-head"><span>تنظیم ستون‌ها</span><span>{labels.length - hidden.length} از {labels.length}</span></div>
+          <div className="col-menu-sub">برای عرض هر ستون، عدد پیکسلی وارد کنید؛ خالی = عرض خودکار.</div>
           {labels.map((label, i) => (
-            <label key={`${label}-${i}`}>
-              <input type="checkbox" checked={!hidden.includes(i)} onChange={() => onToggle(i)} />
-              <span>{t(label)}</span>
-            </label>
+            <div className="col-row" key={`${label}-${i}`}>
+              <label className="col-pick">
+                <input type="checkbox" checked={!hidden.includes(i)} onChange={() => onToggle(i)} />
+                <span>{t(label)}</span>
+              </label>
+              {onWidth && (
+                <span className="col-width" onClick={(e) => e.stopPropagation()}>
+                  <WidthInput value={widths[String(i)]} onCommit={(w) => onWidth(i, w)} />
+                  <small>px</small>
+                </span>
+              )}
+            </div>
           ))}
           <div className="col-actions">
             <button type="button" onClick={onReset}><RotateCcw size={11} /> نمایش همه</button>
+            {onResetWidths && <button type="button" onClick={onResetWidths}><RotateCcw size={11} /> عرض پیش‌فرض</button>}
             <button type="button" onClick={() => setOpen(false)}>بستن</button>
           </div>
         </div>,

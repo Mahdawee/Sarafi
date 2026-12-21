@@ -79,13 +79,13 @@ export default function Cheques() {
           </select>
           <DatePicker className="input" value={from} onChange={(e) => { setFrom(e.target.value); setPage(1); }} style={{ width: 135 }} title="از تاریخ" />
           <DatePicker className="input" value={to} onChange={(e) => { setTo(e.target.value); setPage(1); }} style={{ width: 135 }} title="تا تاریخ" />
-          <ColumnMenu labels={colLabels} hidden={cols.hidden} onToggle={cols.toggle} onReset={cols.reset} />
+          <ColumnMenu labels={colLabels} hidden={cols.hidden} onToggle={cols.toggle} onReset={cols.reset} widths={cols.widths} onWidth={cols.setWidth} onResetWidths={cols.resetWidths} />
           <ExportTools scopeRef={tableScope} filename="cheques" title="چک‌ها" />
         </div>
         {error && <ErrorBox error={error} onRetry={reload} />}
         {loading && !data ? <Loading /> : data ? (
           <>
-            <ColumnHider scopeRef={tableScope} hidden={cols.hidden} />
+            <ColumnHider scopeRef={tableScope} hidden={cols.hidden} widths={cols.widths} />
             <div className="table-wrap" ref={tableScope}>
               {data.rows.length ? (
                 <table className="tbl">

@@ -321,15 +321,24 @@ export async function moduleTotals(from?: string, to?: string) {
  * در Mastersoft نوع «نقده» با `rec_hawala_without_account` ذخیره می‌شود و
  * ردیف‌های قدیمیِ اجراشده اغلب `to_account` خالی دارند؛ فیلتر قدیمی
  * `to_account = حساب شرکت` همین ردیف‌ها را از روزنامچه حذف می‌کرد.
- * هر حواله‌ای که اجرایش به حساب مشتری (غیر شرکت) پاس شود، نقد نیست و
- * مثل انتقال باید بیرون بماند.
+ * نوعیت حواله تعیین‌کننده است، نه حساب مبدا/مقصد: حوالهٔ «نقده» حتی اگر
+ * به حساب مشتری پاس شود، در روزنامچه می‌آید؛ حوالهٔ «به حساب» نمی‌آید.
+ * فقط برای ردیف‌های قدیمی بدون نوع، نبودِ حساب مقصد نشانهٔ نقد است.
  */
 export async function receivedCashHawalas(companyUid: string, end?: string): Promise<any[]> {
-  const params: any[] = [companyUid];
+  const params: any[] = [];
   let sql = `SELECT * FROM recieved_hawala
              WHERE status IN ('done','passed')
                AND COALESCE(cancelled,'no')<>'yes'
-               AND (to_account=? OR COALESCE(to_account,'')='')`;
+               AND (
+                 LOWER(TRIM(COALESCE(rec_hawala_type,''))) = 'rec_hawala_without_account'
+                 OR LOWER(COALESCE(rec_hawala_type,'')) LIKE '%without_account%'
+                 OR LOWER(COALESCE(rec_hawala_type,'')) LIKE '%cash%'
+                 OR (
+                   TRIM(COALESCE(rec_hawala_type,'')) = ''
+                   AND TRIM(COALESCE(to_account,'')) = ''
+                 )
+               )`;
   if (end) {
     sql += ` AND date(COALESCE(NULLIF(status_date,''), rec_hawala_date)) <= ?`;
     params.push(end);
@@ -338,8 +347,16 @@ export async function receivedCashHawalas(companyUid: string, end?: string): Pro
   return all<any>(sql, params);
 }
 
-/** آیا این حوالهٔ دریافتی، اجراشده و به حساب یک مشتری (غیر شرکت) پاس شده است؟ */
+/** نوعیت «نقده» در Mastersoft و برنامه: rec_hawala_without_account (یا هر نوع دارای cash). */
+export function isRecHawalaCash(h: any): boolean {
+  const type = String(h?.rec_hawala_type || "").trim().toLowerCase();
+  if (!type) return !String(h?.to_account || "").trim();
+  return type.includes("without_account") || type.includes("cash");
+}
+
+/** آیا این حوالهٔ دریافتیِ حسابی، اجراشده و به حساب یک مشتری (غیر شرکت) پاس شده است؟ */
 export function isRecHawalaPassedToCustomer(h: any, companyUid: string): boolean {
+  if (isRecHawalaCash(h)) return false;
   const status = String(h?.status || "").toLowerCase();
   if (status !== "done" && status !== "passed") return false;
   if (String(h?.cancelled || "no").toLowerCase() === "yes") return false;

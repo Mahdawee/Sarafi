@@ -156,11 +156,11 @@ export default function Directory() {
         <div className="toolbar">
           <SearchInput value={q} onChange={setQ} placeholder="جستجو…" style={{ flex: 1, maxWidth: 320 }} />
           <span style={{ fontSize: 11, color: "var(--muted-2)", marginRight: "auto" }}>{rows.length} ریکارد</span>
-          <ColumnMenu labels={colLabels} hidden={cols.hidden} onToggle={cols.toggle} onReset={cols.reset} />
+          <ColumnMenu labels={colLabels} hidden={cols.hidden} onToggle={cols.toggle} onReset={cols.reset} widths={cols.widths} onWidth={cols.setWidth} onResetWidths={cols.resetWidths} />
           <ExportTools scopeRef={tableScope} filename={`directory-${cfg.table}`} title={cfg.title} />
         </div>
         {loading && !data ? <Loading /> : (
-          <div className="table-wrap" ref={tableScope}><ColumnHider scopeRef={tableScope} hidden={cols.hidden} />
+          <div className="table-wrap" ref={tableScope}><ColumnHider scopeRef={tableScope} hidden={cols.hidden} widths={cols.widths} />
             {rows.length ? (
               <table className="tbl">
                 <thead>

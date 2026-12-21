@@ -334,7 +334,7 @@ export default function CustomerProfile() {
                 <label>الی تاریخ</label>
                 <DatePicker className="input ltr" value={to} onChange={(e) => setTo(e.target.value)} />
               </div>
-              <ColumnMenu labels={colLabels} hidden={cols.hidden} onToggle={cols.toggle} onReset={cols.reset} />
+              <ColumnMenu labels={colLabels} hidden={cols.hidden} onToggle={cols.toggle} onReset={cols.reset} widths={cols.widths} onWidth={cols.setWidth} onResetWidths={cols.resetWidths} />
               <button className="btn btn-sm btn-primary" onClick={() => reloadRows()}><Search size={13} /> جستجو</button>
               <button className="btn btn-sm" onClick={() => { setCurrency(""); setModule(""); setFrom(""); setTo(""); setKw(""); setDirection(""); }}>پاک کردن</button>
               <button className="btn btn-sm" onClick={() => setOpenOB(true)}><Wallet size={14} /> ماندهٔ افتتاحیه</button>
@@ -378,7 +378,7 @@ export default function CustomerProfile() {
               <div><span>توتل بنام</span><b>{fmt(Math.abs(totals.d))}</b></div>
             </div>
 
-            <ColumnHider key={loadingRows ? "load" : "ready"} scopeRef={tableScope} hidden={cols.hidden} />
+            <ColumnHider key={loadingRows ? "load" : "ready"} scopeRef={tableScope} hidden={cols.hidden} widths={cols.widths} />
             {loadingRows ? <Loading /> : (
               <div className="table-wrap" ref={tableScope}>
                 {displayRows.length ? (

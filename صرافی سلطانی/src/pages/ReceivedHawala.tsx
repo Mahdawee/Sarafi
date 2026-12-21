@@ -133,13 +133,13 @@ export default function ReceivedHawala() {
           <div style={{ width: 150 }}><CurrencySelect value={currency} onChange={(v) => { setCurrency(v); setPage(1); }} currencies={currencies} includeAll /></div>
           <div style={{ width: 190 }}><SearchSelect value={account} onChange={(v) => { setAccount(v); setPage(1); }} allowEmpty emptyLabel="همه حساب‌ها"
             options={customers.map((c: any) => ({ value: c.uid, label: c.name_full || `${c.firstname || ""} ${c.lastname || ""}`.trim(), sub: c.account ? `#${c.account}` : "" }))} /></div>
-          <ColumnMenu labels={colLabels} hidden={cols.hidden} onToggle={cols.toggle} onReset={cols.reset} />
+          <ColumnMenu labels={colLabels} hidden={cols.hidden} onToggle={cols.toggle} onReset={cols.reset} widths={cols.widths} onWidth={cols.setWidth} onResetWidths={cols.resetWidths} />
           {(q || status || from || to || currency || account) && <button className="btn btn-sm btn-ghost" onClick={() => { setQ(""); setStatus(""); setFrom(""); setTo(""); setCurrency(""); setAccount(""); setPage(1); }}><X size={13} /> پاک کردن</button>}
         </div>
         {error && <ErrorBox error={error} onRetry={reload} />}
         {loading && !data ? <Loading /> : data ? (
           <>
-            <ColumnHider scopeRef={tableScope} hidden={cols.hidden} />
+            <ColumnHider scopeRef={tableScope} hidden={cols.hidden} widths={cols.widths} />
             <div className="table-wrap" ref={tableScope}>
               {data.rows.length ? (
                 <table className="tbl tbl-hawala">
@@ -349,14 +349,16 @@ function RecModal({ open, onClose, currencies, customers, company, onSaved }: {
       footer={<button className="entry-submit" disabled={busy} onClick={submit}>{busy ? <span className="spinner light" /> : "ثبت"}</button>}>
       <div className="entry-modal">
         <div className="entry-grid">
-          <Field label="نوعیت">
+          <Field label="نوع معامله">
             <select className="select" value={f.hawalaIsRate} onChange={(e) => set("hawalaIsRate", e.target.value)}>
               <option value="simple">ساده</option><option value="exchange">تبادله</option>
             </select>
           </Field>
-          <Field label="نوعیت">
-            <select className="select" value={f.recHawalaType} onChange={(e) => set("recHawalaType", e.target.value)}>
-              <option value="rec_hawala_without_account">نقده</option><option value="rec_hawala_with_account">حسابی</option>
+          <Field label="نوع حواله">
+            <select className="select" title="نوع حواله تعیین می‌کند که در روزنامچه نقد حساب شود یا نه"
+              value={f.recHawalaType} onChange={(e) => set("recHawalaType", e.target.value)}>
+              <option value="rec_hawala_without_account">نقد</option>
+              <option value="rec_hawala_with_account">به حساب</option>
             </select>
           </Field>
           <Field label="ولایت"><input className="input" placeholder="ولایت" value={f.province} onChange={(e) => set("province", e.target.value)} /></Field>
