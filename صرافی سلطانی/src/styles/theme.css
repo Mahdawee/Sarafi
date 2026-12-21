@@ -1921,9 +1921,11 @@ table.tbl.tbl-hawala td .tbl-act { flex-wrap: nowrap; }
 .roz-cash-card-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .roz-cash-ccy { display: block; font-size: 13px; font-weight: 800; color: var(--ink); }
 .roz-cash-card-head small { display: block; font-size: 9.5px; color: var(--muted-2); margin-top: 2px; }
-.roz-cash-big { font-size: 25px; font-weight: 800; color: var(--ink); line-height: 1.35; margin: 8px 0 10px; letter-spacing: -.4px; }
+.roz-cash-stock-label { display: block; margin-top: 9px; font-size: 10px; font-weight: 700; color: var(--muted); }
+.roz-cash-big { font-size: 25px; font-weight: 800; color: var(--ink); line-height: 1.35; margin: 2px 0 10px; letter-spacing: -.4px; }
 .roz-cash-big small { font-size: 10px; font-weight: 600; color: var(--muted-2); }
 .roz-cash-mini { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; padding-top: 9px; border-top: 1px solid var(--line-2); }
+.roz-cash-mini.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .roz-cash-mini span { display: block; font-size: 9px; color: var(--muted-2); margin-bottom: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .roz-cash-mini b { display: block; font-size: 11px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
 .roz-cash-mini b.pos { color: var(--green); } .roz-cash-mini b.neg { color: var(--red); }
@@ -2126,8 +2128,9 @@ table.tbl.roz-cash-tbl tfoot td { background: var(--paper-2); border-top: 1px so
 
 /* جدول آمد/رفت: گروه سه‌دکمه‌ای نباید به لبه بچسبد یا بریده شود */
 table.tbl.roz-cash-tbl th:last-child,
-table.tbl.roz-cash-tbl td:last-child { padding-inline: 4px; text-align: center; }
-.roz-cash-actions { gap: 2px; justify-content: center; }
+table.tbl.roz-cash-tbl td:last-child { width: 100px; padding-inline: 4px; text-align: center; white-space: nowrap; overflow: visible; }
+.roz-cash-actions { display: flex; align-items: center; justify-content: center; flex-wrap: nowrap; gap: 2px; }
+.roz-cash-actions .act { flex: 0 0 24px; }
 
 /* استیتمنت: فاصلهٔ کمی بیشتر برای چک‌باکس، رنگ و آیکن حذف (فقط روی صفحه) */
 @media screen {

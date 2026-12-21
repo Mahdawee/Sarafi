@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
-import { CashTable } from "../src/pages/Roznamcha";
+import { CashCards, CashTable } from "../src/pages/Roznamcha";
 
 const row = (uid: string, ccy: string, amount: number): any => ({
   key: uid, date: "2026-07-20", time: "2026-07-20 10:00:00", module: "ژورنال", kind: "journal",
@@ -22,6 +22,19 @@ describe("جدول آمد/رفت روزنامچه", () => {
     expect((html.match(/class="ltr money roz-cash-amt"/g) || []).length).toBe(6);
     expect((html.match(/>100</g) || []).length).toBeGreaterThan(0);
     expect((html.match(/>6,500</g) || []).length).toBeGreaterThan(0);
+    expect(html).not.toContain(">توسط<");
+  });
+
+  it("کارت موجودی فقط سه چیز را نشان می‌دهد: موجودی تا این روز، مجموع آمد و مجموع رفت", () => {
+    const html = renderToStaticMarkup(
+      <CashCards cards={[{ uid: "USD", name: "دالر", symbol: "$", stockClose: 500, in: 100, out: 20 }]} />
+    );
+    expect(html).toContain("موجودی تا این روز");
+    expect(html).toContain("مجموع آمد");
+    expect(html).toContain("مجموع رفت");
+    expect(html).toContain(">500 <small");
+    expect(html).not.toContain("تفاوت");
+    expect(html).not.toContain("قید");
   });
 
   it("ردیف کمیشن چسبیده به حواله حتی با صفحه‌بندی یک‌ردیفی جدا نمی‌شود", () => {

@@ -515,9 +515,9 @@ export default function Roznamcha() {
       {error && <ErrorBox error={error} onRetry={reload} />}
       {loading && !data ? <Loading /> : view === "cash" ? (
         <CashBook
-          cards={cashCards} scope={scope} cashIn={cashIn} cashOut={cashOut}
+          cards={cashCards} cashIn={cashIn} cashOut={cashOut}
           cashCcy={cashCcy} setCashCcy={setCashCcy} currencyCols={visibleCurrencies}
-          cashTotals={cashTotals} dateIsToday={scope === "day" && date === todaySql()}
+          cashTotals={cashTotals}
           pageSize={pageSize} onPageSize={(n) => { setPageSize(n); }}
           onEdit={editCashRow} onDelete={setCashDeleting}
           onLedger={() => company.uid && navigate(`/customers/${company.uid}`)}
@@ -577,7 +577,7 @@ export default function Roznamcha() {
         </div>
       ) : (
         <DailyClose
-          cards={cashCards} scope={scope} moduleSummary={moduleSummary}
+          cards={cashCards} moduleSummary={moduleSummary}
           entries={entries} cname={cname} csym={csym}
           pageSize={pageSize} onPageSize={(n) => { setPageSize(n); }}
         />
@@ -589,43 +589,38 @@ export default function Roznamcha() {
   );
 }
 
+export function CashCards({ cards }: { cards: any[] }) {
+  return (
+    <div className="roz-cash-cards">
+      {cards.length ? cards.map((c) => (
+        <div className="card roz-cash-card" key={c.uid}>
+          <div className="roz-cash-card-head">
+            <div><span className="roz-cash-ccy">{c.name}</span><small>{c.symbol || c.name}</small></div>
+          </div>
+          <span className="roz-cash-stock-label">موجودی تا این روز</span>
+          <div className="roz-cash-big" dir="ltr">{fmt(c.stockClose ?? c.close ?? 0)} <small>{c.symbol || ""}</small></div>
+          <div className="roz-cash-mini two">
+            <div><span>مجموع آمد</span><b dir="ltr" className="pos">{fmt(c.in ?? 0)}</b></div>
+            <div><span>مجموع رفت</span><b dir="ltr" className="neg">{fmt(c.out ?? 0)}</b></div>
+          </div>
+        </div>
+      )) : <div className="card"><Empty title="ارزی برای نمایش در روزنامچه انتخاب نشده است" desc="از صفحهٔ اسعار، ستون «نمایش در روزنامچه» را تنظیم کنید" /></div>}
+    </div>
+  );
+}
+
 function CashBook({
-  cards, scope, cashIn, cashOut, cashCcy, setCashCcy, currencyCols, cashTotals, dateIsToday, onLedger, pageSize, onPageSize, onEdit, onDelete,
+  cards, cashIn, cashOut, cashCcy, setCashCcy, currencyCols, cashTotals, onLedger, pageSize, onPageSize, onEdit, onDelete,
 }: {
-  cards: any[]; scope: Scope; cashIn: CashRow[]; cashOut: CashRow[];
+  cards: any[]; cashIn: CashRow[]; cashOut: CashRow[];
   cashCcy: string; setCashCcy: (v: string) => void; currencyCols: any[];
   cashTotals: Map<string, { open: number; in: number; out: number; count: number }>;
-  dateIsToday: boolean; onLedger: () => void; pageSize: number; onPageSize: (n: number) => void;
+  onLedger: () => void; pageSize: number; onPageSize: (n: number) => void;
   onEdit: (r: CashRow) => void; onDelete: (r: CashRow) => void;
 }) {
-  const before = scope === "day" ? (dateIsToday ? "کیش دیروز" : "کیش روز قبل")
-    : scope === "month" ? "کیش ماه قبل" : "کیش دورهٔ قبل";
-  const after = scope === "day" ? (dateIsToday ? "کیش امروز" : "کیش این روز")
-    : scope === "month" ? "کیش این ماه" : "کیش کل دوره";
   return (
     <div className="roz-cashbook">
-      <div className="roz-cash-cards">
-        {cards.length ? cards.map((c) => (
-          <div className="card roz-cash-card" key={c.uid}>
-            <div className="roz-cash-card-head">
-              <div><span className="roz-cash-ccy">{c.name}</span><small>{c.symbol || c.name}</small></div>
-              <span className={`chip ${c.diff >= 0 ? "green" : "red"}`}>{c.diff >= 0 ? "بیشتر" : "کمتر"} از قبل {fmt(Math.abs(c.diff))}</span>
-            </div>
-            <div className="roz-cash-big" dir="ltr">{fmt(c.net)} <small>{c.symbol || ""}</small></div>
-            <div className="roz-cash-mini">
-              <div><span>{before}</span><b dir="ltr">{fmt(c.prev)}</b></div>
-              <div><span>{after}</span><b dir="ltr">{fmt(c.net)}</b></div>
-              <div><span>تفاوت با قبل</span><b dir="ltr" className={c.diff >= 0 ? "pos" : "neg"}>{c.diff >= 0 ? "+" : "−"}{fmt(Math.abs(c.diff))}</b></div>
-            </div>
-            <div className="roz-cash-foot">
-              <span>آمد <b dir="ltr">{fmt(c.in)}</b></span>
-              <span>رفت <b dir="ltr">{fmt(c.out)}</b></span>
-              <span>موجودی تا این روز <b dir="ltr">{fmt(c.stockClose)}</b></span>
-              <span>{c.count.toLocaleString("fa-AF")} قید</span>
-            </div>
-          </div>
-        )) : <div className="card"><Empty title="ارزی برای نمایش در روزنامچه انتخاب نشده است" desc="از صفحهٔ اسعار، ستون «نمایش در روزنامچه» را تنظیم کنید" /></div>}
-      </div>
+      <CashCards cards={cards} />
 
       <div className="roz-cash-tabs">
         <button type="button" className={cashCcy === "all" ? "active" : ""} onClick={() => setCashCcy("all")}>همه ارزها</button>
@@ -685,8 +680,8 @@ export function CashTable({ kind, rows, currencyCols, activeCcy, onLedger, reset
     return m;
   }, [rows, kind]);
   const isIn = kind === "in";
-  const colCount = 3 + currencyCols.length + 2;
-  const minWidth = 26 + 112 + 170 + currencyCols.length * 82 + 64 + 84;
+  const colCount = 3 + currencyCols.length + 1;
+  const minWidth = 26 + 112 + 170 + currencyCols.length * 82 + 100;
   return (
     <div className={`card roz-panel ${kind}`}>
       <div className="card-head">
@@ -703,8 +698,7 @@ export function CashTable({ kind, rows, currencyCols, activeCcy, onLedger, reset
             <col style={{ width: 112 }} />
             <col />
             {currencyCols.map((c: any) => <col key={c.uid} style={{ width: 82 }} />)}
-            <col style={{ width: 64 }} />
-            <col style={{ width: 84 }} />
+            <col style={{ width: 100 }} />
           </colgroup>
           <thead>
             <tr>
@@ -717,7 +711,6 @@ export function CashTable({ kind, rows, currencyCols, activeCcy, onLedger, reset
                   {c.symbol && c.name && c.symbol !== c.name ? <small>{c.name}</small> : null}
                 </th>
               ))}
-              <th>توسط</th>
               <th>عملیات</th>
             </tr>
           </thead>
@@ -744,7 +737,6 @@ export function CashTable({ kind, rows, currencyCols, activeCcy, onLedger, reset
                     </td>
                   );
                 })}
-                <td style={{ fontSize: 9.5, color: "var(--muted-2)", overflow: "hidden", textOverflow: "ellipsis" }} title={r.user || ""}>{r.user || "—"}</td>
                 <td>
                   {!r.attached && (
                     <div className="roz-cash-actions">
@@ -771,7 +763,7 @@ export function CashTable({ kind, rows, currencyCols, activeCcy, onLedger, reset
                   </td>
                 );
               })}
-              <td colSpan={2} />
+              <td />
             </tr>
           </tfoot>
         </table>
@@ -782,8 +774,8 @@ export function CashTable({ kind, rows, currencyCols, activeCcy, onLedger, reset
   );
 }
 
-function DailyClose({ cards, scope, moduleSummary, entries, cname, csym, pageSize, onPageSize }: {
-  cards: any[]; scope: Scope; moduleSummary: Array<{ module: ModuleKind; ccy: string; count: number; debit: number; credit: number }>;
+function DailyClose({ cards, moduleSummary, entries, cname, csym, pageSize, onPageSize }: {
+  cards: any[]; moduleSummary: Array<{ module: ModuleKind; ccy: string; count: number; debit: number; credit: number }>;
   entries: Entry[]; cname: (u: string) => string; csym: (u: string) => string;
   pageSize: number; onPageSize: (n: number) => void;
 }) {
@@ -792,23 +784,9 @@ function DailyClose({ cards, scope, moduleSummary, entries, cname, csym, pageSiz
   const current = Math.min(page, pages);
   const visible = moduleSummary.slice((current - 1) * pageSize, current * pageSize);
   useEffect(() => { setPage(1); }, [moduleSummary.length, pageSize]);
-  const before = scope === "day" ? "موجودی کیش دیروز" : "موجودی کیش آغاز دوره";
-  const after = scope === "day" ? "موجودی کیش امروز" : "موجودی کیش پایان دوره";
   return (
     <div className="roz-daily">
-      <div className="roz-cash-cards">
-        {cards.map((c) => (
-          <div className="card roz-cash-card" key={c.uid}>
-            <div className="roz-cash-card-head"><div><span className="roz-cash-ccy">{c.name}</span><small>{c.symbol || c.name}</small></div></div>
-            <div className="roz-cash-big" dir="ltr">{fmt(c.stockClose ?? c.close)} <small>{c.symbol || ""}</small></div>
-            <div className="roz-cash-mini">
-              <div><span>{before}</span><b dir="ltr">{fmt(c.stockOpen ?? c.open)}</b></div>
-              <div><span>{after}</span><b dir="ltr">{fmt(c.stockClose ?? c.close)}</b></div>
-              <div><span>تفاوت موجودی</span><b dir="ltr" className={(c.stockClose - c.stockOpen) >= 0 ? "pos" : "neg"}>{(c.stockClose - c.stockOpen) >= 0 ? "+" : "−"}{fmt(Math.abs(c.stockClose - c.stockOpen))}</b></div>
-            </div>
-          </div>
-        ))}
-      </div>
+      <CashCards cards={cards} />
 
       <div className="card" style={{ marginTop: 16 }}>
         <div className="card-head"><div><h3>جمع ماژول‌ها</h3><div className="sub">تعداد و جمع بنام/جمع هر ماژول به تفکیک ارز</div></div>
