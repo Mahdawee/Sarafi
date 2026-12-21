@@ -4,7 +4,7 @@ import { Columns3, RotateCcw } from "lucide-react";
 import { WidthInput } from "./WidthInput";
 
 type AutoSettings = { hidden: number[]; widths: Record<string, number> };
-type TableEntry = { table: HTMLTableElement; key: string; labels: string[]; host: HTMLElement; button: HTMLButtonElement };
+type TableEntry = { table: HTMLTableElement; key: string; labels: string[]; host: HTMLElement; button: HTMLButtonElement; settings: AutoSettings };
 
 const KEY = "soltani.autoColumns.v1";
 
@@ -65,15 +65,15 @@ function headerLabels(table: HTMLTableElement): string[] {
   return row ? Array.from(row.cells).map((c) => (c.textContent || "").trim()).filter(Boolean) : [];
 }
 
-function tableKey(table: HTMLTableElement, labels: string[]): string {
-  let base = `${location.pathname}|${labels.join("|")}`;
+function tableKey(table: HTMLTableElement, labels: string[], tables: HTMLTableElement[]): string {
+  const signature = labels.join("|");
+  let base = `${location.pathname}|${signature}`;
   let n = 0;
-  const all = document.querySelectorAll("table.tbl");
-  for (const t of Array.from(all)) {
+  for (const t of tables) {
     if (t === table) break;
-    const row = (t as HTMLTableElement).tHead?.rows[(t as HTMLTableElement).tHead!.rows.length - 1];
+    const row = t.tHead?.rows[t.tHead.rows.length - 1];
     const l = row ? Array.from(row.cells).map((c) => (c.textContent || "").trim()).join("|") : "";
-    if (l === labels.join("|")) n += 1;
+    if (l === signature) n += 1;
   }
   return n ? `${base}#${n}` : base;
 }
@@ -86,18 +86,20 @@ export function AutoColumns() {
   const [settings, setSettings] = useState<AutoSettings>({ hidden: [], widths: {} });
   const panelRef = useRef<HTMLDivElement>(null);
 
-  const open = useCallback((entry: TableEntry, settingsValue: AutoSettings) => {
+  const open = useCallback((entry: TableEntry) => {
     const r = entry.button.getBoundingClientRect();
     setBox({ top: Math.max(6, Math.min(window.innerHeight - 426, r.bottom + 6)), left: Math.max(6, Math.min(r.left, window.innerWidth - 326)) });
     setActive(entry);
-    setSettings(settingsValue);
-    apply(entry.table, settingsValue);
+    setSettings(entry.settings);
+    apply(entry.table, entry.settings);
   }, []);
 
   const scan = useCallback(() => {
     const next: TableEntry[] = [];
     const seen = new Set<HTMLTableElement>();
-    document.querySelectorAll<HTMLTableElement>("table.tbl").forEach((table) => {
+    const previous = new Map(entriesRef.current.map((entry) => [entry.table, entry]));
+    const tables = Array.from(document.querySelectorAll<HTMLTableElement>("table.tbl"));
+    tables.forEach((table) => {
       if (table.dataset.colManaged === "1") {
         // منوی اختصاصی همان صفحه فعال است.
         const managed = entriesRef.current.find((e) => e.table === table);
@@ -107,10 +109,17 @@ export function AutoColumns() {
       }
       const labels = headerLabels(table);
       if (!labels.length) return;
-      const key = tableKey(table, labels);
-      const old = entriesRef.current.find((e) => e.table === table);
+      const key = tableKey(table, labels, tables);
+      const old = previous.get(table);
       if (old?.host.isConnected && old.table.isConnected) {
-        old.key = key; old.labels = labels;
+        const keyChanged = old.key !== key;
+        if (keyChanged) { old.key = key; old.settings = read(key); }
+        old.labels = labels;
+        // بعد از هر رندر/صفحه‌بندی، کلاس‌های ستون‌های پنهان و عرض‌ها باید
+        // دوباره اعمال شوند؛ فقط برای جدول‌هایی که تنظیمات دارند.
+        if (keyChanged || old.settings.hidden.length || Object.keys(old.settings.widths).length) {
+          apply(table, old.settings);
+        }
         next.push(old); seen.add(table); return;
       }
       const card = table.closest(".card");
@@ -125,12 +134,13 @@ export function AutoColumns() {
       button.title = "تنظیم ستون‌ها";
       button.setAttribute("aria-label", "تنظیم ستون‌ها");
       button.innerHTML = '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 12h16M4 18h16"/><circle cx="8" cy="6" r="2" fill="var(--card)"/><circle cx="16" cy="12" r="2" fill="var(--card)"/><circle cx="10" cy="18" r="2" fill="var(--card)"/></svg><span>تنظیم ستون‌ها</span>';
-      const entry: TableEntry = { table, key, labels, host, button };
+      const entry: TableEntry = { table, key, labels, host, button, settings: read(key) };
       button.addEventListener("click", (ev) => {
         ev.preventDefault();
         ev.stopPropagation();
         const value = read(entry.key);
-        open(entry, value);
+        entry.settings = value;
+        open(entry);
       });
       host.appendChild(button);
       if (head) {
@@ -149,6 +159,11 @@ export function AutoColumns() {
         return;
       }
       table.dataset.autoCols = "1";
+      // تنظیمات ذخیره‌شده باید از همان بار اول بازگردند، نه فقط وقتی کاربر
+      // منوی ستون‌ها را باز کند.
+      if (entry.settings.hidden.length || Object.keys(entry.settings.widths).length) {
+        apply(table, entry.settings);
+      }
       next.push(entry);
       seen.add(table);
     });
@@ -188,6 +203,7 @@ export function AutoColumns() {
 
   function update(next: AutoSettings) {
     if (!active) return;
+    active.settings = next;
     setSettings(next);
     write(active.key, next);
     apply(active.table, next);

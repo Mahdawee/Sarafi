@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { AlertTriangle, ArrowLeftRight, Check, Pencil, Plus, Printer, RotateCcw, Trash2, X, XCircle } from "lucide-react";
 import { useApp, loadCustomersForPicker } from "../state/app";
@@ -39,6 +39,11 @@ export default function Transactions() {
   const cols = useColumnVisibility("transactions");
 
   useEffect(() => { loadCustomersForPicker().then(setCustomers); }, [revision]);
+  const accountOptions = useMemo(() => (customers || []).map((c: any) => ({
+    value: c.uid,
+    label: c.name_full || `${c.firstname || ""} ${c.lastname || ""}`.trim(),
+    sub: c.account ? `#${c.account}` : "",
+  })), [customers]);
   const { data, loading, error, reload } = useAsync(async () => {
     const where = ["1=1"];
     const p: any[] = [];
@@ -95,7 +100,7 @@ export default function Transactions() {
           <DatePicker className="input" value={to} onChange={(e) => { setTo(e.target.value); setPage(1); }} style={{ width: 135 }} title="تا تاریخ" />
           <div style={{ width: 150 }}><CurrencySelect value={currency} onChange={(v) => { setCurrency(v); setPage(1); }} currencies={currencies} includeAll /></div>
           <div style={{ width: 190 }}><SearchSelect value={account} onChange={(v) => { setAccount(v); setPage(1); }} allowEmpty emptyLabel="همه حساب‌ها"
-            options={customers.map((c: any) => ({ value: c.uid, label: c.name_full || `${c.firstname || ""} ${c.lastname || ""}`.trim(), sub: c.account ? `#${c.account}` : "" }))} /></div>
+            options={accountOptions} /></div>
           <ColumnMenu labels={colLabels} hidden={cols.hidden} onToggle={cols.toggle} onReset={cols.reset} widths={cols.widths} onWidth={cols.setWidth} onResetWidths={cols.resetWidths} />
           <ExportTools showPrint={false} scopeRef={tableScope} filename="transactions" title="تراکنش‌ها" />
           {(q || status || from || to || currency || account) && <button className="btn btn-sm btn-ghost" onClick={() => { setQ(""); setStatus(""); setFrom(""); setTo(""); setCurrency(""); setAccount(""); setPage(1); }}><X size={13} /> پاک کردن</button>}
@@ -177,6 +182,8 @@ export default function Transactions() {
 function TxModal({ open, onClose, currencies, customers, onSaved }: {
   open: boolean; onClose: () => void; currencies: any[]; customers: any[]; onSaved: () => void;
 }) {
+  const customerNames = useMemo(() => new Map((customers || []).map((c: any) => [c.uid, c.name_full])), [customers]);
+  const currencyNames = useMemo(() => new Map(currencies.map((c: any) => [c.uid, c.name])), [currencies]);
   const toast = useToast();
   const [busy, setBusy] = useState(false);
   const [queue, setQueue] = useState<any[]>([]);
@@ -193,7 +200,7 @@ function TxModal({ open, onClose, currencies, customers, onSaved }: {
     nextNumber("transactions", "transaction_num").then((n) => setF({ ...emptyForm(), num: n }));
   }, [open]);
 
-  const nameOf = (uid: string) => customers.find((c) => c.uid === uid)?.name_full || uid || "—";
+  const nameOf = (uid: string) => customerNames.get(uid) || uid || "—";
 
   function addRow() {
     if (!f.currency) return toast.push("واحد پول را انتخاب کنید", "error");
@@ -220,7 +227,7 @@ function TxModal({ open, onClose, currencies, customers, onSaved }: {
     } catch (e: any) { toast.push(String(e?.message || e), "error"); } finally { setBusy(false); }
   }
 
-  const ccyName = (uid: string) => currencies.find((c) => c.uid === uid)?.name || "—";
+  const ccyName = (uid: string) => currencyNames.get(uid) || "—";
   const totalFrom = queue.reduce((s, r) => s + num(r.fromCommission), 0);
   const totalTo = queue.reduce((s, r) => s + num(r.toCommission), 0);
 

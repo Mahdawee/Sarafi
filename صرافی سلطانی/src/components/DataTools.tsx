@@ -109,9 +109,16 @@ export function ColumnHider({ scopeRef, hidden, widths = {} }: {
       });
     };
     apply();
-    const mo = new MutationObserver(apply);
+    // React در هر جستجو/صفحه‌بندی صدها سلول را عوض می‌کند؛ اعمال دوبارهٔ
+    // کلاس‌ها را به یک فریم بعد موکول می‌کنیم تا چند بار پشت‌سرهم اجرا نشود.
+    let frame = 0;
+    const schedule = () => {
+      if (frame) return;
+      frame = requestAnimationFrame(() => { frame = 0; apply(); });
+    };
+    const mo = new MutationObserver(schedule);
     mo.observe(root, { childList: true, subtree: true });
-    return () => mo.disconnect();
+    return () => { cancelAnimationFrame(frame); mo.disconnect(); };
   }, [scopeRef, hidden, widths]);
   return null;
 }

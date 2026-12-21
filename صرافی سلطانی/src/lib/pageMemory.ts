@@ -91,9 +91,30 @@ export function usePageMemory<T>(
     setValue(options.reset ? fallback() : readRaw(storage, fullKey, fallback));
   }
 
+  // نوشتن در sessionStorage در هر کلید تایپ، synchronous و نسبتاً گران است؛
+  // حداکثر هر ۱۲۰ms یک‌بار می‌نویسیم و در unmount آخرین مقدار را flush می‌کنیم.
+  const lastWrite = useRef(0);
+  const pending = useRef<{ storage: Storage | null; key: string; value: T }>({ storage, key: fullKey, value });
+  pending.current = { storage, key: fullKey, value };
+
   useEffect(() => {
-    writeRaw(storage, fullKey, value);
+    const wait = 120 - (Date.now() - lastWrite.current);
+    if (wait <= 0) {
+      writeRaw(storage, fullKey, value);
+      lastWrite.current = Date.now();
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      writeRaw(storage, fullKey, value);
+      lastWrite.current = Date.now();
+    }, wait);
+    return () => window.clearTimeout(timer);
   }, [storage, fullKey, value]);
+
+  useEffect(() => () => {
+    const p = pending.current;
+    if (p.storage) writeRaw(p.storage, p.key, p.value);
+  }, []);
 
   return [value, setValue];
 }

@@ -51,6 +51,11 @@ export default function ReceivedHawala() {
     cols.hidden.includes(i) ? null : <td className={cls} style={style}>{content}</td>;
 
   useEffect(() => { loadCustomersForPicker().then(setCustomers); }, [revision]);
+  const accountOptions = useMemo(() => (customers || []).map((c: any) => ({
+    value: c.uid,
+    label: c.name_full || `${c.firstname || ""} ${c.lastname || ""}`.trim(),
+    sub: c.account ? `#${c.account}` : "",
+  })), [customers]);
   const { data, loading, error, reload } = useAsync(
     () => hawalaList("rec", { q: dq, status, from, to, currency, account, page, pageSize }),
     [dq, status, from, to, currency, account, page, pageSize, revision]
@@ -136,7 +141,7 @@ export default function ReceivedHawala() {
           <DatePicker className="input" value={to} onChange={(e) => { setTo(e.target.value); setPage(1); }} style={{ width: 135 }} title="تا تاریخ" />
           <div style={{ width: 150 }}><CurrencySelect value={currency} onChange={(v) => { setCurrency(v); setPage(1); }} currencies={currencies} includeAll /></div>
           <div style={{ width: 190 }}><SearchSelect value={account} onChange={(v) => { setAccount(v); setPage(1); }} allowEmpty emptyLabel="همه حساب‌ها"
-            options={customers.map((c: any) => ({ value: c.uid, label: c.name_full || `${c.firstname || ""} ${c.lastname || ""}`.trim(), sub: c.account ? `#${c.account}` : "" }))} /></div>
+            options={accountOptions} /></div>
           <ColumnMenu labels={colLabels} hidden={cols.hidden} onToggle={cols.toggle} onReset={cols.reset} widths={cols.widths} onWidth={cols.setWidth} onResetWidths={cols.resetWidths} />
           {(q || status || from || to || currency || account) && <button className="btn btn-sm btn-ghost" onClick={() => { setQ(""); setStatus(""); setFrom(""); setTo(""); setCurrency(""); setAccount(""); setPage(1); }}><X size={13} /> پاک کردن</button>}
         </div>
@@ -279,6 +284,8 @@ export default function ReceivedHawala() {
 function RecModal({ open, onClose, currencies, customers, company, onSaved }: {
   open: boolean; onClose: () => void; currencies: any[]; customers: any[]; company: any; onSaved: () => void;
 }) {
+  const customerNames = useMemo(() => new Map((customers || []).map((c: any) => [c.uid, c.name_full])), [customers]);
+  const currencyNames = useMemo(() => new Map(currencies.map((c: any) => [c.uid, c.name])), [currencies]);
   const toast = useToast();
   const [busy, setBusy] = useState(false);
   const [showInfo, setShowInfo] = useState(false);
@@ -312,8 +319,8 @@ function RecModal({ open, onClose, currencies, customers, company, onSaved }: {
     return round2(f.formula === "multiply" ? num(f.sendAmount) * r : num(f.sendAmount) / r);
   }, [f.sendAmount, f.rate, f.formula, isExchange]);
 
-  const nameOf = (uid: string) => customers.find((c) => c.uid === uid)?.name_full || uid || "—";
-  const ccyName = (uid: string) => currencies.find((c) => c.uid === uid)?.name || "—";
+  const nameOf = (uid: string) => customerNames.get(uid) || uid || "—";
+  const ccyName = (uid: string) => currencyNames.get(uid) || "—";
 
   function addRow() {
     if (!f.fromAccount) return toast.push("از حساب را انتخاب کنید", "error");

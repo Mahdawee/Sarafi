@@ -48,6 +48,11 @@ export default function Exchange() {
   const cols = useColumnVisibility("exchange");
 
   useEffect(() => { loadCustomersForPicker().then(setCustomers); }, [revision]);
+  const accountOptions = useMemo(() => (customers || []).map((c: any) => ({
+    value: c.uid,
+    label: c.name_full || `${c.firstname || ""} ${c.lastname || ""}`.trim(),
+    sub: c.account ? `#${c.account}` : "",
+  })), [customers]);
   const { data, loading, error, reload } = useAsync(async () => {
     const where = ["1=1"];
     const p: any[] = [];
@@ -104,7 +109,7 @@ export default function Exchange() {
           <DatePicker className="input" value={to} onChange={(e) => { setTo(e.target.value); setPage(1); }} style={{ width: 135 }} title="تا تاریخ" />
           <div style={{ width: 150 }}><CurrencySelect value={currency} onChange={(v) => { setCurrency(v); setPage(1); }} currencies={currencies} includeAll /></div>
           <div style={{ width: 190 }}><SearchSelect value={account} onChange={(v) => { setAccount(v); setPage(1); }} allowEmpty emptyLabel="همه حساب‌ها"
-            options={customers.map((c: any) => ({ value: c.uid, label: c.name_full || `${c.firstname || ""} ${c.lastname || ""}`.trim(), sub: c.account ? `#${c.account}` : "" }))} /></div>
+            options={accountOptions} /></div>
           <ColumnMenu labels={colLabels} hidden={cols.hidden} onToggle={cols.toggle} onReset={cols.reset} widths={cols.widths} onWidth={cols.setWidth} onResetWidths={cols.resetWidths} />
           <ExportTools showPrint={false} scopeRef={tableScope} filename="exchange" title="تبادله ارز" />
           {(q || type || from || to || currency || account) && <button className="btn btn-sm btn-ghost" onClick={() => { setQ(""); setType(""); setFrom(""); setTo(""); setCurrency(""); setAccount(""); setPage(1); }}><X size={13} /> پاک کردن</button>}
@@ -201,6 +206,7 @@ export default function Exchange() {
 function ExchangeModal({ open, onClose, currencies, customers, company, onSaved }: {
   open: boolean; onClose: () => void; currencies: any[]; customers: any[]; company: any; onSaved: () => void;
 }) {
+  const customerNames = useMemo(() => new Map((customers || []).map((c: any) => [c.uid, c.name_full])), [customers]);
   const TYPE_LABEL = typeLabels();
   const toast = useToast();
   const [busy, setBusy] = useState(false);
@@ -235,7 +241,7 @@ function ExchangeModal({ open, onClose, currencies, customers, company, onSaved 
     return 0;
   }, [f]);
 
-  const nameOf = (uid: string) => customers.find((c) => c.uid === uid)?.name_full || company.name;
+  const nameOf = (uid: string) => customerNames.get(uid) || company.name;
 
   async function submit() {
     setBusy(true);

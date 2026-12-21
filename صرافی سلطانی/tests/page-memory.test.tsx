@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { beforeEach, expect, it } from "vitest";
+import { beforeEach, expect, it, vi } from "vitest";
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
 import { act } from "react";
 import { createRoot } from "react-dom/client";
@@ -31,8 +31,9 @@ beforeEach(() => {
 it("مقدار ذخیره‌شدهٔ صفحه پس از unmount و mount دوباره برمی‌گردد", () => {
   const first = mount("journal.q", "");
   act(() => { first.api.current!.set("احمد"); });
-  expect(readPageMemory("journal.q", "")).toBe("احمد");
+  // مثل رفتن به صفحهٔ دیگر: unmount باید آخرین مقدار را فوراً flush کند.
   act(() => { first.root.unmount(); });
+  expect(readPageMemory("journal.q", "")).toBe("احمد");
 
   const second = mount("journal.q", "");
   expect(second.api.current!.value).toBe("احمد");
@@ -72,6 +73,27 @@ it("پاک‌کردن حافظهٔ صفحه‌ها فقط کلیدهای هما�
   expect(sessionStorage.getItem("soltani.pageMemory.v1.a")).toBeNull();
   expect(sessionStorage.getItem("soltani.pageMemory.v1.b")).toBeNull();
   expect(sessionStorage.getItem("soltani.columns.v2")).toBe("keep");
+});
+
+
+it("نوشتن‌های پشت‌سرهم را throttle می‌کند و آخرین مقدار را flush می‌کند", async () => {
+  const key = "soltani.pageMemory.v1.throttle.q";
+  const spy = vi.spyOn(Storage.prototype, "setItem");
+  try {
+    const view = mount("throttle.q", "");
+    spy.mockClear();
+    // ۲۰ تغییر سریع (مثل تایپ) نباید ۲۰ بار synchronous storage بنویسد.
+    for (let i = 1; i <= 20; i += 1) {
+      act(() => { view.api.current!.set(`متن ${i}`); });
+    }
+    expect(spy.mock.calls.filter(([k]) => k === key).length).toBe(0);
+    await act(async () => { await new Promise((r) => setTimeout(r, 150)); });
+    expect(spy.mock.calls.filter(([k]) => k === key).length).toBe(1);
+    act(() => { view.root.unmount(); });
+    expect(JSON.parse(sessionStorage.getItem(key) || '""')).toBe("متن 20");
+  } finally {
+    spy.mockRestore();
+  }
 });
 
 it("حافظهٔ اسکرول هر مسیر جدا ذخیره و پاک می‌شود", () => {

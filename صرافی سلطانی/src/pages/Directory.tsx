@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useLocation } from "react-router-dom";
 import { Pencil, Plus, Trash2 } from "lucide-react";
-import { useApp } from "../state/app";
-import { useAsync } from "../lib/hooks";
+import { loadCustomersForPicker, useApp } from "../state/app";
+import { useAsync, useDebounced } from "../lib/hooks";
 import { usePageMemory } from "../lib/pageMemory";
 import { all, run } from "../db/database";
 import { insertRow, nowSql, uid, updateRow } from "../db/util";
@@ -76,6 +76,7 @@ export default function Directory() {
   const toast = useToast();
   const { currencies, revision, refresh, company, user } = useApp();
   const [q, setQ] = usePageMemory(`directory-${cfg?.table || "none"}.q`, "");
+  const dq = useDebounced(q, 120);
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState<any>(null);
   const [deleting, setDeleting] = useState<any>(null);
@@ -90,7 +91,12 @@ export default function Directory() {
 
   useEffect(() => {
     if (!cfg) return;
-    all<any>(`SELECT uid, firstname, lastname, account, type FROM customers ORDER BY firstname`).then(setCustomers).catch(() => setCustomers([]));
+    let alive = true;
+    // از کش مشترک انتخاب‌گر مشتری استفاده می‌کنیم؛ کوئری کامل و تکراری لازم نیست.
+    loadCustomersForPicker()
+      .then((list) => { if (alive) setCustomers(list); })
+      .catch(() => { if (alive) setCustomers([]); });
+    return () => { alive = false; };
   }, [slug, revision]);
 
   const tableScope = useRef<HTMLDivElement>(null);
@@ -98,17 +104,21 @@ export default function Directory() {
   const cols = useColumnVisibility(`directory-${cfg?.table || "none"}`);
   const rows = useMemo(() => {
     const list = data || [];
-    if (!q.trim()) return list;
-    const needle = q.trim().toLowerCase();
+    if (!dq.trim()) return list;
+    const needle = dq.trim().toLowerCase();
     return list.filter((r: any) => Object.values(r).some((v) => String(v ?? "").toLowerCase().includes(needle)));
-  }, [data, q]);
+  }, [data, dq]);
   const sorted = useSortable<any>(rows);
+  const customerNames = useMemo(() => new Map(customers.map((c: any) => [
+    c.uid,
+    `${c.firstname || ""} ${c.lastname || ""}`.trim() || c.name_full || "",
+  ])), [customers]);
 
   if (!cfg) return null;
 
   const nameOf = (u: string) => {
-    const c = customers.find((x) => x.uid === u);
-    return c ? `${c.firstname || ""} ${c.lastname || ""}`.trim() : u || "—";
+    const name = customerNames.get(u);
+    return name !== undefined ? name : u || "—";
   };
 
   function startAdd() {

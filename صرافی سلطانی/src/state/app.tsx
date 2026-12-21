@@ -61,33 +61,61 @@ export function useApp(): AppState {
 
 /** کش کوتاه‌مدت فهرست مشتریان؛ با هر refresh باطل می‌شود تا داده کهنه نمایش داده نشود. */
 let pickerCache: { rows: any[]; limit: number } | null = null;
+// Layout و صفحهٔ جاری تقریباً هم‌زمان همین فهرست را می‌خواهند؛ بدون این
+// وعدهٔ مشترک، دو کوئری کامل و دو map سنگین هم‌زمان اجرا می‌شد.
+let pickerPending: { limit: number; promise: Promise<any[]> } | null = null;
+let pickerGeneration = 0;
 
-export function invalidateCustomerPicker(): void { pickerCache = null; }
+const UNLIMITED = Number.MAX_SAFE_INTEGER;
+
+export function invalidateCustomerPicker(): void {
+  pickerCache = null;
+  pickerPending = null;
+  pickerGeneration += 1;
+}
 
 /** مشتری‌ها برای انتخاب‌گرها */
 export async function loadCustomersForPicker(limit = 100000): Promise<any[]> {
   if (pickerCache && pickerCache.limit >= limit) {
     return limit >= pickerCache.rows.length ? pickerCache.rows : pickerCache.rows.slice(0, limit);
   }
-  const rows = await all<any>(
-    `SELECT uid, firstname, lastname, phone, whatsapp, account, type, is_safe_equalance, built_in,
-            TRIM(COALESCE(firstname,'') || ' ' || COALESCE(lastname,'')) AS name_full
-     FROM customers
-     ORDER BY CASE WHEN account GLOB '[0-9]*' THEN CAST(account AS INTEGER) ELSE 2147483647 END,
-              account COLLATE NOCASE, id
-     LIMIT ?`,
-    [limit]
-  );
-  const typeLabel: Record<string, string> = {
-    general: "مشتری", customer: "مشتری", bank: "بانک", sarafi: "صرافی", sarafy: "صرافی",
-    branch: "شعبه", rep: "نمایندگی", employee: "کارمند", expense: "مصرف", company: "شرکت",
-  };
-  const mapped = rows.map((r) => ({
-    ...r,
-    name_full: r.name_full || "(بی‌نام)",
-    type_label: r.built_in === "yes" ? "حساب سیستمی" : typeLabel[r.type] || r.type || "مشتری",
-  }));
-  // فهرست‌های خیلی بزرگ را نگه نمی‌داریم تا حافظه مصرفی بالا نرود.
-  if (mapped.length <= 5000) pickerCache = { rows: mapped, limit };
-  return mapped;
+  if (pickerPending && pickerPending.limit >= limit) {
+    const pendingRows = await pickerPending.promise;
+    return limit >= pendingRows.length ? pendingRows : pendingRows.slice(0, limit);
+  }
+
+  const generation = pickerGeneration;
+  const request = (async () => {
+    const rows = await all<any>(
+      `SELECT uid, firstname, lastname, phone, whatsapp, account, type, is_safe_equalance, built_in,
+              TRIM(COALESCE(firstname,'') || ' ' || COALESCE(lastname,'')) AS name_full
+       FROM customers
+       ORDER BY CASE WHEN account GLOB '[0-9]*' THEN CAST(account AS INTEGER) ELSE 2147483647 END,
+                account COLLATE NOCASE, id
+       LIMIT ?`,
+      [limit]
+    );
+    const typeLabel: Record<string, string> = {
+      general: "مشتری", customer: "مشتری", bank: "بانک", sarafi: "صرافی", sarafy: "صرافی",
+      branch: "شعبه", rep: "نمایندگی", employee: "کارمند", expense: "مصرف", company: "شرکت",
+    };
+    const mapped = rows.map((r) => ({
+      ...r,
+      name_full: r.name_full || "(بی‌نام)",
+      type_label: r.built_in === "yes" ? "حساب سیستمی" : typeLabel[r.type] || r.type || "مشتری",
+    }));
+    // فهرست‌های خیلی بزرگ را نگه نمی‌داریم تا حافظه مصرفی بالا نرود.
+    if (generation === pickerGeneration && mapped.length <= 5000) {
+      // اگر کمتر از limit برگشت، یعنی همین تعداد کل مشتری است؛ دیگر لازم
+      // نیست برای limit بزرگ‌تر دوباره کوئری بزنیم.
+      pickerCache = { rows: mapped, limit: mapped.length < limit ? UNLIMITED : limit };
+    }
+    return mapped;
+  })();
+  pickerPending = { limit, promise: request };
+  try {
+    return await request;
+  } finally {
+    if (pickerPending?.promise === request) pickerPending = null;
+  }
 }

@@ -11,8 +11,22 @@ export function RouteMemory() {
   const key = `${pathname}${search}`;
 
   useEffect(() => {
-    const save = () => saveScroll(key, window.scrollY || document.documentElement.scrollTop || 0);
     const y = readScroll(key);
+    let lastSaved = y;
+    const currentY = () => window.scrollY || document.documentElement.scrollTop || 0;
+    const saveNow = () => {
+      const next = currentY();
+      if (Math.abs(next - lastSaved) < 1) return;
+      lastSaved = next;
+      saveScroll(key, next);
+    };
+    // ذخیره در هر رویداد اسکرول با JSON/JS synchronous storage گران است؛
+    // حداکثر یک‌بار در هر فریم و فقط وقتی موقعیت واقعاً عوض شده باشد.
+    let frame = 0;
+    const onScroll = () => {
+      if (frame) return;
+      frame = requestAnimationFrame(() => { frame = 0; saveNow(); });
+    };
     const restore = () => {
       document.documentElement.scrollTop = y;
       document.body.scrollTop = y;
@@ -21,13 +35,14 @@ export function RouteMemory() {
     const raf = requestAnimationFrame(restore);
     const t1 = window.setTimeout(restore, 120);
     const t2 = window.setTimeout(restore, 420);
-    window.addEventListener("scroll", save, { passive: true });
+    window.addEventListener("scroll", onScroll, { passive: true });
     return () => {
-      save();
+      if (frame) cancelAnimationFrame(frame);
+      saveNow();
       cancelAnimationFrame(raf);
       window.clearTimeout(t1);
       window.clearTimeout(t2);
-      window.removeEventListener("scroll", save);
+      window.removeEventListener("scroll", onScroll);
     };
   }, [key]);
 

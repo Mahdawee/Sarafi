@@ -46,6 +46,11 @@ export default function Journal() {
   const cols = useColumnVisibility("journal");
 
   const { data: customers } = useAsync(() => loadCustomersForPicker(), [], {});
+  const accountOptions = useMemo(() => (customers || []).map((c: any) => ({
+    value: c.uid,
+    label: c.name_full || `${c.firstname || ""} ${c.lastname || ""}`.trim(),
+    sub: c.account ? `#${c.account}` : "",
+  })), [customers]);
   const { data, loading, error, reload } = useAsync(
     () => journalList({ q: dq, type, currency, account, from, to, page, pageSize }),
     [dq, type, currency, account, from, to, page, pageSize, revision]
@@ -117,7 +122,7 @@ export default function Journal() {
           </Field>
           <Field label="حساب / مشتری">
             <SearchSelect value={account} onChange={(v) => { setAccount(v); setPage(1); }} allowEmpty emptyLabel="همه حساب‌ها"
-              options={(customers || []).map((c: any) => ({ value: c.uid, label: c.name_full || `${c.firstname || ""} ${c.lastname || ""}`.trim(), sub: c.account ? `#${c.account}` : "" }))} />
+              options={accountOptions} />
           </Field>
           <Field label="تایپ کنید">
             <select className="select" value={type} onChange={(e) => { setType(e.target.value); setPage(1); }}>
@@ -253,6 +258,8 @@ export default function Journal() {
 function NewJournalModal({ open, onClose, currencies, company, customers, onSaved }: {
   open: boolean; onClose: () => void; currencies: any[]; company: any; customers: any[]; onSaved: () => void;
 }) {
+  const customerNames = useMemo(() => new Map((customers || []).map((c: any) => [c.uid, c.name_full])), [customers]);
+  const currencyNames = useMemo(() => new Map(currencies.map((c: any) => [c.uid, c.name])), [currencies]);
   const toast = useToast();
   const navigate = useNavigate();
   const [busy, setBusy] = useState(false);
@@ -272,8 +279,8 @@ function NewJournalModal({ open, onClose, currencies, company, customers, onSave
     setMashkok(false); setComm(false);
   }, [open]);
 
-  const nameOf = (uid: string) => customers.find((c) => c.uid === uid)?.name_full || uid || "—";
-  const ccyName = (uid: string) => currencies.find((c) => c.uid === uid)?.name || "—";
+  const nameOf = (uid: string) => customerNames.get(uid) || uid || "—";
+  const ccyName = (uid: string) => currencyNames.get(uid) || "—";
 
   function addRow() {
     if (!entry.account) return toast.push("حساب را انتخاب کنید", "error");

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { getPrefs, savePrefs } from "./prefs";
 
 export function useAsync<T>(fn: () => Promise<T>, deps: any[] = [], opts: { enabled?: boolean } = {}) {
@@ -6,9 +6,6 @@ export function useAsync<T>(fn: () => Promise<T>, deps: any[] = [], opts: { enab
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [nonce, setNonce] = useState(0);
-  const alive = useRef(true);
-
-  useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
 
   useEffect(() => {
     if (opts.enabled === false) { setLoading(false); return; }

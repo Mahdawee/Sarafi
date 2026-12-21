@@ -5,7 +5,7 @@ import {
 } from "lucide-react";
 import { useApp } from "../state/app";
 import { t } from "../i18n/runtime";
-import { useAsync, useTablePageSize } from "../lib/hooks";
+import { useAsync, useDebounced, useTablePageSize } from "../lib/hooks";
 import { usePageMemory } from "../lib/pageMemory";
 import { all } from "../db/database";
 import { isRecHawalaCash, isRecHawalaPassedToCustomer, receivedCashHawalas } from "../db/queries";
@@ -95,6 +95,7 @@ export default function Roznamcha() {
   const [date, setDate] = usePageMemory("roznamcha.date", () => todaySql());
   const [scope, setScope] = usePageMemory<Scope>("roznamcha.scope", "day");
   const [q, setQ] = usePageMemory("roznamcha.q", "");
+  const dq = useDebounced(q, 120); // فیلتر روی متن نهایی، نه هر کلید تایپ
   const [mode, setMode] = usePageMemory<RoznamchaFilter>("roznamcha.mode", () => getPrefs().roznamchaFilter);
   const [module, setModule] = usePageMemory<string>("roznamcha.module", "");
   const [onlyCcy, setOnlyCcy] = usePageMemory("roznamcha.onlyCcy", "");
@@ -120,7 +121,7 @@ export default function Roznamcha() {
   useEffect(() => {
     if (!params.has("view") && view !== "cash") navigate(`/roznamcha?view=${view}`, { replace: true });
   }, []);
-  useEffect(() => { setLedgerPage(1); }, [q, mode, module, onlyCcy, scope, date, pageSize]);
+  useEffect(() => { setLedgerPage(1); }, [dq, mode, module, onlyCcy, scope, date, pageSize]);
   useEffect(() => {
     const ids = new Set(currencies.filter((c: any) => !isCurrencyHidden(c)).map((c: any) => String(c.uid)));
     if (cashCcy !== "all" && !ids.has(String(cashCcy))) setCashCcy("all");
@@ -455,7 +456,7 @@ export default function Roznamcha() {
   // فیلترهای مشترک هر سه بخش روزنامچه: جستجو + ماژول + ارز.
   // در «دخل و کیش» ارز از نوار ارزها انتخاب می‌شود و در دو بخش دیگر از همین select.
   const cashFiltered = useMemo(() => {
-    const needle = q.trim().toLowerCase();
+    const needle = dq.trim().toLowerCase();
     const match = (r: CashRow) => {
       if (module && r.kind !== module) return false;
       if (!needle) return true;
@@ -474,14 +475,14 @@ export default function Roznamcha() {
     for (const r of matched) if (r.attached && r.parentKey) keep.add(r.parentKey);
     for (const r of cashRows) if (r.attached && r.parentKey && matchedParents.has(r.parentKey)) keep.add(r.key);
     return cashRows.filter((r) => keep.has(r.key));
-  }, [cashRows, module, q, cmap]);
+  }, [cashRows, module, dq, cmap]);
 
   const cashCurrencyFiltered = cashCcy === "all" ? cashFiltered : cashFiltered.filter((r) => r.ccy === cashCcy);
   const cashIn = cashCurrencyFiltered.filter((r) => r.inAmount > 0);
   const cashOut = cashCurrencyFiltered.filter((r) => r.outAmount > 0);
 
   const periodEntries = useMemo(() => {
-    const needle = q.trim().toLowerCase();
+    const needle = dq.trim().toLowerCase();
     return entries.filter((e) => {
       if (module && e.kind !== module) return false;
       if (onlyCcy && e.debitCcy !== onlyCcy && e.creditCcy !== onlyCcy) return false;
@@ -492,7 +493,7 @@ export default function Roznamcha() {
         csym(e.debitCcy), csym(e.creditCcy), fmt(e.debitAmount), fmt(e.creditAmount),
       ].join(" ").toLowerCase().includes(needle);
     });
-  }, [entries, module, onlyCcy, q, cmap]);
+  }, [entries, module, onlyCcy, dq, cmap]);
 
   const moduleFiltered = useMemo(
     () => mode === "cash" ? periodEntries.filter((e) => e.cash) : periodEntries,
@@ -599,7 +600,7 @@ export default function Roznamcha() {
         <CashBook
           cards={cashCards} cashIn={cashIn} cashOut={cashOut} scope={scope} date={date}
           cashCcy={cashCcy} setCashCcy={setCashCcy} currencyCols={visibleCurrencies}
-          cashTotals={cashTotals} filterKey={`${cashCcy}|${q}|${module}|${date}|${scope}`} filtered={hasFilters}
+          cashTotals={cashTotals} filterKey={`${cashCcy}|${dq}|${module}|${date}|${scope}`} filtered={hasFilters}
           pageSize={pageSize} onPageSize={(n) => { setPageSize(n); }}
           onEdit={editCashRow} onDelete={setCashDeleting}
           onLedger={() => company.uid && navigate(`/customers/${company.uid}`)}
@@ -666,7 +667,7 @@ export default function Roznamcha() {
       ) : (
         <DailyClose
           cards={cashCards} moduleSummary={moduleSummary} scope={scope} date={date}
-          entries={periodEntries} cname={cname} csym={csym} filterKey={`${q}|${module}|${onlyCcy}|${date}|${scope}`}
+          entries={periodEntries} cname={cname} csym={csym} filterKey={`${dq}|${module}|${onlyCcy}|${date}|${scope}`}
           pageSize={pageSize} onPageSize={(n) => { setPageSize(n); }}
         />
       )}

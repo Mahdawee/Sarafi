@@ -1,4 +1,4 @@
-import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+import React, { createContext, useCallback, useContext, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import {
   AlertTriangle, CalendarDays, Check, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, Inbox, Info,
@@ -566,6 +566,25 @@ export function CurrencySelect({ value, onChange, currencies, includeAll, placeh
   );
 }
 
+// چند انتخاب‌گر مشتری در یک فورم معمولاً همان آرایهٔ customers را می‌گیرند؛
+// مرتب‌سازی دوبارهٔ هزاران رکورد برای هر انتخاب‌گر لازم نیست.
+const sortedCustomerCache = new WeakMap<any[], any[]>();
+
+function orderedCustomers(customers: any[]): any[] {
+  if (!customers.length) return customers;
+  const cached = sortedCustomerCache.get(customers);
+  if (cached) return cached;
+  const sorted = [...customers].sort((a, b) => {
+    const na = Number(String(a?.account ?? "").replace(/\D/g, ""));
+    const nb = Number(String(b?.account ?? "").replace(/\D/g, ""));
+    const va = Number.isFinite(na) && na > 0 ? na : Number.MAX_SAFE_INTEGER;
+    const vb = Number.isFinite(nb) && nb > 0 ? nb : Number.MAX_SAFE_INTEGER;
+    return va - vb || String(a?.account ?? "").localeCompare(String(b?.account ?? ""), "fa");
+  });
+  sortedCustomerCache.set(customers, sorted);
+  return sorted;
+}
+
 export function CustomerPicker({
   value, onChange, placeholder = "جستجوی مشتری…", customers, allowEmpty = true, autoFocus, disabled,
 }: {
@@ -579,14 +598,8 @@ export function CustomerPicker({
   const [box, setBox] = useState<{ top?: number; bottom?: number; left: number; width: number } | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
-  const ordered = useMemo(() => [...customers].sort((a, b) => {
-    const na = Number(String(a?.account ?? "").replace(/\D/g, ""));
-    const nb = Number(String(b?.account ?? "").replace(/\D/g, ""));
-    const va = Number.isFinite(na) && na > 0 ? na : Number.MAX_SAFE_INTEGER;
-    const vb = Number.isFinite(nb) && nb > 0 ? nb : Number.MAX_SAFE_INTEGER;
-    return va - vb || String(a?.account ?? "").localeCompare(String(b?.account ?? ""), "fa");
-  }), [customers]);
-  const selected = ordered.find((c) => c.uid === value);
+  const ordered = useMemo(() => orderedCustomers(customers), [customers]);
+  const selected = useMemo(() => (value ? ordered.find((c) => c.uid === value) : undefined), [ordered, value]);
   const labelOf = (c: any) => {
     const name = c?.name_full || `${c?.firstname ?? ""} ${c?.lastname ?? ""}`.trim();
     return `${c?.account != null && c?.account !== "" ? `${c.account} — ` : ""}${name || "(بی‌نام)"}`;
@@ -621,9 +634,12 @@ export function CustomerPicker({
     return () => { window.removeEventListener("resize", fn); window.removeEventListener("scroll", fn, true); };
   }, [open, place]);
 
-  const needle = q.trim().toLowerCase();
-  const atSelectedLabel = !!selected && q.trim() === labelOf(selected).trim();
-  const filtered = ordered.filter((c) => {
+  // فیلتر هزاران مشتری را به یک فریم بعد موکول می‌کنیم تا تایپ روان بماند.
+  const deferredQ = useDeferredValue(q);
+  const needle = deferredQ.trim().toLowerCase();
+  const selectedLabel = selected ? labelOf(selected) : "";
+  const atSelectedLabel = !!selected && q.trim() === selectedLabel.trim();
+  const filtered = useMemo(() => ordered.filter((c) => {
     if (!needle || atSelectedLabel) return true;
     const label = (c.name_full || `${c.firstname ?? ""} ${c.lastname ?? ""}`).toLowerCase();
     return label.includes(needle)
@@ -632,7 +648,7 @@ export function CustomerPicker({
       || String(c.whatsapp ?? "").includes(needle)
       || String(c.uid ?? "").toLowerCase().includes(needle)
       || String(c.type_label ?? "").toLowerCase().includes(needle);
-  });
+  }), [ordered, needle, atSelectedLabel]);
 
   // برای سرعت، ابتدا ۶۰ نتیجه نشان می‌دهیم؛ ولی با دکمهٔ «نمایش همه» کاربر
   // می‌تواند تمام مشتریان را ببیند. دیگر پیام «جستجو را دقیق‌تر کنید» بدون
