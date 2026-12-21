@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Landmark, PiggyBank, Plus, Scale, Trash2, TrendingUp } from "lucide-react";
 import { useApp } from "../state/app";
 import { useAsync } from "../lib/hooks";
@@ -9,6 +9,7 @@ import { DatePicker, DateText, Empty, Field, Loading, Modal, PageHead, Tabs, use
 import { fmt } from "../lib/format";
 import { todaySql } from "../db/util";
 import { type Currency } from "../db/accounting";
+import { ColumnHider, ColumnMenu, useColumnVisibility } from "../components/DataTools";
 
 function accountTabs() {
   return [
@@ -27,6 +28,11 @@ export default function Accounts() {
   const [open, setOpen] = useState(false);
   const [deleting, setDeleting] = useState<any>(null);
   const [catOpen, setCatOpen] = useState(false);
+  const tableScope = useRef<HTMLDivElement>(null);
+  const cols = useColumnVisibility(`accounts-${tab}`);
+  const colLabels = tab === "assets"
+    ? ["تاریخ", "نام دارایی", "نوعیت", "شاخه", "مبلغ", "ارز", "شرح", "معادل دالر", "عملیات"]
+    : ["تاریخ", "شاخه", "مبلغ", "ارز", "شرح", "معادل دالر", "عملیات"];
 
   const { data, loading, reload } = useAsync(async () => {
     const tables = ["capital", "liabilities", "assets", "taxes"];
@@ -56,7 +62,9 @@ export default function Accounts() {
   return (
     <>
       <PageHead title="سرمایه، بدهی، دارایی و مالیه" desc="مدیریت اجزای ترازنامه"
-        actions={<><button className="btn" onClick={() => setCatOpen(true)}>شاخه‌ها</button><button className="btn btn-primary" onClick={() => setOpen(true)}><Plus size={16} /> ردیف جدید</button></>} />
+        actions={<><ColumnMenu labels={colLabels} hidden={cols.hidden} onToggle={cols.toggle} onReset={cols.reset}
+          widths={cols.widths} onWidth={cols.setWidth} onResetWidths={cols.resetWidths} />
+          <button className="btn" onClick={() => setCatOpen(true)}>شاخه‌ها</button><button className="btn btn-primary" onClick={() => setOpen(true)}><Plus size={16} /> ردیف جدید</button></>} />
 
       <div className="grid grid-4" style={{ marginBottom: 16 }}>
         {[{ id: "capital", label: "سرمایه", icon: PiggyBank, color: "var(--green)" },
@@ -77,7 +85,8 @@ export default function Accounts() {
           <Tabs tabs={TABS} value={tab} onChange={setTab} />
         </div>
         {loading ? <Loading /> : (
-          <div className="table-wrap">
+          <div className="table-wrap" ref={tableScope}>
+            <ColumnHider scopeRef={tableScope} hidden={cols.hidden} widths={cols.widths} />
             {rows.length ? (
               <table className="tbl">
                 <thead>
@@ -102,7 +111,24 @@ export default function Accounts() {
                   ))}
                 </tbody>
                 <tfoot>
-                  <tr><td colSpan={tab === "assets" ? 4 : 2}>جمع</td><td className="ltr" /><td /><td /><td className="ltr">${fmt(total(rows))}</td><td /></tr>
+                  <tr>
+                    {(() => {
+                      const headCols = tab === "assets" ? 4 : 2;
+                      const totalCol = tab === "assets" ? 7 : 5;
+                      const span = Array.from({ length: headCols }, (_, i) => i).filter((i) => !cols.hidden.includes(i)).length;
+                      return (
+                        <>
+                          {span > 0 && <td colSpan={span}>جمع</td>}
+                          {colLabels.slice(headCols).map((_, k) => {
+                            const i = headCols + k;
+                            if (cols.hidden.includes(i)) return null;
+                            if (i === totalCol) return <td key={i} className="ltr">${fmt(total(rows))}</td>;
+                            return <td key={i} />;
+                          })}
+                        </>
+                      );
+                    })()}
+                  </tr>
                 </tfoot>
               </table>
             ) : <Empty title="ردیفی ثبت نشده" desc="با دکمهٔ ردیف جدید شروع کنید" />}

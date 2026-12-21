@@ -38,6 +38,14 @@ describe("جدول آمد/رفت روزنامچه", () => {
     expect(html).not.toContain("قید");
   });
 
+  it("آخرین عدد موجودی روزنامه به عدد صحیح گرد می‌شود", () => {
+    const html = renderToStaticMarkup(
+      <CashCards cards={[{ uid: "USD", name: "دالر", symbol: "$", stockClose: 15.6, in: 100, out: 20 }]} />
+    );
+    expect(html).toContain(">16 <small");
+    expect(html).not.toContain("15.6");
+  });
+
 
   it("وقتی فیلتر هیچ ردیفی ندارد، پیام مناسب فیلتر را نشان می‌دهد", () => {
     const html = renderToStaticMarkup(

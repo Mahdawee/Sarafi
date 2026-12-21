@@ -330,8 +330,13 @@ export async function receivedCashHawalas(companyUid: string, end?: string): Pro
   let sql = `SELECT * FROM recieved_hawala
              WHERE status IN ('done','passed')
                AND COALESCE(cancelled,'no')<>'yes'
+               -- نوعیتِ اجرا (hawala_status_type) بر نوعیتِ ثبت اولیه مقدم است:
+               -- اگر در زمان اجرا «از حساب» انتخاب شده باشد، حواله حتی اگر
+               -- ابتدا «نقده» ثبت شده بود، از روزنامچه بیرون می‌ماند.
+               AND LOWER(COALESCE(hawala_status_type,'')) NOT LIKE '%account%'
                AND (
-                 LOWER(TRIM(COALESCE(rec_hawala_type,''))) = 'rec_hawala_without_account'
+                 LOWER(COALESCE(hawala_status_type,'')) LIKE '%cash%'
+                 OR LOWER(TRIM(COALESCE(rec_hawala_type,''))) = 'rec_hawala_without_account'
                  OR LOWER(COALESCE(rec_hawala_type,'')) LIKE '%without_account%'
                  OR LOWER(COALESCE(rec_hawala_type,'')) LIKE '%cash%'
                  OR (
@@ -349,6 +354,12 @@ export async function receivedCashHawalas(companyUid: string, end?: string): Pro
 
 /** نوعیت «نقده» در Mastersoft و برنامه: rec_hawala_without_account (یا هر نوع دارای cash). */
 export function isRecHawalaCash(h: any): boolean {
+  // در Mastersoft دو فیلد نوعیت وجود دارد: یکی هنگام ثبت و یکی هنگام اجرا.
+  // فیلد اجرا (hawala_status_type) مرجع نهایی است؛ NULL یعنی ردیف قدیمی و
+  // باید با نوعیت ثبت اولیه (rec_hawala_type) سنجیده شود.
+  const statusType = String(h?.hawala_status_type || "").trim().toLowerCase();
+  if (statusType.includes("account")) return false;
+  if (statusType.includes("cash")) return true;
   const type = String(h?.rec_hawala_type || "").trim().toLowerCase();
   if (!type) return !String(h?.to_account || "").trim();
   return type.includes("without_account") || type.includes("cash");

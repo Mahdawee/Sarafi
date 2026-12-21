@@ -651,7 +651,7 @@ export function CashCards({ cards }: { cards: any[] }) {
             <div><span className="roz-cash-ccy">{c.name}</span><small>{c.symbol || c.name}</small></div>
           </div>
           <span className="roz-cash-stock-label">موجودی تا این روز</span>
-          <div className="roz-cash-big" dir="ltr">{fmt(c.stockClose ?? c.close ?? 0)} <small>{c.symbol || ""}</small></div>
+          <div className="roz-cash-big" dir="ltr">{fmt(Math.round(num(c.stockClose ?? c.close ?? 0)))} <small>{c.symbol || ""}</small></div>
           <div className="roz-cash-mini two">
             <div><span>مجموع آمد</span><b dir="ltr" className="pos">{fmt(c.in ?? 0)}</b></div>
             <div><span>مجموع رفت</span><b dir="ltr" className="neg">{fmt(c.out ?? 0)}</b></div>

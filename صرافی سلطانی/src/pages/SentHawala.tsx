@@ -364,7 +364,7 @@ function SentModal({ open, onClose, currencies, customers, company, onSaved }: {
         </div>
 
         <div className="entry-grid entry-grid-2" style={{ marginTop: 14 }}>
-          <div className="group-box">
+          <div className="group-box" style={isExchange ? undefined : { gridColumn: "1 / -1" }}>
             <div className="group-box-head">مبلغ گرفته شده از مشتری برای حواله کردن</div>
             <div className="entry-grid entry-grid-2">
               <Field label="از ارسال شده">
@@ -376,21 +376,19 @@ function SentModal({ open, onClose, currencies, customers, company, onSaved }: {
               <Field label="مبلغ ارسالی"><input className="input ltr" inputMode="decimal" placeholder="0" value={f.sendAmount} onChange={(e) => set("sendAmount", e.target.value)} /></Field>
             </div>
           </div>
-          <div className="group-box">
-            <div className="group-box-head">مبلغ تبادله شده برای اجرا نمودن</div>
-            <div className="entry-grid entry-grid-2">
-              <Field label="ارز تبادله">
-                <select className="select" value={isExchange ? f.recCurrency : f.sendCurrency} disabled={!isExchange}
-                  onChange={(e) => set("recCurrency", e.target.value)}>
-                  {currencies.map((c: any) => <option key={c.uid} value={c.uid}>{c.name}</option>)}
-                </select>
-              </Field>
-              <Field label="مبلغ تبادله شده">
-                <input className="input ltr" inputMode="decimal" placeholder="0" value={isExchange ? (f.recAmount || computedRec) : f.sendAmount}
-                  onChange={(e) => set("recAmount", e.target.value)} disabled={!isExchange} />
-              </Field>
-            </div>
-            {isExchange && (
+          {isExchange && (
+            <div className="group-box">
+              <div className="group-box-head">مبلغ تبادله شده برای اجرا نمودن</div>
+              <div className="entry-grid entry-grid-2">
+                <Field label="ارز تبادله">
+                  <select className="select" value={f.recCurrency} onChange={(e) => set("recCurrency", e.target.value)}>
+                    {currencies.map((c: any) => <option key={c.uid} value={c.uid}>{c.name}</option>)}
+                  </select>
+                </Field>
+                <Field label="مبلغ تبادله شده">
+                  <input className="input ltr" inputMode="decimal" placeholder="0" value={f.recAmount || computedRec} onChange={(e) => set("recAmount", e.target.value)} />
+                </Field>
+              </div>
               <div className="entry-grid entry-grid-2" style={{ marginTop: 8 }}>
                 <Field label="نرخ"><input className="input ltr" value={f.rate} onChange={(e) => set("rate", e.target.value)} /></Field>
                 <Field label="فارمول">
@@ -399,8 +397,8 @@ function SentModal({ open, onClose, currencies, customers, company, onSaved }: {
                   </select>
                 </Field>
               </div>
-            )}
-          </div>
+            </div>
+          )}
         </div>
 
         <div className="entry-grid entry-grid-2" style={{ marginTop: 10 }}>
@@ -470,7 +468,7 @@ function SentModal({ open, onClose, currencies, customers, company, onSaved }: {
                   <td>{r.receiver}</td>
                   <td className="ltr money">{fmt(r.sendAmount)} <small>{ccyName(r.sendCurrency)}</small></td>
                   <td className="ltr">{r.hawalaIsRate === "exchange" ? fmt(r.rate, 2) : "—"}</td>
-                  <td className="ltr money">{fmt(r.recAmount || r.sendAmount)} <small>{ccyName(r.sendCurrency)}</small></td>
+                  <td className="ltr money">{fmt(r.recAmount || r.sendAmount)} <small>{ccyName(r.hawalaIsRate === "exchange" ? r.recCurrency : r.sendCurrency)}</small></td>
                   <td>{r.hawalaType === "sent_hawala_cash" ? company.name : nameOf(r.fromAccount)}</td>
                   <td>{nameOf(r.toAccount)}</td>
                   <td className="ltr">{fmt(r.debitCommission)}</td>

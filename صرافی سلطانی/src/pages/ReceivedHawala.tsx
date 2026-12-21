@@ -3,7 +3,7 @@ import { useSearchParams } from "react-router-dom";
 import { ArrowDownToLine, CheckCircle2, Download, Eye, Pencil, Plus, Printer, Send, Trash2, Upload, X, XCircle } from "lucide-react";
 import { useApp, loadCustomersForPicker } from "../state/app";
 import { useAsync, useDebounced, useTablePageSize } from "../lib/hooks";
-import { hawalaList } from "../db/queries";
+import { hawalaList, isRecHawalaCash } from "../db/queries";
 import { all } from "../db/database";
 import { cancelReceivedHawala, createReceivedHawala, deleteByUid, nextNumber, passReceivedHawala, round2 } from "../db/accounting";
 import {
@@ -326,6 +326,7 @@ function RecModal({ open, onClose, currencies, customers, company, onSaved }: {
     try {
       const n = await createReceivedHawala(queue.map((r) => ({
         date: r.date, recHawalaType: r.recHawalaType, hawalaIsRate: r.hawalaIsRate,
+        hawalaStatusType: r.recHawalaType === "rec_hawala_with_account" ? "hawala_status_account" : "hawala_status_cash",
         fromAccount: r.fromAccount, toAccount: r.toAccount || undefined,
         hawalaNum: r.hawalaNum, sender: r.sender, receiver: r.receiver,
         sendCurrency: r.sendCurrency, sendAmount: num(r.sendAmount),
@@ -373,7 +374,7 @@ function RecModal({ open, onClose, currencies, customers, company, onSaved }: {
         </div>
 
         <div className="entry-grid entry-grid-2" style={{ marginTop: 14 }}>
-          <div className="group-box">
+          <div className="group-box" style={isExchange ? undefined : { gridColumn: "1 / -1" }}>
             <div className="group-box-head">Hawala Send Amount</div>
             <div className="entry-grid entry-grid-2">
               <Field label="از دریافتی">
@@ -385,17 +386,17 @@ function RecModal({ open, onClose, currencies, customers, company, onSaved }: {
               <Field label="مبلغ دریافتی"><input className="input ltr" inputMode="decimal" placeholder="1000.00" value={f.sendAmount} onChange={(e) => set("sendAmount", e.target.value)} /></Field>
             </div>
           </div>
-          <div className="group-box">
-            <div className="group-box-head">Hawala Received Amount</div>
-            <div className="entry-grid entry-grid-2">
-              <Field label="ارز تبادله">
-                <select className="select" value={isExchange ? f.recCurrency : f.sendCurrency} disabled={!isExchange} onChange={(e) => set("recCurrency", e.target.value)}>
-                  {currencies.map((c: any) => <option key={c.uid} value={c.uid}>{c.name}</option>)}
-                </select>
-              </Field>
-              <Field label="مبلغ تبادله"><input className="input ltr" inputMode="decimal" placeholder="1000.00" value={isExchange ? (f.recAmount || computedRec) : f.sendAmount} onChange={(e) => set("recAmount", e.target.value)} disabled={!isExchange} /></Field>
-            </div>
-            {isExchange && (
+          {isExchange && (
+            <div className="group-box">
+              <div className="group-box-head">Hawala Received Amount</div>
+              <div className="entry-grid entry-grid-2">
+                <Field label="ارز تبادله">
+                  <select className="select" value={f.recCurrency} onChange={(e) => set("recCurrency", e.target.value)}>
+                    {currencies.map((c: any) => <option key={c.uid} value={c.uid}>{c.name}</option>)}
+                  </select>
+                </Field>
+                <Field label="مبلغ تبادله"><input className="input ltr" inputMode="decimal" placeholder="1000.00" value={f.recAmount || computedRec} onChange={(e) => set("recAmount", e.target.value)} /></Field>
+              </div>
               <div className="entry-grid entry-grid-2" style={{ marginTop: 8 }}>
                 <Field label="نرخ"><input className="input ltr" value={f.rate} onChange={(e) => set("rate", e.target.value)} /></Field>
                 <Field label="فارمول">
@@ -404,8 +405,8 @@ function RecModal({ open, onClose, currencies, customers, company, onSaved }: {
                   </select>
                 </Field>
               </div>
-            )}
-          </div>
+            </div>
+          )}
         </div>
 
         <div style={{ display: "flex", justifyContent: "space-between", marginTop: 12, fontSize: 10.5, color: "var(--m-muted)" }}>
@@ -484,8 +485,8 @@ function RecModal({ open, onClose, currencies, customers, company, onSaved }: {
                   <td>{r.receiver}</td>
                   <td className="ltr money">{fmt(r.sendAmount)} <small>{ccyName(r.sendCurrency)}</small></td>
                   <td className="ltr">{r.hawalaIsRate === "exchange" ? fmt(r.rate, 2) : "—"}</td>
-                  <td className="ltr money">{fmt(r.recAmount || r.sendAmount)} <small>{ccyName(r.sendCurrency)}</small></td>
-                  <td>{r.hawalaType === "sent_hawala_cash" ? company.name : nameOf(r.fromAccount)}</td>
+                  <td className="ltr money">{fmt(r.recAmount || r.sendAmount)} <small>{ccyName(r.hawalaIsRate === "exchange" ? r.recCurrency : r.sendCurrency)}</small></td>
+                  <td>{r.recHawalaType === "rec_hawala_without_account" ? company.name : nameOf(r.fromAccount)}</td>
                   <td>{nameOf(r.toAccount)}</td>
                   <td className="ltr">{fmt(r.debitCommission)}</td>
                   <td className="ltr">{fmt(r.commission)}</td>
@@ -523,6 +524,7 @@ function PassModal({ open, onClose, hawala, customers, company, currencies, onDo
       sender: hawala.sender_name || "", receiver: hawala.reciever_name || "",
       province: hawala.province || "", nic: hawala.nic || "", mobile: hawala.mobile || "",
       description: hawala.description || "", rate: String(hawala.rate ?? "1"),
+      type: String(hawala.hawala_status_type || "") || (isRecHawalaCash(hawala) ? "hawala_status_cash" : "hawala_status_account"),
       currency: hawala.rec_currency || hawala.send_currency || "",
       recAmount: String(hawala.rec_amount ?? hawala.send_amount ?? ""),
       passCommission: hawala.pass_commission ? String(hawala.pass_commission) : "",
@@ -536,6 +538,7 @@ function PassModal({ open, onClose, hawala, customers, company, currencies, onDo
     try {
       await passReceivedHawala(hawala.uid, f.account, f.date, {
         nic: f.nic, mobile: f.mobile, description: f.description, province: f.province,
+        hawalaStatusType: f.type === "hawala_status_account" ? "hawala_status_account" : "hawala_status_cash",
         rate: num(f.rate), recAmount: num(f.recAmount), recCurrency: f.currency,
         passCommission: num(f.passCommission), passCommissionCurrency: f.passCommissionCurrency || null,
         nicCopy: f.nicCopy || null, sender: f.sender, receiver: f.receiver,

@@ -432,10 +432,18 @@ a { color: inherit; text-decoration: none; }
 textarea.input { height: auto; min-height: 82px; padding: 10px 12px; resize: vertical; line-height: 1.9; }
 .input.ltr, .select.ltr { direction: ltr; text-align: left; font-variant-numeric: tabular-nums; }
 .select {
-  appearance: none; padding-inline-end: 30px;
+  appearance: none; padding-inline-end: 30px; cursor: pointer;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23707480' stroke-width='2.4'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
   background-repeat: no-repeat; background-position: right 11px center;
 }
+/* حالت غیرفعال باید از حالت فعال کاملاً قابل تشخیص باشد */
+.input:disabled, .select:disabled, textarea.input:disabled,
+.date-input:disabled, .select2-input:disabled {
+  background-color: var(--paper-2); color: var(--muted-2);
+  border-color: var(--line-2); cursor: not-allowed; opacity: 1;
+  box-shadow: none;
+}
+.select:disabled { background-image: none; padding-inline-end: 12px; }
 html[dir="rtl"] .select { background-position: left 11px center; }
 .field-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .field-row-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
@@ -1341,6 +1349,16 @@ html[data-theme="dark"] .input:focus,
 html[data-theme="dark"] .select:focus,
 html[data-theme="contrast-legacy"] .input:focus,
 html[data-theme="contrast-legacy"] .select:focus { background: #151a22; border-color: var(--accent-2); box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 22%, transparent); }
+html[data-theme="dark"] .input:disabled,
+html[data-theme="dark"] .select:disabled,
+html[data-theme="dark"] .select2-input:disabled,
+html[data-theme="contrast-legacy"] .input:disabled,
+html[data-theme="contrast-legacy"] .select:disabled,
+html[data-theme="contrast-legacy"] .select2-input:disabled {
+  background: #0d1117; color: #667085; border-color: #2b3340;
+}
+html[data-theme="dark"] .select:disabled,
+html[data-theme="contrast-legacy"] .select:disabled { background-image: none; }
 
 html[data-theme="dark"] .btn,
 html[data-theme="contrast-legacy"] .btn { background: var(--card); color: var(--ink-2); border-color: var(--line); }
@@ -1466,8 +1484,10 @@ html[data-theme="contrast-legacy"] th.sortable:hover { background: #242c37; }
 
 /* combobox */
 .select-wrap { position: relative; }
-.select-wrap .select2-input { cursor: text; padding-inline-end: 28px; }
+.select-wrap .select2-input { cursor: pointer; padding-inline-end: 28px; }
+.select-wrap .select2-input:disabled { cursor: not-allowed; }
 .select-wrap .select-chev { position: absolute; inset-inline-end: 9px; top: 50%; transform: translateY(-50%); pointer-events: none; color: var(--muted-2); }
+.select-wrap.is-disabled .select-chev { opacity: .35; }
 .drop-panel .select-row { display: flex; align-items: center; gap: 8px; padding: 7px 9px; border-radius: 8px; cursor: pointer; font-size: 11.5px; }
 .drop-panel .select-row:hover, .drop-panel .select-row.active { background: var(--accent-soft); color: var(--ink); }
 .drop-panel .select-row .check { margin-inline-start: auto; color: var(--accent); }
@@ -1946,6 +1966,8 @@ table.tbl.tbl-hawala td .tbl-act { flex-wrap: nowrap; }
 @media (max-width: 700px) { .col-menu-btn .col-menu-text { display: none; } }
 .auto-col-host { display: inline-flex; align-items: center; margin-inline-start: auto; flex: 0 0 auto; }
 .auto-col-host.overlay { position: absolute; inset-inline-end: 8px; top: 8px; z-index: 6; margin: 0; }
+.auto-col-host.floating { display: flex; justify-content: flex-end; margin: 0 0 6px; }
+.auto-col-host.floating .auto-col-btn { height: 26px; font-size: 10px; }
 .auto-col-btn {
   height: 28px; display: inline-flex; align-items: center; justify-content: center; gap: 4px; padding: 0 8px;
   border: 1px solid var(--accent-soft-2); border-radius: 8px; background: var(--accent-soft); color: var(--accent-ink);

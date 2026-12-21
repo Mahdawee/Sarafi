@@ -86,9 +86,12 @@ describe("عملیات تجاری", () => {
     }]);
     expect(n).toBe(1);
     const h = await first<any>(`SELECT * FROM recieved_hawala WHERE rec_hawala_num='900002'`);
-    await passReceivedHawala(h.uid, accounts[1].uid, date);
-    const passed = await first<any>(`SELECT status FROM recieved_hawala WHERE uid=?`, [h.uid]);
+    expect(h.hawala_status_type).toBe("hawala_status_account");
+    // نوعیتِ زمان اجرا باید در همان ستون ذخیره شود و بر نوعیت ثبت مقدم باشد.
+    await passReceivedHawala(h.uid, accounts[1].uid, date, { hawalaStatusType: "hawala_status_cash" });
+    const passed = await first<any>(`SELECT status, hawala_status_type FROM recieved_hawala WHERE uid=?`, [h.uid]);
     expect(passed.status).toBe("passed");
+    expect(passed.hawala_status_type).toBe("hawala_status_cash");
     await cancelReceivedHawala(h.uid);
     const cancelled = await first<any>(`SELECT cancelled FROM recieved_hawala WHERE uid=?`, [h.uid]);
     expect(String(cancelled.cancelled)).toBe("yes");

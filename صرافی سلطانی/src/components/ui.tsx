@@ -476,9 +476,11 @@ export function SearchSelect({
 
   const filtered = useMemo(() => {
     const needle = q.trim().toLowerCase();
-    if (!needle) return all;
+    // وقتی متن جستجو همان برچسب انتخاب فعلی است، یعنی کاربر فقط فوکوس کرده؛
+    // همهٔ گزینه‌ها نمایش داده می‌شوند تا برای تغییر انتخاب لازم نباشد اول متن را پاک کند.
+    if (!needle || (selected && q.trim() === selected.label.trim())) return all;
     return all.filter((o) => o.label.toLowerCase().includes(needle) || String(o.sub || "").toLowerCase().includes(needle));
-  }, [all, q]);
+  }, [all, q, selected]);
 
   useEffect(() => { setActive((i) => Math.max(0, Math.min(i, filtered.length - 1))); }, [filtered.length]);
   useEffect(() => {
@@ -512,11 +514,13 @@ export function SearchSelect({
   }
 
   return (
-    <div className={`select-wrap ${className}`} style={style}>
+    <div className={`select-wrap${disabled ? " is-disabled" : ""} ${className}`} style={style}>
       <input
         ref={inputRef} className="input select2-input" value={q} disabled={disabled}
         placeholder={placeholder} role="combobox" aria-expanded={open} aria-autocomplete="list"
-        onFocus={() => { setOpen(true); setQ(""); setActive(Math.max(0, all.findIndex((o) => o.value === value))); }}
+        aria-disabled={disabled || undefined}
+        onFocus={() => { setOpen(true); setActive(Math.max(0, all.findIndex((o) => o.value === value))); }}
+        onClick={() => { if (!disabled) setOpen(true); }}
         onChange={(e) => { setQ(e.target.value); setOpen(true); }}
         onKeyDown={onKeyDown}
         onBlur={() => setTimeout(() => { setOpen(false); setQ(selected?.label || ""); }, 150)}
@@ -607,8 +611,9 @@ export function CustomerPicker({
   }, [open, place]);
 
   const needle = q.trim().toLowerCase();
+  const atSelectedLabel = !!selected && q.trim() === labelOf(selected).trim();
   const filtered = ordered.filter((c) => {
-    if (!needle) return true;
+    if (!needle || atSelectedLabel) return true;
     const label = (c.name_full || `${c.firstname ?? ""} ${c.lastname ?? ""}`).toLowerCase();
     return label.includes(needle)
       || String(c.account ?? "").toLowerCase().includes(needle)
@@ -655,8 +660,9 @@ export function CustomerPicker({
         className="input select2-input" value={q} autoFocus={autoFocus}
         placeholder={placeholder}
         aria-expanded={open}
+        onClick={() => setOpen(true)}
         onChange={(e) => { setQ(e.target.value); setOpen(true); if (!e.target.value && allowEmpty) onChange(""); }}
-        onFocus={() => { setOpen(true); if (selected) setQ(""); }}
+        onFocus={() => setOpen(true)}
         onKeyDown={onKeyDown}
         onBlur={() => setTimeout(() => { setOpen(false); setQ(selected ? labelOf(selected) : ""); }, 160)}
       />

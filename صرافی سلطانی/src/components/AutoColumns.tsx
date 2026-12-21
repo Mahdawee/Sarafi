@@ -108,6 +108,7 @@ export function AutoColumns() {
       const card = table.closest(".card");
       const head = card?.querySelector(".card-head") as HTMLElement | null;
       const wrap = table.closest(".table-wrap") as HTMLElement | null;
+      const entryWrap = table.closest(".entry-table-wrap") as HTMLElement | null;
       const host = document.createElement("span");
       host.className = "auto-col-host";
       const button = document.createElement("button");
@@ -115,7 +116,7 @@ export function AutoColumns() {
       button.className = "auto-col-btn";
       button.title = "تنظیم ستون‌ها";
       button.setAttribute("aria-label", "تنظیم ستون‌ها");
-      button.innerHTML = '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 12h16M4 18h16"/><circle cx="8" cy="6" r="2" fill="var(--card)"/><circle cx="16" cy="12" r="2" fill="var(--card)"/><circle cx="10" cy="18" r="2" fill="var(--card)"/></svg><span>ستون‌ها</span>';
+      button.innerHTML = '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 12h16M4 18h16"/><circle cx="8" cy="6" r="2" fill="var(--card)"/><circle cx="16" cy="12" r="2" fill="var(--card)"/><circle cx="10" cy="18" r="2" fill="var(--card)"/></svg><span>تنظیم ستون‌ها</span>';
       const entry: TableEntry = { table, key, labels, host, button };
       button.addEventListener("click", (ev) => {
         ev.preventDefault();
@@ -126,6 +127,11 @@ export function AutoColumns() {
       host.appendChild(button);
       if (head) {
         head.appendChild(host);
+      } else if (entryWrap) {
+        // جدول‌های ثبت چندگانهٔ داخل مودال‌ها کارت/هدر ندارند؛ دکمه را
+        // به‌صورت یک نوار کوچک بالای خودِ جدول می‌گذاریم تا روی ستون‌ها نیفتد.
+        host.classList.add("floating");
+        entryWrap.parentNode?.insertBefore(host, entryWrap);
       } else if (wrap) {
         host.classList.add("overlay");
         wrap.style.position = "relative";

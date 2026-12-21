@@ -685,6 +685,8 @@ async function migrateStaged(
     const execDate = execRaw ? inputDate(execRaw) : "";
     recRows.push({
       uid, branch_id: branchUid, channel_type: "internal", rec_hawala_type: str(h.rec_type) || "rec_hawala_without_account",
+      hawala_status_type: str(h.hawala_status_type)
+        || (str(h.rec_type) === "rec_hawala_with_account" ? "hawala_status_account" : "hawala_status_cash"),
       rec_hawala_is_rate: str(h.hawala_is_rate) || "simple", rec_hawala_date: date, status_date: execDate, sorting_date_time: stamp(date, h.created_at),
       from_account: from?.uid || "", from_account_name: from?.name || "", to_account: to?.uid || "", to_account_name: to?.name || "",
       rec_hawala_num: str(h.hawala_num), sender_name: str(h.sender), reciever_name: str(h.receiver),

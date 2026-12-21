@@ -23,6 +23,7 @@ export function HawalaEditModal({
 }) {
   const toast = useToast();
   const ccyOptions = currencies.map((c: any) => ({ value: c.uid, label: c.name, sub: c.symbol }));
+  const isExchange = (kind === "sent" ? row?.hawala_is_rate : row?.rec_hawala_is_rate) === "exchange";
   const [busy, setBusy] = useState(false);
   const [f, setF] = useState<any>({});
   const set = (k: string, v: any) => setF((x: any) => ({ ...x, [k]: v }));
@@ -89,6 +90,7 @@ export function HawalaEditModal({
       } else {
         await createReceivedHawala([{
           date: f.date, recHawalaType: row.rec_hawala_type, hawalaIsRate: row.rec_hawala_is_rate,
+          hawalaStatusType: row.hawala_status_type || undefined,
           fromAccount: f.fromAccount, toAccount: f.toAccount || undefined, hawalaNum: f.num,
           sender: f.sender, receiver: f.receiver,
           sendCurrency: f.sendCurrency, sendAmount: num(f.sendAmount),
@@ -134,15 +136,19 @@ export function HawalaEditModal({
           </Field>
         </div>
 
-        <div className="entry-grid entry-grid-4" style={{ marginTop: 10 }}>
+        <div className={`entry-grid ${isExchange ? "entry-grid-4" : "entry-grid-2"}`} style={{ marginTop: 10 }}>
           <Field label="ارز ارسال">
             <SearchSelect value={f.sendCurrency || ""} onChange={(v) => set("sendCurrency", v)} options={ccyOptions} />
           </Field>
           <Field label="مبلغ ارسال"><input className="input ltr" value={f.sendAmount ?? ""} onChange={(e) => set("sendAmount", e.target.value)} /></Field>
-          <Field label="ارز دریافت">
-            <SearchSelect value={f.recCurrency || ""} onChange={(v) => set("recCurrency", v)} options={ccyOptions} />
-          </Field>
-          <Field label="مبلغ دریافت"><input className="input ltr" value={f.recAmount ?? ""} onChange={(e) => set("recAmount", e.target.value)} /></Field>
+          {isExchange && (
+            <>
+              <Field label="ارز دریافت">
+                <SearchSelect value={f.recCurrency || ""} onChange={(v) => set("recCurrency", v)} options={ccyOptions} />
+              </Field>
+              <Field label="مبلغ دریافت"><input className="input ltr" value={f.recAmount ?? ""} onChange={(e) => set("recAmount", e.target.value)} /></Field>
+            </>
+          )}
         </div>
 
         <div className="entry-grid entry-grid-4" style={{ marginTop: 10 }}>

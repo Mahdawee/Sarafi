@@ -500,6 +500,8 @@ export async function createSentHawala(rows: SentHawalaInput[]): Promise<number>
 export interface ReceivedHawalaInput {
   date: string;
   recHawalaType: "rec_hawala_with_account" | "rec_hawala_without_account";
+  /** نوعیتِ ثبت/اجرا؛ در Mastersoft همان hawala_status_type است. */
+  hawalaStatusType?: "hawala_status_cash" | "hawala_status_account";
   hawalaIsRate?: "simple" | "exchange";
   fromAccount: string;
   toAccount?: string;
@@ -548,6 +550,10 @@ export async function createReceivedHawala(rows: ReceivedHawalaInput[]): Promise
         branch_id: sess?.branch_id || company.branchId || null,
         channel_type: "branch",
         rec_hawala_type: r.recHawalaType,
+        // ستون از قبل در اسکیمای Mastersoft وجود دارد؛ فقط مقدار معتبر می‌نویسیم
+        // تا ستون‌ها جابه‌جا نشوند و بکاپ ویندوز سازگار بماند.
+        hawala_status_type: r.hawalaStatusType
+          || (r.recHawalaType === "rec_hawala_with_account" ? "hawala_status_account" : "hawala_status_cash"),
         rec_hawala_is_rate: r.hawalaIsRate || "simple",
         rec_hawala_date: r.date,
         sorting_date_time: nowSql(),
@@ -637,6 +643,8 @@ export async function createReceivedHawala(rows: ReceivedHawalaInput[]): Promise
 
 export interface PassHawalaExtra {
   nic?: string; mobile?: string; description?: string; province?: string;
+  /** نوعیت انتخاب‌شده در زمان اجرا؛ بر نوعیت ثبت اولیه مقدم است. */
+  hawalaStatusType?: "hawala_status_cash" | "hawala_status_account";
   rate?: number; recAmount?: number; recCurrency?: string;
   passCommission?: number; passCommissionCurrency?: string; nicCopy?: string;
   sender?: string; receiver?: string;
@@ -655,6 +663,7 @@ export async function passReceivedHawala(hawalaUid: string, toAccount: string, d
     await updateRow("recieved_hawala", row.id, {
       to_account: toAccount,
       to_account_name: await customerName(toAccount),
+      hawala_status_type: extra.hawalaStatusType || row.hawala_status_type,
       status: "passed",
       status_date: date || todaySql(),
       nic: extra.nic ?? row.nic,
