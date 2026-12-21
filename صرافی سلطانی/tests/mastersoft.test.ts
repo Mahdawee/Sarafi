@@ -61,5 +61,6 @@ describe.skipIf(!existsSync(dump))("بکاپ کامل Mastersoft", () => {
     expect(res.rows).toBeGreaterThan(1000);
     expect(Number(await scalar(`SELECT COUNT(*) FROM customers`))).toBeGreaterThan(0);
     expect(Number(await scalar(`SELECT COUNT(*) FROM statement`))).toBeGreaterThan(0);
+    expect(Number(await scalar(`SELECT COUNT(*) FROM journal WHERE journal_date LIKE '____-_-%'`))).toBe(0);
   }, 180000);
 });

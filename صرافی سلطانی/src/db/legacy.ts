@@ -8,7 +8,7 @@
  * هیچ ردیفی بی‌صدا دور ریخته نمی‌شود.
  */
 import wasmUrl from "sql.js/dist/sql-wasm.wasm?url";
-import { all, db, normalizeStatementVisibility, run, scalar, tableColumns, setMeta } from "./database";
+import { all, db, normalizeImportedDates, normalizeStatementVisibility, run, scalar, tableColumns, setMeta } from "./database";
 import { TABLES } from "./schema.generated";
 import { jalaliToGregorian } from "../lib/jalali";
 import { parseCreate, parseValues, statements, type ColumnDef, type ImportResult } from "./sql-import";
@@ -282,6 +282,7 @@ export async function importAppDbBytes(bytes: Uint8Array, options: { onProgress?
     await setMeta("blank_start", "1");
     await setMeta("demo_seeded", "0");
     await resetStaging();
+    await normalizeImportedDates();
     await db().persist();
     const known = new Set(TABLES.map((t) => t.name));
     return {
@@ -310,6 +311,7 @@ async function runLegacyMigration(
   try {
     const result = await migrateStaged(staged, started, onProgress);
     await db().commit();
+    await normalizeImportedDates();
     await db().persist();
     return result;
   } catch (e) {

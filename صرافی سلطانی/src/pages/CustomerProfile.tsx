@@ -19,7 +19,7 @@ import {
 import { fmt, num } from "../lib/format";
 import { exportCsv, exportExcel } from "../lib/csv";
 import { ColumnHider, ColumnMenu, SortTh, useColumnVisibility, useSortable } from "../components/DataTools";
-import { formatCalendarTime, todayJalali } from "../lib/jalali";
+import { formatCalendarTime, toJalaliLong, todayJalali } from "../lib/jalali";
 import { LetterheadBlock, LetterheadFooter } from "../components/Letterhead";
 import { getLetterhead } from "../lib/letterhead";
 import { todaySql } from "../db/util";
@@ -182,8 +182,8 @@ export default function CustomerProfile() {
   const current = Math.min(page, pages);
   const rowStart = (current - 1) * pageSize;
   const rowEnd = rowStart + pageSize;
-  const visibleRows = printAll ? sortedRows.rows : sortedRows.rows.slice(rowStart, rowEnd);
-  const firstVisibleIndex = printAll ? 0 : rowStart;
+  const visibleRows = sortedRows.rows.slice(rowStart, rowEnd);
+  const firstVisibleIndex = rowStart;
   useEffect(() => { setPage(1); }, [id, currency, module, from, to, kw, direction, pageSize]);
 
   const currentCcyName = (ccys || []).find((c: any) => c.uid === currency)?.name || "";
@@ -225,10 +225,16 @@ export default function CustomerProfile() {
 
   const name = `${customer.firstname || ""} ${customer.lastname || ""}`.trim() || "(بی‌نام)";
   const type = customer.built_in === "yes" ? "حساب سیستمی" : TYPE_LABEL[customer.type] || "مشتری";
+  const printPhone = String(customer.phone || "").trim();
+  const printAddress = String(customer.address || "").trim();
+  const hasPhone = !!printPhone && printPhone !== "0";
+  const hasAddress = !!printAddress && printAddress !== "0";
+  const printPeriod = from && to ? `از ${toJalaliLong(from)} تا ${toJalaliLong(to)}`
+    : from ? `از ${toJalaliLong(from)}` : to ? `تا ${toJalaliLong(to)}` : "";
 
   return (
     <>
-      <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 14 }}>
+      <div className="no-print" style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 14 }}>
         <button className="btn btn-sm" onClick={() => navigate("/customers")}><ArrowRight size={14} /> مشتریان</button>
         <span style={{ color: "var(--muted-2)", fontSize: 11 }}>پروفایل و استیتمنت</span>
       </div>
@@ -268,7 +274,7 @@ export default function CustomerProfile() {
         </div>
       </div>
 
-      <div className="card">
+      <div className="card stmt-card">
         <div className="card-head" style={{ paddingBottom: 0, borderBottom: 0 }}>
           <Tabs value={tab} onChange={setTab} tabs={[
             { id: "statement", label: "استیتمنت حساب" },
@@ -279,6 +285,7 @@ export default function CustomerProfile() {
 
         {tab === "statement" && (
           <>
+            <div className="stmt-screen">
             <div className="stmt-compact-bar">
               <button type="button" className={`btn btn-sm ${toolsOpen ? "btn-primary" : ""}`} onClick={() => setToolsOpen((v) => !v)}>
                 <SlidersHorizontal size={14} /> فلتر و ابزار
@@ -452,6 +459,71 @@ export default function CustomerProfile() {
                 onPageSize={(n) => { setPageSize(n); setPage(1); }} />
             )}
             <div className="stmt-letterhead-footer"><LetterheadFooter /></div>
+            </div>
+
+            {printAll && (
+              <div className="stmt-print">
+                <section className="stmt-print-customer">
+                  <div className="stmt-print-who">
+                    <span className="stmt-print-label">مشتری</span>
+                    <h2>{name}</h2>
+                    <div className="stmt-print-meta">
+                      <span>حساب <b dir="ltr">{customer.account ?? "—"}</b></span>
+                      <span>واحد پول <b>{primary?.name || currentCcyName || "همهٔ ارزها"}</b></span>
+                      {hasPhone && <span>تلیفون <b dir="ltr">{printPhone}</b></span>}
+                      {printPeriod && <span>دوره {printPeriod}</span>}
+                      {hasAddress && <span className="stmt-print-address">آدرس <b>{printAddress}</b></span>}
+                    </div>
+                  </div>
+                  <div className="stmt-print-balance">
+                    <span>مانده حساب</span>
+                    <b dir="ltr">{fmt(Math.abs(balanceNow))}{balanceNow < 0 ? "-" : ""}</b>
+                    <small>{primary?.name || currentCcyName || "همهٔ ارزها"}</small>
+                  </div>
+                </section>
+
+
+                <table className="stmt-print-tbl">
+                  <thead>
+                    <tr>
+                      <th className="num">#</th>
+                      <th>تاریخ</th>
+                      <th>تفصیلات</th>
+                      <th className="num">جمع</th>
+                      <th className="num">بنام</th>
+                      <th className="num">مانده</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {sortedRows.rows.map((r, i) => (
+                      <tr key={`p-${r.uid}-${r.id}`}>
+                        <td className="num">{i + 1}</td>
+                        <td className="stmt-print-date"><DateText value={r.statement_date} /></td>
+                        <td>
+                          <b>{r.description || r.module_name || "—"}</b>
+                          {r.description && r.module_name ? <small>{r.module_name}</small> : null}
+                        </td>
+                        <td className="num">{toNum(r.credit) ? fmt(Math.abs(toNum(r.credit))) : "—"}</td>
+                        <td className="num">{toNum(r.debit) ? `${fmt(Math.abs(toNum(r.debit)))}-` : "—"}</td>
+                        <td className="num">{fmt(Math.abs(r.running))}{r.running < 0 ? "-" : ""}</td>
+                      </tr>
+                    ))}
+                    {!sortedRows.rows.length && (
+                      <tr><td colSpan={6} className="stmt-print-empty">گردش حسابی برای این فیلتر وجود ندارد</td></tr>
+                    )}
+                  </tbody>
+                  <tfoot>
+                    <tr>
+                      <td colSpan={3}>جمع کل</td>
+                      <td className="num">{fmt(totals.c)}</td>
+                      <td className="num">{fmt(totals.d)}</td>
+                      <td className="num">{fmt(Math.abs(balanceNow))}{balanceNow < 0 ? "-" : ""}</td>
+                    </tr>
+                  </tfoot>
+                </table>
+                {getLetterhead().footer && <div className="stmt-print-footer">{getLetterhead().footer}</div>}
+              </div>
+            )}
           </>
         )}
 

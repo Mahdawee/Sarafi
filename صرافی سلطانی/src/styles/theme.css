@@ -2134,3 +2134,77 @@ table.tbl.roz-cash-tbl td:last-child { padding-inline: 4px; text-align: center; 
   table.tbl th:first-child, table.tbl td:first-child { padding-inline-start: 9px; }
   table.tbl th:last-child, table.tbl td:last-child { padding-inline-end: 9px; }
 }
+
+/* ------------------------------------------------------------------ */
+/* چاپ استیتمنت مشتری — ساده، خوانا و حرفه‌ای                         */
+/* ------------------------------------------------------------------ */
+.stmt-print { display: none; }
+
+@media print {
+  /* فقط استیتمنت چاپ شود؛ هدر برنامه همان بنر بالای صفحه است */
+  .stmt-card {
+    border: 0 !important; box-shadow: none !important; border-radius: 0 !important;
+    overflow: visible !important; background: #fff !important;
+  }
+  .stmt-card > .card-head { display: none !important; }
+  .stmt-screen { display: none !important; }
+  .stmt-print { display: block !important; }
+  .customer-hero { display: none !important; }
+
+  .stmt-print-customer {
+    display: flex; align-items: flex-end; justify-content: space-between; gap: 24px;
+    padding: 0 0 9px; border-bottom: 1.6pt solid #111; margin: 0 0 9px;
+    color: #111;
+  }
+  .stmt-print-who { min-width: 0; }
+  .stmt-print-label {
+    display: block; font-size: 7.5pt; color: #666; letter-spacing: .06em;
+    margin-bottom: 1px;
+  }
+  .stmt-print-who h2 {
+    margin: 0 0 4px; font-size: 17pt; line-height: 1.35; color: #111;
+    font-weight: 800; letter-spacing: -.2px;
+  }
+  .stmt-print-meta { display: flex; flex-wrap: wrap; gap: 3px 14px; font-size: 8.5pt; color: #444; }
+  .stmt-print-meta b { color: #111; font-weight: 600; }
+  .stmt-print-address { flex: 1 1 100%; max-width: 100%; }
+  .stmt-print-balance { flex: 0 0 auto; text-align: end; }
+  .stmt-print-balance span { display: block; font-size: 8pt; color: #555; }
+  .stmt-print-balance b {
+    display: block; font-size: 16pt; line-height: 1.3; color: #111;
+    font-variant-numeric: tabular-nums; font-weight: 800;
+  }
+  .stmt-print-balance small { display: block; font-size: 7.5pt; color: #666; }
+
+  .stmt-print-tbl { width: 100%; border-collapse: collapse; font-size: 8.5pt; color: #111; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+  .stmt-print-tbl th {
+    background: #f2f2f2 !important; color: #111 !important;
+    border-bottom: 1.2pt solid #333; padding: 5px 6px;
+    font-size: 8pt; font-weight: 700; text-align: start; white-space: nowrap;
+  }
+  .stmt-print-tbl td { padding: 4px 6px; border-bottom: .6pt solid #ddd; vertical-align: top; }
+  .stmt-print-tbl td b { font-weight: 600; }
+  .stmt-print-tbl td small { display: block; font-size: 7.2pt; color: #666; margin-top: 1px; }
+  .stmt-print-tbl th.num, .stmt-print-tbl td.num {
+    text-align: end; direction: ltr; white-space: nowrap; font-variant-numeric: tabular-nums;
+  }
+  .stmt-print-tbl th:nth-child(1) { width: 26px; }
+  .stmt-print-tbl th:nth-child(2) { width: 82px; }
+  .stmt-print-tbl th:nth-child(4),
+  .stmt-print-tbl th:nth-child(5) { width: 88px; }
+  .stmt-print-tbl th:nth-child(6) { width: 96px; }
+  .stmt-print-tbl tbody tr:nth-child(even) td { background: #fafafa !important; }
+  .stmt-print-tbl tfoot td {
+    border-top: 1.2pt solid #333; border-bottom: 0; background: #f7f7f7 !important;
+    font-weight: 700; padding: 5px 6px;
+  }
+  .stmt-print-date { white-space: nowrap; }
+  .stmt-print-empty { text-align: center !important; padding: 18px !important; color: #666; }
+  .stmt-print-footer {
+    margin-top: 8px; padding-top: 5px; border-top: .6pt solid #bbb;
+    text-align: center; font-size: 7.2pt; color: #666;
+  }
+  .stmt-print-tbl thead { display: table-header-group; }
+  .stmt-print-tbl tfoot { display: table-row-group; }
+  .stmt-print-tbl tr { break-inside: avoid; }
+}

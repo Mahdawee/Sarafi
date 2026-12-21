@@ -6,7 +6,7 @@
  * • ستون‌های تازهٔ بکاپ به جدول موجود اضافه می‌شوند (بدون از دست رفتن داده).
  * • همهٔ ردیف‌ها با پارامتر امن و در تراکنش ذخیره می‌شوند.
  */
-import { acquireTxLock, db, normalizeStatementVisibility, run, tableColumns, type SqlValue } from "./database";
+import { acquireTxLock, db, normalizeImportedDates, normalizeStatementVisibility, run, tableColumns, type SqlValue } from "./database";
 import { TABLES } from "./schema.generated";
 
 export interface ImportProgress {
@@ -539,6 +539,7 @@ export async function importSqlDump(
   // بکاپ Mastersoft قیدهای مشتری/افتتاحیه را با hide=yes می‌آورد؛ بعد از
   // بازیابی، همین قیدها باید در استیتمنت مشتری دیده شوند.
   await normalizeStatementVisibility();
+  await normalizeImportedDates();
   } catch (e) {
     try { await db().rollback(); } catch { /* noop */ }
     try { await db().persist(); } catch { /* noop */ }
@@ -815,6 +816,8 @@ export async function importSqlStream(
     if (errors.length) throw new Error(`بازیابی ناقص بود و هیچ تغییری ذخیره نشد: ${errors[0]}`);
     await db().commit();
     releaseTx();
+    await normalizeStatementVisibility();
+    await normalizeImportedDates();
   } catch (e) {
     try { await db().rollback(); } catch { /* noop */ }
     try { await db().persist(); } catch { /* noop */ }

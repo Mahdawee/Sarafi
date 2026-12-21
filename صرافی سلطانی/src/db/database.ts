@@ -334,6 +334,11 @@ async function ensureSchema(a: SqlAdapter, onProgress?: (m: string) => void) {
   // اصلاح یک‌بارهٔ وضعیت نمایش استیتمنت: قیدهای افتتاحیه/مشتریِ مخفی در
   // بکاپ‌های قدیمی نباید کل گردش حساب را از چشم کاربر پنهان کنند.
   try { await applyStatementVisibility(a); } catch (e) { console.warn("statement visibility", e); }
+  // بکاپ Mastersoft تاریخ ژورنال را به شکل 2026-7-20 ذخیره می‌کند؛ همهٔ
+  // مقایسه‌های بازه‌ای برنامه بر قالب 2026-07-20 تکیه دارند. یک بار
+  // همهٔ ستون‌های تاریخ/زمان را یکدست می‌کنیم تا آمد/رفت هر روز کامل باشد.
+  onProgress?.("یکدست‌سازی تاریخ‌های بکاپ…");
+  try { await normalizeDateColumns(a); } catch (e) { console.warn("date normalization", e); }
   await a.persist();
 }
 
@@ -368,6 +373,60 @@ async function applyStatementVisibility(a: SqlAdapter, force = false): Promise<v
 export async function normalizeStatementVisibility(): Promise<void> {
   if (!adapter) return;
   await applyStatementVisibility(adapter, true);
+}
+
+/**
+ * یکدست‌سازی ستون‌های تاریخ/زمان: 2026-7-20 و 2026-07-2 به 2026-07-20
+ * تبدیل می‌شوند. بکاپ Mastersoft فقط تاریخ ژورنال را بدون صفرِ ابتدایی
+ * ذخیره می‌کند؛ بدون این اصلاح، فیلتر «همان روز» هیچ قید ژورنالی را
+ * برنمی‌گرداند و آمد/رفت نقدی هر روز ناقص می‌شود.
+ */
+export async function normalizeDateColumns(a: SqlAdapter = db(), force = false): Promise<number> {
+  const key = "dates_normalized_v1";
+  try {
+    const done = await a.all<{ v: string }>(`SELECT v FROM ${META_TABLE} WHERE k=?`, [key]);
+    if (!force && done[0]?.v === "1") return 0;
+  } catch { /* جدول متا تازه ساخته می‌شود */ }
+
+  let changed = 0;
+  let failed = false;
+  for (const t of TABLES) {
+    for (const c of t.columns) {
+      if (!/date|time/i.test(c.name) && !/^(date|datetime)/i.test(c.mysqlType || "")) continue;
+      let values: Array<{ v: any }> = [];
+      try {
+        values = await a.all<{ v: any }>(
+          `SELECT "${c.name}" AS v FROM "${t.name}"
+           WHERE "${c.name}" LIKE '____-_-%' OR "${c.name}" LIKE '____-__-_-%'
+           GROUP BY "${c.name}"`
+        );
+      } catch { failed = true; continue; }
+      for (const row of values) {
+        const raw = String(row.v ?? "");
+        const m = raw.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})(.*)$/s);
+        if (!m) continue;
+        const next = `${m[1]}-${m[2].padStart(2, "0")}-${m[3].padStart(2, "0")}${m[4]}`;
+        if (next === raw) continue;
+        try {
+          const res = await a.run(`UPDATE "${t.name}" SET "${c.name}"=? WHERE "${c.name}"=?`, [next, raw]);
+          changed += Number(res.changes || 0);
+        } catch { failed = true; /* یک ستون خراب کل اصلاح را متوقف نکند */ }
+      }
+    }
+  }
+  if (!failed) {
+    try {
+      await a.run(`INSERT OR REPLACE INTO ${META_TABLE} (k,v) VALUES (?,?)`, [key, "1"]);
+    } catch { /* noop */ }
+  }
+  if (changed) await a.persist();
+  return changed;
+}
+
+/** اجرای دوبارهٔ یکدست‌سازی تاریخ‌ها پس از وارد‌سازی بکاپ. */
+export async function normalizeImportedDates(): Promise<number> {
+  if (!adapter) return 0;
+  return normalizeDateColumns(adapter, true);
 }
 
 /** اگر بکاپ Mastersoft ستون تازه‌ای داشت، بدون از دست دادن داده اضافه می‌شود */
