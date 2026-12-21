@@ -23,4 +23,19 @@ describe("جدول آمد/رفت روزنامچه", () => {
     expect((html.match(/>100</g) || []).length).toBeGreaterThan(0);
     expect((html.match(/>6,500</g) || []).length).toBeGreaterThan(0);
   });
+
+  it("ردیف کمیشن چسبیده به حواله حتی با صفحه‌بندی یک‌ردیفی جدا نمی‌شود", () => {
+    const parent = row("p", "USD", 500);
+    const child = { ...row("c", "AFN", 2), attached: true, parentKey: "p" };
+    const html = renderToStaticMarkup(
+      <CashTable kind="in" rows={[parent, child]}
+        currencyCols={[{ uid: "USD", name: "دالر", symbol: "$" }, { uid: "AFN", name: "افغانی", symbol: "؋" }]}
+        activeCcy="all" onLedger={() => {}} resetKey="all" pageSize={1} onPageSize={() => {}}
+        onEdit={() => {}} onDelete={() => {}} />
+    );
+    expect(html).toContain("roz-cash-parent");
+    expect(html).toContain("roz-cash-child");
+    expect((html.match(/>500</g) || []).length).toBeGreaterThan(0);
+    expect((html.match(/>2</g) || []).length).toBeGreaterThan(0);
+  });
 });

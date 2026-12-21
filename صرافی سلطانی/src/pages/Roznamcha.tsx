@@ -7,13 +7,14 @@ import { useApp } from "../state/app";
 import { t } from "../i18n/runtime";
 import { useAsync, useTablePageSize } from "../lib/hooks";
 import { all } from "../db/database";
-import { receivedCashHawalas } from "../db/queries";
+import { isRecHawalaPassedToCustomer, receivedCashHawalas } from "../db/queries";
 import { Confirm, DatePicker, DateText, Empty, ErrorBox, Loading, PageHead, Pagination, SearchInput, useToast } from "../components/ui";
 import { fmt, num } from "../lib/format";
 import { todaySql } from "../db/util";
 import { deleteByUid } from "../db/accounting";
 import { addDays, formatCalendarTime, monthRange, toJalaliLong } from "../lib/jalali";
 import { getPrefs, isCurrencyHidden, savePrefs, type RoznamchaFilter } from "../lib/prefs";
+import { sentCashCommission } from "../lib/hawala";
 
 type View = "cash" | "ledger" | "daily";
 type ModuleKind = "journal" | "sent" | "received" | "exchange" | "expense" | "cheque";
@@ -29,6 +30,9 @@ interface Entry {
 interface CashRow {
   key: string; date: string; time: string; module: string; kind: ModuleKind; uid: string;
   description: string; ccy: string; inAmount: number; outAmount: number; user: string; raw: any;
+  /** ردیف کمیشن که به سطر حوالهٔ بالایی چسبیده است */
+  attached?: boolean;
+  parentKey?: string;
 }
 
 const CASH_MODULE: Record<ModuleKind, string> = {
@@ -140,6 +144,8 @@ export default function Roznamcha() {
       });
     }
     for (const h of rec) {
+      // حوالهٔ دریافتی که به حساب مشتری پاس شده، مثل انتقال است و در روزنامچه نمی‌آید.
+      if (isRecHawalaPassedToCustomer(h, company.uid)) continue;
       entries.push({
         key: "r" + h.uid, date: h.rec_hawala_date || h.status_date, time: h.sorting_date_time, module: "دریافتی",
         kind: "received", description: `حواله ${h.rec_hawala_num} — ${h.sender_name || ""} به ${h.reciever_name || ""}`,
@@ -208,15 +214,17 @@ export default function Roznamcha() {
         if (!c || (!i && !o)) return;
         effects.push({ date, ccy: c, inAmount: i, outAmount: o });
       };
-      const addRow = (kind: "in" | "out", date: string, time: string, module: string, description: string, ccy: any, amount: any, user: any, sourceKind: ModuleKind, sourceUid: string) => {
+      const addRow = (kind: "in" | "out", date: string, time: string, module: string, description: string, ccy: any, amount: any, user: any, sourceKind: ModuleKind, sourceUid: string, opts: { attached?: boolean; parentKey?: string } = {}) => {
         const c = String(ccy || ""), a = num(amount);
-        if (!c || a <= 0) return;
+        const key = `${module}-${sourceUid}-${date}-${time}-${cashFlows.length}`;
+        if (!c || a <= 0) return key;
         cashFlows.push({
-          key: `${module}-${sourceUid}-${date}-${time}-${cashFlows.length}`,
+          key,
           date, time, module, kind: sourceKind, uid: sourceUid, description: description.trim(), ccy: c,
           inAmount: kind === "in" ? a : 0, outAmount: kind === "out" ? a : 0,
-          user: String(user || ""), raw: null,
+          user: String(user || ""), raw: null, attached: opts.attached, parentKey: opts.parentKey,
         });
+        return key;
       };
 
       for (const j of allJournals) {
@@ -266,7 +274,13 @@ export default function Roznamcha() {
         const tm = String(h.sorting_date_time || h.created_at || "");
         const desc = `حواله ارسالی نقد #${h.hawala_num || ""} ${h.sender_name || ""} → ${h.reciever_name || ""} ${h.description || ""}`.trim();
         addEffect(d, h.send_currency, h.send_amount, 0);
-        addRow("in", d, tm, "حوالهٔ ارسالی", desc, h.send_currency, h.send_amount, h.user_name, "sent", h.uid);
+        const mainKey = addRow("in", d, tm, "حوالهٔ ارسالی", desc, h.send_currency, h.send_amount, h.user_name, "sent", h.uid);
+        // کمیشن رسیدِ حوالهٔ نقدی، مثل Mastersoft، ردیف جداگانه و چسبیده به همان حواله است.
+        const com = sentCashCommission(h);
+        if (com) {
+          addEffect(d, com.ccy, com.amount, 0);
+          addRow("in", d, tm, "", com.description, com.ccy, com.amount, h.user_name, "sent", h.uid, { attached: true, parentKey: mainKey });
+        }
       }
 
       for (const h of allRec) {
@@ -637,9 +651,32 @@ export function CashTable({ kind, rows, currencyCols, activeCcy, onLedger, reset
   onEdit: (r: CashRow) => void; onDelete: (r: CashRow) => void;
 }) {
   const [page, setPage] = useState(1);
-  const pages = Math.max(1, Math.ceil(rows.length / pageSize));
+  // سطر حواله و سطر کمیشنِ چسبیده به آن هرگز بین دو صفحه جدا نمی‌شوند.
+  const groups = useMemo(() => {
+    const out: CashRow[][] = [];
+    for (const r of rows) {
+      const last = out[out.length - 1];
+      if (r.attached && r.parentKey && last?.some((x) => x.key === r.parentKey)) { last.push(r); continue; }
+      out.push([r]);
+    }
+    return out;
+  }, [rows]);
+  const pageGroups = useMemo(() => {
+    const out: CashRow[][] = [];
+    let cur: CashRow[] = [];
+    for (const g of groups) {
+      if (cur.length && cur.length + g.length > pageSize) { out.push(cur); cur = []; }
+      cur.push(...g);
+    }
+    if (cur.length) out.push(cur);
+    if (!out.length) out.push([]);
+    return out;
+  }, [groups, pageSize]);
+  const pages = Math.max(1, pageGroups.length);
   const current = Math.min(page, pages);
-  const visible = rows.slice((current - 1) * pageSize, current * pageSize);
+  const visible = pageGroups[current - 1] || [];
+  const rowNo = useMemo(() => new Map(rows.map((r, i) => [r.key, i + 1])), [rows]);
+  const parentKeys = useMemo(() => new Set(rows.filter((r) => r.attached && r.parentKey).map((r) => r.parentKey!)), [rows]);
   useEffect(() => { setPage(1); }, [rows.length, pageSize, resetKey]);
   const amountOf = (r: CashRow) => kind === "in" ? r.inAmount : r.outAmount;
   const totals = useMemo(() => {
@@ -649,7 +686,7 @@ export function CashTable({ kind, rows, currencyCols, activeCcy, onLedger, reset
   }, [rows, kind]);
   const isIn = kind === "in";
   const colCount = 3 + currencyCols.length + 2;
-  const minWidth = 26 + 72 + 170 + currencyCols.length * 82 + 64 + 84;
+  const minWidth = 26 + 112 + 170 + currencyCols.length * 82 + 64 + 84;
   return (
     <div className={`card roz-panel ${kind}`}>
       <div className="card-head">
@@ -663,7 +700,7 @@ export function CashTable({ kind, rows, currencyCols, activeCcy, onLedger, reset
         <table className="tbl roz-cash-tbl" style={{ minWidth }}>
           <colgroup>
             <col style={{ width: 26 }} />
-            <col style={{ width: 72 }} />
+            <col style={{ width: 112 }} />
             <col />
             {currencyCols.map((c: any) => <col key={c.uid} style={{ width: 82 }} />)}
             <col style={{ width: 64 }} />
@@ -686,14 +723,17 @@ export function CashTable({ kind, rows, currencyCols, activeCcy, onLedger, reset
           </thead>
           <tbody>
             {visible.map((r, i) => (
-              <tr key={r.key}>
-                <td style={{ fontSize: 10, color: "var(--muted-2)" }}>{(current - 1) * pageSize + i + 1}</td>
-                <td style={{ whiteSpace: "nowrap" }}>
+              <tr key={r.key} className={r.attached ? "roz-cash-child" : parentKeys.has(r.key) ? "roz-cash-parent" : undefined}>
+                <td style={{ fontSize: 10, color: "var(--muted-2)" }}>{rowNo.get(r.key) ?? i + 1}</td>
+                <td className="roz-cash-when">
                   <DateText value={r.date} />
                   <small className="roz-row-time">{formatCalendarTime(r.time)}</small>
                 </td>
                 <td className="roz-cash-detail" style={{ fontSize: 11 }} title={r.description || r.module || "قید نقدی"}>
-                  <b style={{ fontWeight: 600 }}>{r.description || r.module || "قید نقدی"}</b>
+                  <b style={{ fontWeight: 600 }}>
+                    {r.attached && <span className="roz-cash-child-mark" aria-hidden="true">↳</span>}
+                    {r.description || r.module || "قید نقدی"}
+                  </b>
                   {r.module && <small className="roz-row-module">{r.module}</small>}
                 </td>
                 {currencyCols.map((c: any) => {
@@ -706,11 +746,13 @@ export function CashTable({ kind, rows, currencyCols, activeCcy, onLedger, reset
                 })}
                 <td style={{ fontSize: 9.5, color: "var(--muted-2)", overflow: "hidden", textOverflow: "ellipsis" }} title={r.user || ""}>{r.user || "—"}</td>
                 <td>
-                  <div className="roz-cash-actions">
-                    <button type="button" className="act act-view" title="دفتر حساب شرکت" onClick={onLedger}><BookOpen size={12} /></button>
-                    <button type="button" className="act act-view" title="ویرایش همین قید" onClick={() => onEdit(r)}><Pencil size={12} /></button>
-                    <button type="button" className="act danger" title="حذف همین قید" onClick={() => onDelete(r)}><Trash2 size={12} /></button>
-                  </div>
+                  {!r.attached && (
+                    <div className="roz-cash-actions">
+                      <button type="button" className="act act-view" title="دفتر حساب شرکت" onClick={onLedger}><BookOpen size={12} /></button>
+                      <button type="button" className="act act-view" title="ویرایش همین قید" onClick={() => onEdit(r)}><Pencil size={12} /></button>
+                      <button type="button" className="act danger" title="حذف همین قید" onClick={() => onDelete(r)}><Trash2 size={12} /></button>
+                    </div>
+                  )}
                 </td>
               </tr>
             ))}

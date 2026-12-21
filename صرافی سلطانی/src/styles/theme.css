@@ -1996,6 +1996,12 @@ table.tbl.roz-cash-tbl td.roz-cash-amt { white-space: nowrap; text-align: end; p
 table.tbl.roz-cash-tbl td { padding-top: 7px; padding-bottom: 7px; vertical-align: middle; }
 table.tbl.roz-cash-tbl tfoot td { background: var(--paper-2); border-top: 1px solid var(--line); }
 .roz-row-time { display: block; font-size: 8.5px; color: var(--muted-2); margin-top: 1px; font-variant-numeric: tabular-nums; }
+.roz-cash-tbl .roz-cash-when { white-space: nowrap; }
+.roz-cash-tbl .roz-cash-when .roz-row-time { display: inline; margin: 0; margin-inline-start: 5px; }
+.roz-cash-tbl tr.roz-cash-parent > td { border-bottom-color: transparent; }
+.roz-cash-tbl tr.roz-cash-child > td { background: var(--paper-2); border-top: 0; }
+.roz-cash-tbl tr.roz-cash-child td.roz-cash-detail { padding-inline-start: 18px; }
+.roz-cash-child-mark { color: var(--muted-2); font-weight: 800; margin-inline-end: 5px; }
 .roz-row-module { display: block; font-size: 8.5px; color: var(--muted-2); margin-top: 1px; }
 .roz-cash-tbl .pos { color: var(--green); }
 .roz-cash-tbl .neg { color: var(--red); }

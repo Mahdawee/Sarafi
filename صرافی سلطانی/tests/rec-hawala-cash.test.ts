@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import initSqlJs from "sql.js";
 import { installAdapter, run, type RunResult, type SqlAdapter, type SqlValue } from "../src/db/database";
-import { receivedCashHawalas } from "../src/db/queries";
+import { isRecHawalaPassedToCustomer, receivedCashHawalas } from "../src/db/queries";
 
 class NodeAdapter implements SqlAdapter {
   readonly kind = "browser" as const;
@@ -37,7 +37,7 @@ const insert = (uid: string, status: string, type: string, to: string | null, ca
        VALUES (?,?,?,?,?,?,?,?,?,?)`, [uid, status, cancelled, type, to, statusDate, recDate, "USD", "100", 1]);
 
 describe("حوالهٔ دریافتی نقد در روزنامچه", () => {
-  it("اجراشدهٔ نقدی با مقصد خالی و مقصد شرکت هر دو می‌آیند؛ اجرای ازحساب و نااجرا نمی‌آیند", async () => {
+  it("اجراشدهٔ نقدی با مقصد خالی/شرکت می‌آید؛ اجرا به حساب مشتری، ازحساب و نااجرا نمی‌آید", async () => {
     await fresh();
     await insert("CASH-NULL", "passed", "rec_hawala_without_account", null);
     await insert("CASH-COMPANY", "passed", "rec_hawala_without_account", "COMP");
@@ -47,6 +47,7 @@ describe("حوالهٔ دریافتی نقد در روزنامچه", () => {
     await insert("TYPE-EMPTY-CUSTOMER", "passed", "", "CUST");
     await insert("CASH-PENDING", "pending", "rec_hawala_without_account", null);
     await insert("CASH-CANCELLED", "passed", "rec_hawala_without_account", null, "yes");
+    await insert("CASH-CUSTOMER", "passed", "rec_hawala_without_account", "CUST");
     await insert("CASH-OTHER-DAY", "passed", "rec_hawala_without_account", null, "no", "2026-07-21", "2026-07-21");
 
     const all = await receivedCashHawalas("COMP");
@@ -54,5 +55,9 @@ describe("حوالهٔ دریافتی نقد در روزنامچه", () => {
 
     const day = await receivedCashHawalas("COMP", "2026-07-20");
     expect(day.map((r: any) => r.uid).sort()).toEqual(["ACCOUNT-COMPANY", "ACCOUNT-NULL", "CASH-COMPANY", "CASH-NULL"]);
+    expect(isRecHawalaPassedToCustomer({ status: "passed", to_account: "CUST" }, "COMP")).toBe(true);
+    expect(isRecHawalaPassedToCustomer({ status: "done", to_account: "COMP" }, "COMP")).toBe(false);
+    expect(isRecHawalaPassedToCustomer({ status: "passed", to_account: "" }, "COMP")).toBe(false);
+    expect(isRecHawalaPassedToCustomer({ status: "pending", to_account: "CUST" }, "COMP")).toBe(false);
   }, 60000);
 });

@@ -321,23 +321,28 @@ export async function moduleTotals(from?: string, to?: string) {
  * در Mastersoft نوع «نقده» با `rec_hawala_without_account` ذخیره می‌شود و
  * ردیف‌های قدیمیِ اجراشده اغلب `to_account` خالی دارند؛ فیلتر قدیمی
  * `to_account = حساب شرکت` همین ردیف‌ها را از روزنامچه حذف می‌کرد.
- * اجرای «ازحساب» به حساب مشتری هیچ اثر نقدی ندارد و باید بیرون بماند.
+ * هر حواله‌ای که اجرایش به حساب مشتری (غیر شرکت) پاس شود، نقد نیست و
+ * مثل انتقال باید بیرون بماند.
  */
 export async function receivedCashHawalas(companyUid: string, end?: string): Promise<any[]> {
   const params: any[] = [companyUid];
   let sql = `SELECT * FROM recieved_hawala
              WHERE status IN ('done','passed')
                AND COALESCE(cancelled,'no')<>'yes'
-               AND (
-                 to_account=?
-                 OR COALESCE(to_account,'')=''
-                 OR LOWER(COALESCE(rec_hawala_type,''))='rec_hawala_without_account'
-                 OR LOWER(COALESCE(rec_hawala_type,'')) LIKE '%cash%'
-               )`;
+               AND (to_account=? OR COALESCE(to_account,'')='')`;
   if (end) {
     sql += ` AND date(COALESCE(NULLIF(status_date,''), rec_hawala_date)) <= ?`;
     params.push(end);
   }
   sql += ` ORDER BY COALESCE(NULLIF(status_date,''), rec_hawala_date), id`;
   return all<any>(sql, params);
+}
+
+/** آیا این حوالهٔ دریافتی، اجراشده و به حساب یک مشتری (غیر شرکت) پاس شده است؟ */
+export function isRecHawalaPassedToCustomer(h: any, companyUid: string): boolean {
+  const status = String(h?.status || "").toLowerCase();
+  if (status !== "done" && status !== "passed") return false;
+  if (String(h?.cancelled || "no").toLowerCase() === "yes") return false;
+  const to = String(h?.to_account || "");
+  return !!to && to !== String(companyUid || "");
 }
