@@ -1626,8 +1626,12 @@ html[data-theme="contrast-legacy"] .drop-empty { color: var(--muted-2); }
 /* Date picker + calendar settings                                    */
 /* ------------------------------------------------------------------ */
 .date-wrap { position: relative; min-width: 0; width: 100%; }
-.date-wrap .date-input { width: 100%; cursor: pointer; padding-inline-end: 30px; }
-.date-chev { position: absolute; inset-inline-end: 9px; top: 50%; transform: translateY(-50%); color: var(--muted-2); pointer-events: none; }
+/* فاصلهٔ آیکن باید فیزیکی باشد، نه منطقی: بعضی فیلدهای تاریخ داخل فرم‌ها
+   کلاس ltr می‌گیرند و padding-inline-end آن‌ها به سمت مخالف آیکن می‌رفت. */
+.date-wrap .date-input { width: 100%; cursor: pointer; padding-left: 32px; padding-right: 12px; }
+.date-chev { position: absolute; left: 9px; right: auto; top: 50%; transform: translateY(-50%); color: var(--muted-2); pointer-events: none; }
+html[dir="ltr"] .date-wrap .date-input { padding-left: 12px; padding-right: 32px; }
+html[dir="ltr"] .date-chev { left: auto; right: 9px; }
 .date-panel {
   position: fixed; z-index: 165; width: 306px; padding: 11px;
   background: var(--card); border: 1px solid var(--line); border-radius: 16px;
