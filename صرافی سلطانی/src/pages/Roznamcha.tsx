@@ -16,7 +16,7 @@ import { addDays, formatCalendarTime, monthRange, toJalaliLong } from "../lib/ja
 import { getPrefs, isCurrencyHidden, savePrefs, type RoznamchaFilter } from "../lib/prefs";
 
 type View = "cash" | "ledger" | "daily";
-type ModuleKind = "journal" | "sent" | "received" | "exchange" | "transfer" | "expense" | "cheque";
+type ModuleKind = "journal" | "sent" | "received" | "exchange" | "expense" | "cheque";
 type Scope = "day" | "month" | "all";
 
 interface Entry {
@@ -33,11 +33,11 @@ interface CashRow {
 
 const CASH_MODULE: Record<ModuleKind, string> = {
   journal: "Journal", sent: "Sent Hawala", received: "Rec Hawala", exchange: "Exchange",
-  transfer: "Transaction", expense: "Expense", cheque: "Cheque",
+  expense: "Expense", cheque: "Cheque",
 };
 const CASH_EDIT_ROUTE: Record<ModuleKind, string> = {
   journal: "/journal", sent: "/sent", received: "/received", exchange: "/exchange",
-  transfer: "/transactions", expense: "/expenses", cheque: "/cheques",
+  expense: "/expenses", cheque: "/cheques",
 };
 
 const MODULE_LABEL: Record<ModuleKind, string> = {
@@ -45,14 +45,13 @@ const MODULE_LABEL: Record<ModuleKind, string> = {
   sent: "حوالهٔ ارسالی",
   received: "حوالهٔ دریافتی",
   exchange: "تبادله",
-  transfer: "انتقال",
   expense: "مصرف",
   cheque: "چک",
 };
 
 function moduleChip(kind: ModuleKind) {
   return kind === "journal" ? "blue" : kind === "sent" ? "violet" : kind === "received" ? "green"
-    : kind === "exchange" ? "gold" : kind === "expense" ? "red" : kind === "transfer" ? "amber" : "gray";
+    : kind === "exchange" ? "gold" : kind === "expense" ? "red" : "gray";
 }
 
 function viewFromParam(v: string | null): View {
@@ -106,12 +105,11 @@ export default function Roznamcha() {
     const dParams = scoped ? [start, end] : [];
     const w = (col: string) => scoped ? `${col} BETWEEN ? AND ?` : "1=1";
 
-    const [journals, sent, rec, ex, tx, exp, cheques] = await Promise.all([
+    const [journals, sent, rec, ex, exp, cheques] = await Promise.all([
       all<any>(`SELECT * FROM journal WHERE ${w("journal_date")} ORDER BY sorting_date_time, id`, dParams),
       all<any>(`SELECT * FROM sent_hawala WHERE ${w("hawala_date")} AND COALESCE(status,'passed')<>'cancelled' ORDER BY sorting_date_time, id`, dParams),
       all<any>(`SELECT * FROM recieved_hawala WHERE (${w("rec_hawala_date")} OR ${w("status_date")}) AND COALESCE(cancelled,'no')<>'yes' ORDER BY sorting_date_time, id`, scoped ? [...dParams, ...dParams] : []),
       all<any>(`SELECT * FROM exchange WHERE ${w("exchange_date")} ORDER BY sorting_date_time, id`, dParams),
-      all<any>(`SELECT * FROM transactions WHERE ${w("transaction_date")} AND COALESCE(status,'pending')<>'cancelled' ORDER BY sorting_date_time, id`, dParams),
       all<any>(`SELECT * FROM expenses WHERE ${w("expense_date")} ORDER BY sorting_date_time, id`, dParams),
       all<any>(`SELECT * FROM cheques WHERE ${w("cheque_date")} AND COALESCE(status,'pending')<>'cancelled' ORDER BY sorting_date_time, id`, dParams),
     ]);
@@ -161,18 +159,6 @@ export default function Roznamcha() {
         user: e.user_name || "", cash: e.exchange_type === "cash_exchange" || isCompany(e.purchase_account) || isCompany(e.sale_account), raw: e,
       });
     }
-    for (const row of tx) {
-      entries.push({
-        key: "t" + row.uid, date: row.transaction_date, time: row.sorting_date_time, module: "انتقال",
-        kind: "transfer", description: row.description || `انتقال نمبر ${row.transaction_num || ""}`,
-        debitAccount: row.transaction_from_account_name || "", creditAccount: row.transaction_to_account_name || "",
-        debitCcy: row.transaction_currency,
-        debitAmount: num(row.transaction_debit_amount) || num(row.transaction_amount) + num(row.transaction_from_commission),
-        creditCcy: row.transaction_currency,
-        creditAmount: num(row.transaction_credit_amount) || num(row.transaction_amount) + num(row.transaction_to_commission),
-        user: row.user_name || "", cash: isCompany(row.transaction_from_account) || isCompany(row.transaction_to_account), raw: row,
-      });
-    }
     for (const e of exp) {
       const ccy = e.expense_type === "exchange_expense" && e.expense_currency_2 ? e.expense_currency_2 : e.expense_currency_1;
       const amt = e.expense_type === "exchange_expense" && e.expense_amount_2 ? num(e.expense_amount_2) : num(e.expense_amount_1);
@@ -208,13 +194,12 @@ export default function Roznamcha() {
     let prior: Array<{ currency: string; net: number }> = [];
     if (company.uid) {
       const endCond = (col: string) => scoped ? `date(${col}) <= ?` : "1=1";
-      const [allJournals, allExchanges, allSent, allRec, allExpenses, allTransfers, allCheques] = await Promise.all([
+      const [allJournals, allExchanges, allSent, allRec, allExpenses, allCheques] = await Promise.all([
         all<any>(`SELECT * FROM journal WHERE ${endCond("journal_date")} ORDER BY journal_date, id`, scoped ? [end] : []),
         all<any>(`SELECT * FROM exchange WHERE ${endCond("exchange_date")} AND exchange_type='cash_exchange' ORDER BY exchange_date, id`, scoped ? [end] : []),
         all<any>(`SELECT * FROM sent_hawala WHERE ${endCond("hawala_date")} AND hawala_type='sent_hawala_cash' AND COALESCE(status,'passed')<>'cancelled' ORDER BY hawala_date, id`, scoped ? [end] : []),
         receivedCashHawalas(company.uid, scoped ? end : undefined),
         all<any>(`SELECT * FROM expenses WHERE ${endCond("expense_date")} ORDER BY expense_date, id`, scoped ? [end] : []),
-        all<any>(`SELECT * FROM transactions WHERE ${endCond("transaction_date")} AND COALESCE(status,'pending')<>'cancelled' ORDER BY transaction_date, id`, scoped ? [end] : []),
         all<any>(`SELECT * FROM cheques WHERE ${endCond("cheque_date")} AND status='passed' ORDER BY cheque_date, id`, scoped ? [end] : []),
       ]);
 
@@ -307,27 +292,8 @@ export default function Roznamcha() {
         }
       }
 
-      // انتقالات و چک‌های پاس‌شده هم اگر یک طرفشان حساب شرکت باشد روی صندوق اثر دارند.
-      for (const t of allTransfers) {
-        const d = String(t.transaction_date || "").slice(0, 10);
-        const tm = String(t.sorting_date_time || t.created_at || "");
-        const fromCompany = isCompany(t.transaction_from_account) || isCompany(t.transaction_debit_account);
-        const toCompany = isCompany(t.transaction_to_account) || isCompany(t.transaction_credit_account);
-        if (fromCompany === toCompany) continue; // هر دو شرکت = جابه‌جایی داخلی؛ هیچ‌کدام = نقدی نیست
-        const desc = `انتقال #${t.transaction_num || ""} ${t.transaction_from_account_name || ""} → ${t.transaction_to_account_name || ""} ${t.description || ""}`.trim();
-        if (fromCompany) {
-          const ccy = t.transaction_debit_currency || t.transaction_currency;
-          const amt = num(t.transaction_debit_amount) || (num(t.transaction_amount) + num(t.transaction_from_commission));
-          addEffect(d, ccy, 0, amt);
-          addRow("out", d, tm, "انتقال", desc, ccy, amt, t.user_name, "transfer", t.uid);
-        } else {
-          const ccy = t.transaction_credit_currency || t.transaction_currency;
-          const amt = num(t.transaction_credit_amount) || (num(t.transaction_amount) + num(t.transaction_to_commission));
-          addEffect(d, ccy, amt, 0);
-          addRow("in", d, tm, "انتقال", desc, ccy, amt, t.user_name, "transfer", t.uid);
-        }
-      }
-
+      // انتقالات (transactions) عمداً در روزنامچه نیستند: انتقال بین دو حساب است،
+      // حتی اگر یک طرفش حساب شرکت باشد، عملیهٔ نقدی و اثر کیش ندارد.
       for (const q of allCheques) {
         const d = String(q.cheque_date || "").slice(0, 10);
         const tm = String(q.sorting_date_time || q.created_at || "");
@@ -657,16 +623,16 @@ function CashBook({
         ))}
       </div>
 
-      <div className="roz-cash-split">
-        <CashTable kind="in" rows={cashIn} currencyCols={currencyCols} onLedger={onLedger} resetKey={cashCcy} pageSize={pageSize} onPageSize={onPageSize} onEdit={onEdit} onDelete={onDelete} />
-        <CashTable kind="out" rows={cashOut} currencyCols={currencyCols} onLedger={onLedger} resetKey={cashCcy} pageSize={pageSize} onPageSize={onPageSize} onEdit={onEdit} onDelete={onDelete} />
+      <div className={`roz-cash-split${currencyCols.length > 3 ? " stack" : ""}`}>
+        <CashTable kind="in" rows={cashIn} currencyCols={currencyCols} activeCcy={cashCcy} onLedger={onLedger} resetKey={cashCcy} pageSize={pageSize} onPageSize={onPageSize} onEdit={onEdit} onDelete={onDelete} />
+        <CashTable kind="out" rows={cashOut} currencyCols={currencyCols} activeCcy={cashCcy} onLedger={onLedger} resetKey={cashCcy} pageSize={pageSize} onPageSize={onPageSize} onEdit={onEdit} onDelete={onDelete} />
       </div>
     </div>
   );
 }
 
-function CashTable({ kind, rows, currencyCols, onLedger, resetKey, pageSize, onPageSize, onEdit, onDelete }: {
-  kind: "in" | "out"; rows: CashRow[]; currencyCols: any[]; onLedger: () => void; resetKey: string;
+export function CashTable({ kind, rows, currencyCols, activeCcy, onLedger, resetKey, pageSize, onPageSize, onEdit, onDelete }: {
+  kind: "in" | "out"; rows: CashRow[]; currencyCols: any[]; activeCcy: string; onLedger: () => void; resetKey: string;
   pageSize: number; onPageSize: (n: number) => void;
   onEdit: (r: CashRow) => void; onDelete: (r: CashRow) => void;
 }) {
@@ -676,13 +642,14 @@ function CashTable({ kind, rows, currencyCols, onLedger, resetKey, pageSize, onP
   const visible = rows.slice((current - 1) * pageSize, current * pageSize);
   useEffect(() => { setPage(1); }, [rows.length, pageSize, resetKey]);
   const amountOf = (r: CashRow) => kind === "in" ? r.inAmount : r.outAmount;
-  const ccyOf = (uid: string) => currencyCols.find((c: any) => String(c.uid) === String(uid));
   const totals = useMemo(() => {
     const m = new Map<string, number>();
     for (const r of rows) m.set(String(r.ccy), (m.get(String(r.ccy)) || 0) + amountOf(r));
-    return [...m.entries()];
+    return m;
   }, [rows, kind]);
   const isIn = kind === "in";
+  const colCount = 3 + currencyCols.length + 2;
+  const minWidth = 26 + 72 + 170 + currencyCols.length * 82 + 64 + 84;
   return (
     <div className={`card roz-panel ${kind}`}>
       <div className="card-head">
@@ -693,16 +660,28 @@ function CashTable({ kind, rows, currencyCols, onLedger, resetKey, pageSize, onP
         <span className={`chip ${isIn ? "green" : "red"}`}>{rows.length.toLocaleString("fa-AF")} قید</span>
       </div>
       <div className="table-wrap roz-cash-table-wrap">
-        <table className="tbl roz-cash-tbl">
+        <table className="tbl roz-cash-tbl" style={{ minWidth }}>
+          <colgroup>
+            <col style={{ width: 26 }} />
+            <col style={{ width: 72 }} />
+            <col />
+            {currencyCols.map((c: any) => <col key={c.uid} style={{ width: 82 }} />)}
+            <col style={{ width: 64 }} />
+            <col style={{ width: 84 }} />
+          </colgroup>
           <thead>
             <tr>
-              <th style={{ width: 26 }}>#</th>
-              <th style={{ width: 72 }}>تاریخ</th>
+              <th>#</th>
+              <th>تاریخ</th>
               <th>تفصیلات</th>
-              <th className="ltr" style={{ width: 84 }}>مبلغ</th>
-              <th style={{ width: 52 }}>ارز</th>
-              <th style={{ width: 64 }}>توسط</th>
-              <th style={{ width: 90 }}>عملیات</th>
+              {currencyCols.map((c: any) => (
+                <th key={c.uid} className={`roz-ccy-col${String(activeCcy) === String(c.uid) ? " active" : ""}`} title={c.name}>
+                  <span>{c.symbol || c.name}</span>
+                  {c.symbol && c.name && c.symbol !== c.name ? <small>{c.name}</small> : null}
+                </th>
+              ))}
+              <th>توسط</th>
+              <th>عملیات</th>
             </tr>
           </thead>
           <tbody>
@@ -717,10 +696,14 @@ function CashTable({ kind, rows, currencyCols, onLedger, resetKey, pageSize, onP
                   <b style={{ fontWeight: 600 }}>{r.description || r.module || "قید نقدی"}</b>
                   {r.module && <small className="roz-row-module">{r.module}</small>}
                 </td>
-                <td className="ltr money" style={{ fontSize: 11, whiteSpace: "nowrap" }}>
-                  <b className={isIn ? "pos" : "neg"}>{fmt(amountOf(r))}</b>
-                </td>
-                <td style={{ fontSize: 9.5, color: "var(--muted-2)", whiteSpace: "nowrap" }}>{ccyOf(r.ccy)?.symbol || ccyOf(r.ccy)?.name || "—"}</td>
+                {currencyCols.map((c: any) => {
+                  const match = String(c.uid) === String(r.ccy);
+                  return (
+                    <td key={c.uid} className="ltr money roz-cash-amt">
+                      {match ? <b className={isIn ? "pos" : "neg"}>{fmt(amountOf(r))}</b> : null}
+                    </td>
+                  );
+                })}
                 <td style={{ fontSize: 9.5, color: "var(--muted-2)", overflow: "hidden", textOverflow: "ellipsis" }} title={r.user || ""}>{r.user || "—"}</td>
                 <td>
                   <div className="roz-cash-actions">
@@ -732,19 +715,20 @@ function CashTable({ kind, rows, currencyCols, onLedger, resetKey, pageSize, onP
               </tr>
             ))}
             {!visible.length && (
-              <tr><td colSpan={7}><div className="roz-cash-empty">{isIn ? "آمدی ثبت نشده است" : "رفتی ثبت نشده است"}</div></td></tr>
+              <tr><td colSpan={colCount}><div className="roz-cash-empty">{isIn ? "آمدی ثبت نشده است" : "رفتی ثبت نشده است"}</div></td></tr>
             )}
           </tbody>
           <tfoot>
             <tr className={isIn ? "tot-in" : "tot-out"}>
               <td colSpan={3} style={{ fontWeight: 900 }}>جمع</td>
-              <td colSpan={2} className="ltr" style={{ fontWeight: 900 }}>
-                <div className="roz-cash-totals">
-                  {totals.length ? totals.map(([ccy, v]) => (
-                    <span key={ccy}>{fmt(v)} <small>{ccyOf(ccy)?.symbol || ccyOf(ccy)?.name || ""}</small></span>
-                  )) : <span>۰</span>}
-                </div>
-              </td>
+              {currencyCols.map((c: any) => {
+                const v = totals.get(String(c.uid)) || 0;
+                return (
+                  <td key={c.uid} className="ltr money roz-cash-amt" style={{ fontWeight: 900 }}>
+                    {v ? fmt(v) : <span className="roz-cash-na">—</span>}
+                  </td>
+                );
+              })}
               <td colSpan={2} />
             </tr>
           </tfoot>
