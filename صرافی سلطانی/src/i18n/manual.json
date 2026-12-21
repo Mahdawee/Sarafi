@@ -5559,5 +5559,69 @@
 "فیلترها، جستجو، شمارهٔ صفحه و تب‌های هر صفحه برای همین نشست نگه داشته می‌شوند تا با برگشت به صفحه، همان‌جا ادامه دهید.": {
 "en": "Filters, search, page number and tabs of each page are kept for this session so you can continue where you left off.",
 "ps": "د هرې پاڼې فلټرونه، لټون، د پاڼې شمېره او ټبونه دې ناستې لپاره ساتل کېږي څو چې بېرته پاڼې ته راشئ، له هماغه ځایه دوام وکړئ."
+},
+"موجودی تا دیروز": {
+"en": "Balance up to yesterday",
+"ps": "تر دې پرون پورې موجودي"
+},
+"موجودی تا امروز": {
+"en": "Balance up to today",
+"ps": "تر نن پورې موجودي"
+},
+"موجودی تا روز قبل": {
+"en": "Balance up to the previous day",
+"ps": "تر تېرې ورځې پورې موجودي"
+},
+"موجودی تا شروع ماه": {
+"en": "Balance at month start",
+"ps": "د میاشتې په پیل کې موجودي"
+},
+"موجودی تا پایان ماه": {
+"en": "Balance at month end",
+"ps": "د میاشتې په پای کې موجودي"
+},
+"موجودی اول دوره": {
+"en": "Opening balance",
+"ps": "د مودې د پیل موجودي"
+},
+"موجودی آخر دوره": {
+"en": "Closing balance",
+"ps": "د مودې د پای موجودي"
+},
+"آمد امروز": {
+"en": "Incoming today",
+"ps": "نن ورځې راغلی"
+},
+"آمد این روز": {
+"en": "Incoming this day",
+"ps": "د دې ورځې راغلی"
+},
+"آمد این ماه": {
+"en": "Incoming this month",
+"ps": "دې میاشتې راغلی"
+},
+"آمد دوره": {
+"en": "Incoming in period",
+"ps": "د مودې راغلی"
+},
+"رفت امروز": {
+"en": "Outgoing today",
+"ps": "نن ورځې تللی"
+},
+"رفت این روز": {
+"en": "Outgoing this day",
+"ps": "د دې ورځې تللی"
+},
+"رفت این ماه": {
+"en": "Outgoing this month",
+"ps": "دې میاشتې تللی"
+},
+"رفت دوره": {
+"en": "Outgoing in period",
+"ps": "د مودې تللی"
+},
+"خالص این بازه": {
+"en": "Net for this range",
+"ps": "د دې مودې خالص"
 }
 }

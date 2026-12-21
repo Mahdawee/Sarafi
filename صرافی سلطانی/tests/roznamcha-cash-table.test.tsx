@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
 import { CashCards, CashTable } from "../src/pages/Roznamcha";
+import { todaySql } from "../src/db/util";
 
 const row = (uid: string, ccy: string, amount: number): any => ({
   key: uid, date: "2026-07-20", time: "2026-07-20 10:00:00", module: "ژورنال", kind: "journal",
@@ -26,16 +27,22 @@ describe("جدول آمد/رفت روزنامچه", () => {
     expect((html.match(/class="roz-cash-op"/g) || []).length).toBe(4);
   });
 
-  it("کارت موجودی فقط سه چیز را نشان می‌دهد: موجودی تا این روز، مجموع آمد و مجموع رفت", () => {
+  it("کارت موجودی، موجودی تا دیروز، آمد/رفت امروز و موجودی تا امروز را نشان می‌دهد", () => {
     const html = renderToStaticMarkup(
-      <CashCards cards={[{ uid: "USD", name: "دالر", symbol: "$", stockClose: 500, in: 100, out: 20 }]} />
+      <CashCards
+        cards={[{ uid: "USD", name: "دالر", symbol: "$", stockOpen: 400, stockClose: 500, in: 100, out: 20, prev: 10 }]}
+        scope="day" date={todaySql()} />
     );
-    expect(html).toContain("موجودی تا این روز");
-    expect(html).toContain("مجموع آمد");
-    expect(html).toContain("مجموع رفت");
+    expect(html).toContain("موجودی تا دیروز");
+    expect(html).toContain("آمد امروز");
+    expect(html).toContain("رفت امروز");
+    expect(html).toContain("موجودی تا امروز");
+    expect(html).toContain("کیش دیروز");
+    expect(html).toContain("خالص این بازه");
+    expect(html).toContain(">400<");
     expect(html).toContain(">500 <small");
+    expect(html).not.toContain("مجموع آمد");
     expect(html).not.toContain("تفاوت");
-    expect(html).not.toContain("قید");
   });
 
   it("آخرین عدد موجودی روزنامه به عدد صحیح گرد می‌شود", () => {
