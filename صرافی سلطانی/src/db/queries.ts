@@ -314,3 +314,25 @@ export async function moduleTotals(from?: string, to?: string) {
   ]);
   return { journal: Number(j ?? 0), sent: Number(s ?? 0), rec: Number(r ?? 0), exchange: Number(e ?? 0), tx: Number(t ?? 0), cheques: Number(c ?? 0), expenses: Number(x ?? 0) };
 }
+
+/**
+ * حواله‌های دریافتیِ اجراشده‌ای که واقعاً از صندوق/کیش نقد خارج شده‌اند.
+ *
+ * در Mastersoft نوع «نقده» با `rec_hawala_without_account` ذخیره می‌شود و
+ * ردیف‌های قدیمیِ اجراشده اغلب `to_account` خالی دارند؛ فیلتر قدیمی
+ * `to_account = حساب شرکت` همین ردیف‌ها را از روزنامچه حذف می‌کرد.
+ * اجرای «ازحساب» به حساب مشتری هیچ اثر نقدی ندارد و باید بیرون بماند.
+ */
+export async function receivedCashHawalas(companyUid: string, end?: string): Promise<any[]> {
+  const params: any[] = [companyUid];
+  let sql = `SELECT * FROM recieved_hawala
+             WHERE status IN ('done','passed')
+               AND COALESCE(cancelled,'no')<>'yes'
+               AND (to_account=? OR LOWER(COALESCE(rec_hawala_type,'')) <> 'rec_hawala_with_account')`;
+  if (end) {
+    sql += ` AND date(COALESCE(NULLIF(status_date,''), rec_hawala_date)) <= ?`;
+    params.push(end);
+  }
+  sql += ` ORDER BY COALESCE(NULLIF(status_date,''), rec_hawala_date), id`;
+  return all<any>(sql, params);
+}

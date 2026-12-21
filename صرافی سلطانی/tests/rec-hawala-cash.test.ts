@@ -1,0 +1,56 @@
+import { describe, expect, it } from "vitest";
+import initSqlJs from "sql.js";
+import { installAdapter, run, type RunResult, type SqlAdapter, type SqlValue } from "../src/db/database";
+import { receivedCashHawalas } from "../src/db/queries";
+
+class NodeAdapter implements SqlAdapter {
+  readonly kind = "browser" as const;
+  constructor(private db: any) {}
+  async all<T = any>(sql: string, params: SqlValue[] = []): Promise<T[]> {
+    const st = this.db.prepare(sql);
+    try { if (params.length) st.bind(params as any[]); const out: T[] = []; while (st.step()) out.push(st.getAsObject() as T); return out; }
+    finally { st.free(); }
+  }
+  async run(sql: string, params: SqlValue[] = []): Promise<RunResult> {
+    if (params.length) { const st = this.db.prepare(sql); try { st.bind(params as any[]); st.step(); } finally { st.free(); } }
+    else this.db.run(sql);
+    const r = this.db.exec("SELECT last_insert_rowid() AS id");
+    return { changes: this.db.getRowsModified(), lastInsertRowid: r.length ? Number(r[0].values[0][0]) : 0 };
+  }
+  async exec(sql: string) { this.db.run(sql); }
+  async begin() { this.db.run("BEGIN"); }
+  async commit() { this.db.run("COMMIT"); }
+  async rollback() { try { this.db.run("ROLLBACK"); } catch { /* noop */ } }
+  async persist() {}
+  async fileBytes() { return this.db.export(); }
+  async close() { this.db.close(); }
+}
+
+async function fresh() {
+  const SQL = await initSqlJs();
+  await installAdapter(new NodeAdapter(new SQL.Database()));
+
+}
+
+const insert = (uid: string, status: string, type: string, to: string | null, cancelled = "no", statusDate = "2026-07-20", recDate = "2026-07-18") =>
+  run(`INSERT INTO recieved_hawala (uid,status,cancelled,rec_hawala_type,to_account,status_date,rec_hawala_date,send_currency,send_amount,rec_hawala_num)
+       VALUES (?,?,?,?,?,?,?,?,?,?)`, [uid, status, cancelled, type, to, statusDate, recDate, "USD", "100", 1]);
+
+describe("حوالهٔ دریافتی نقد در روزنامچه", () => {
+  it("اجراشدهٔ نقدی با مقصد خالی و مقصد شرکت هر دو می‌آیند؛ اجرای ازحساب و نااجرا نمی‌آیند", async () => {
+    await fresh();
+    await insert("CASH-NULL", "passed", "rec_hawala_without_account", null);
+    await insert("CASH-COMPANY", "passed", "rec_hawala_without_account", "COMP");
+    await insert("ACCOUNT-CUSTOMER", "passed", "rec_hawala_with_account", "CUST");
+    await insert("ACCOUNT-COMPANY", "passed", "rec_hawala_with_account", "COMP");
+    await insert("CASH-PENDING", "pending", "rec_hawala_without_account", null);
+    await insert("CASH-CANCELLED", "passed", "rec_hawala_without_account", null, "yes");
+    await insert("CASH-OTHER-DAY", "passed", "rec_hawala_without_account", null, "no", "2026-07-21", "2026-07-21");
+
+    const all = await receivedCashHawalas("COMP");
+    expect(all.map((r: any) => r.uid).sort()).toEqual(["ACCOUNT-COMPANY", "CASH-COMPANY", "CASH-NULL", "CASH-OTHER-DAY"]);
+
+    const day = await receivedCashHawalas("COMP", "2026-07-20");
+    expect(day.map((r: any) => r.uid).sort()).toEqual(["ACCOUNT-COMPANY", "CASH-COMPANY", "CASH-NULL"]);
+  }, 60000);
+});

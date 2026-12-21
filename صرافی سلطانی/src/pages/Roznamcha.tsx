@@ -7,6 +7,7 @@ import { useApp } from "../state/app";
 import { t } from "../i18n/runtime";
 import { useAsync, useTablePageSize } from "../lib/hooks";
 import { all } from "../db/database";
+import { receivedCashHawalas } from "../db/queries";
 import { Confirm, DatePicker, DateText, Empty, ErrorBox, Loading, PageHead, Pagination, SearchInput, useToast } from "../components/ui";
 import { fmt, num } from "../lib/format";
 import { todaySql } from "../db/util";
@@ -147,7 +148,7 @@ export default function Roznamcha() {
         debitAccount: h.from_account_name || "", creditAccount: h.to_account_name || (h.status === "pending" ? t("در انتظار") : ""),
         debitCcy: h.send_currency, debitAmount: num(h.send_amount),
         creditCcy: h.rec_currency, creditAmount: h.status === "pending" ? 0 : num(h.rec_amount),
-        user: h.user_name || "", cash: isCompany(h.to_account) || /cash/i.test(String(h.rec_hawala_type || "")), raw: h,
+        user: h.user_name || "", cash: isCompany(h.to_account) || String(h.rec_hawala_type || "").toLowerCase() === "rec_hawala_without_account" || /cash/i.test(String(h.rec_hawala_type || "")), raw: h,
       });
     }
     for (const e of ex) {
@@ -211,7 +212,7 @@ export default function Roznamcha() {
         all<any>(`SELECT * FROM journal WHERE ${endCond("journal_date")} ORDER BY journal_date, id`, scoped ? [end] : []),
         all<any>(`SELECT * FROM exchange WHERE ${endCond("exchange_date")} AND exchange_type='cash_exchange' ORDER BY exchange_date, id`, scoped ? [end] : []),
         all<any>(`SELECT * FROM sent_hawala WHERE ${endCond("hawala_date")} AND hawala_type='sent_hawala_cash' AND COALESCE(status,'passed')<>'cancelled' ORDER BY hawala_date, id`, scoped ? [end] : []),
-        all<any>(`SELECT * FROM recieved_hawala WHERE date(COALESCE(NULLIF(status_date,''), rec_hawala_date)) <= ? AND status IN ('done','passed') AND COALESCE(cancelled,'no')<>'yes' AND to_account=? ORDER BY rec_hawala_date, id`, scoped ? [end, company.uid] : [end || "9999-12-31", company.uid]),
+        receivedCashHawalas(company.uid, scoped ? end : undefined),
         all<any>(`SELECT * FROM expenses WHERE ${endCond("expense_date")} ORDER BY expense_date, id`, scoped ? [end] : []),
         all<any>(`SELECT * FROM transactions WHERE ${endCond("transaction_date")} AND COALESCE(status,'pending')<>'cancelled' ORDER BY transaction_date, id`, scoped ? [end] : []),
         all<any>(`SELECT * FROM cheques WHERE ${endCond("cheque_date")} AND status='passed' ORDER BY cheque_date, id`, scoped ? [end] : []),

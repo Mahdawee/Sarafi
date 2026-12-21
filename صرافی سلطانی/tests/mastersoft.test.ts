@@ -5,6 +5,7 @@ import { resolve } from "node:path";
 import { installAdapter, scalar, type RunResult, type SqlAdapter, type SqlValue } from "../src/db/database";
 import { importSqlDump, importSqlFile } from "../src/db/sql-import";
 import { buildSqlDump } from "../src/db/export";
+import { receivedCashHawalas } from "../src/db/queries";
 
 class NodeAdapter implements SqlAdapter {
   readonly kind = "browser" as const;
@@ -42,6 +43,13 @@ describe.skipIf(!existsSync(dump))("بکاپ کامل Mastersoft", () => {
     expect(res.rows).toBeGreaterThan(1000);
     expect(Number(await scalar(`SELECT COUNT(*) FROM statement`))).toBeGreaterThan(0);
     expect(Number(await scalar(`SELECT COUNT(*) FROM customers`))).toBeGreaterThan(0);
+
+    // حواله‌های دریافتی نقدِ اجراشده، حتی بدون to_account، باید در دخل/کیش باشند.
+    const companyUid = String(await scalar(`SELECT uid FROM customers WHERE firstname='حساب' AND lastname='شرکت' LIMIT 1`));
+    const cashRec = await receivedCashHawalas(companyUid);
+    expect(cashRec.length).toBe(16);
+    expect(cashRec.filter((r: any) => !r.to_account).length).toBe(15);
+    expect(cashRec.every((r: any) => String(r.rec_hawala_type) === "rec_hawala_without_account")).toBe(true);
 
     // خروجی باید ستون‌های تازه را حفظ کند و دوباره قابل وارد شدن باشد
     const text = await (await buildSqlDump()).text();
