@@ -3,6 +3,7 @@ import { useLocation } from "react-router-dom";
 import { Pencil, Plus, Trash2 } from "lucide-react";
 import { useApp } from "../state/app";
 import { useAsync } from "../lib/hooks";
+import { usePageMemory } from "../lib/pageMemory";
 import { all, run } from "../db/database";
 import { insertRow, nowSql, uid, updateRow } from "../db/util";
 import { Confirm, CustomerPicker, DateText, Empty, Field, Loading, Modal, PageHead, SearchInput, useToast } from "../components/ui";
@@ -74,7 +75,7 @@ export default function Directory() {
   const cfg = CONFIGS[slug];
   const toast = useToast();
   const { currencies, revision, refresh, company, user } = useApp();
-  const [q, setQ] = useState("");
+  const [q, setQ] = usePageMemory(`directory-${cfg?.table || "none"}.q`, "");
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState<any>(null);
   const [deleting, setDeleting] = useState<any>(null);

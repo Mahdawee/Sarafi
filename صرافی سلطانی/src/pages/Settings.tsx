@@ -6,6 +6,7 @@ import {
   RotateCcw, SlidersHorizontal, Sun, Upload, Wallet,
 } from "lucide-react";
 import { useApp } from "../state/app";
+import { useBackgroundTasks } from "../state/tasks";
 import { useAsync } from "../lib/hooks";
 import {
   databaseSize, first, getMeta, initDatabase, isTauri, resetDatabase, scalar, setMeta,
@@ -17,10 +18,11 @@ import { CustomerPicker, DatePicker, Logo, Notice, PageHead, SearchSelect, useTo
 import { fmt } from "../lib/format";
 import { clearSession, isAdmin } from "../state/session";
 import { TABLES } from "../db/schema.generated";
-import { LANGS, translationStats, useI18n } from "../i18n/runtime";
+import { LANGS, t, translationStats, useI18n } from "../i18n/runtime";
 import { applyPrefs, DEFAULT_PREFS, getPrefs, savePrefs, type Accent, type Density, type Prefs, type Theme } from "../lib/prefs";
 import { nowClock, TIMEZONE_IDS, todayIso, todayJalali } from "../lib/jalali";
 import { getLetterhead, resetLetterhead, saveLetterhead } from "../lib/letterhead";
+import { clearPageMemory, clearScrollMemory } from "../lib/pageMemory";
 import { LetterheadBlock } from "../components/Letterhead";
 
 type TabId = "general" | "appearance" | "accounting" | "backup" | "system";
@@ -389,12 +391,17 @@ function BackupTab() {
   const toast = useToast();
   const { refresh } = useApp();
   const [mode, setMode] = useState<"replace" | "merge">("replace");
-  const [busy, setBusy] = useState(false);
-  const [progress, setProgress] = useState<ImportProgress | null>(null);
-  const [xprogress, setXProgress] = useState<{ percent: number; message: string } | null>(null);
-  const [result, setResult] = useState<ImportResult | null>(null);
-  const [counts, setCounts] = useState<Record<string, number> | null>(null);
-  const [exporting, setExporting] = useState("");
+  const { tasks, startTask } = useBackgroundTasks();
+  const importTask = tasks.find((task) => task.id === "backup-import");
+  const importPayload = importTask?.result as { res: ImportResult; counts: Record<string, number> } | undefined;
+  const result = importPayload?.res;
+  const counts = importPayload?.counts || null;
+  const busy = importTask?.status === "running";
+  const progress = importTask?.status === "running" ? importTask.progress : null;
+  const sqlTask = tasks.find((task) => task.id === "backup-export-sql");
+  const jsonTask = tasks.find((task) => task.id === "backup-export-json");
+  const exporting = sqlTask?.status === "running" ? "sql" : jsonTask?.status === "running" ? "json" : "";
+  const xprogress = sqlTask?.status === "running" ? sqlTask.progress : jsonTask?.status === "running" ? jsonTask.progress : null;
   const fileRef = useRef<HTMLInputElement>(null);
   const { data } = useAsync(async () => ({
     size: await databaseSize(),
@@ -415,47 +422,72 @@ function BackupTab() {
   async function handleImport(file: File) {
     if (!isAdmin()) { toast.push("فقط مدیر سیستم می‌تواند بکاپ وارد کند", "error"); return; }
     if (mode === "replace" && !confirm("داده‌های فعلی با محتوای این فایل جایگزین شوند؟")) return;
-    setBusy(true); setResult(null); setCounts(null);
-    try {
-      setProgress({ phase: "parse", percent: 1, rows: 0, totalRows: 0, message: `آماده‌سازی فایل ${(file.size / 1024 / 1024).toFixed(1)} MB…` });
-      const res = await importSqlFile(file, { replace: mode === "replace", onProgress: setProgress });
-      await setMeta("demo_seeded", "0");
-      await setMeta("blank_start", "1");
-      await ensureDefaultAdmin();
-      const c = await verifyCounts();
-      setCounts(c);
-      if (!c.customers) res.errors.push("هیچ مشتری‌ای وارد نشد — ساختار فایل با برنامه سازگار نبود");
-      if (res.sourceRows && res.rows < res.sourceRows) {
-        res.errors.push(`از ${fmt(res.sourceRows)} ردیف داخل فایل، ${fmt(res.rows)} ردیف وارد شد — بقیه در دستورهای ناخوانا بودند`);
-      }
-      setResult(res);
-      try { await refresh(); } catch { /* داده‌ها وارد شده‌اند؛ فقط رابط را تازه می‌کنیم */ }
-      toast.push(res.errors.length ? `وارد شد با ${res.errors.length} هشدار — جزئیات را ببینید` : `بکاپ وارد شد — ${fmt(res.rows)} ردیف`,
-        res.errors.length ? "error" : undefined);
-    } catch (e: any) {
-      toast.push(String(e?.message || e), "error");
-      setProgress(null);
-    } finally { setBusy(false); }
+    await startTask({
+      id: "backup-import",
+      title: t("بازیابی بکاپ"),
+      run: async (report) => {
+        try {
+          report({ percent: 1, message: `آماده‌سازی فایل ${(file.size / 1024 / 1024).toFixed(1)} MB…` });
+          const res = await importSqlFile(file, {
+            replace: mode === "replace",
+            onProgress: (p: ImportProgress) => report({ percent: p.percent, message: p.message }),
+          });
+          await setMeta("demo_seeded", "0");
+          await setMeta("blank_start", "1");
+          await ensureDefaultAdmin();
+          const c = await verifyCounts();
+          if (!c.customers) res.errors.push("هیچ مشتری‌ای وارد نشد — ساختار فایل با برنامه سازگار نبود");
+          if (res.sourceRows && res.rows < res.sourceRows) {
+            res.errors.push(`از ${fmt(res.sourceRows)} ردیف داخل فایل، ${fmt(res.rows)} ردیف وارد شد — بقیه در دستورهای ناخوانا بودند`);
+          }
+          try { await refresh(); } catch { /* داده‌ها وارد شده‌اند؛ فقط رابط را تازه می‌کنیم */ }
+          toast.push(res.errors.length ? `وارد شد با ${res.errors.length} هشدار — جزئیات را ببینید` : `بکاپ وارد شد — ${fmt(res.rows)} ردیف`,
+            res.errors.length ? "error" : undefined);
+          return { res, counts: c };
+        } catch (e: any) {
+          toast.push(String(e?.message || e), "error");
+          throw e;
+        }
+      },
+    });
   }
 
   async function exportSql() {
-    setExporting("sql");
-    try {
-      const name = `sarafi-soltani-backup-${new Date().toISOString().slice(0, 10)}.sql`;
-      const saved = await exportSqlBackup(name, (p) => setXProgress({ percent: p.percent, message: p.message }));
-      if (saved) toast.push("بکاپ کامل با موفقیت ذخیره شد");
-    } catch (e: any) { toast.push(String(e?.message || e), "error"); }
-    finally { setExporting(""); setXProgress(null); }
+    const name = `sarafi-soltani-backup-${new Date().toISOString().slice(0, 10)}.sql`;
+    await startTask({
+      id: "backup-export-sql",
+      title: t("خروجی کامل SQL"),
+      run: async (report) => {
+        try {
+          report({ percent: 0, message: t("آماده‌سازی خروجی…") });
+          const saved = await exportSqlBackup(name, (p) => report({ percent: p.percent, message: p.message }));
+          if (saved) toast.push("بکاپ کامل با موفقیت ذخیره شد");
+          return saved;
+        } catch (e: any) {
+          toast.push(String(e?.message || e), "error");
+          throw e;
+        }
+      },
+    });
   }
 
   async function exportJson() {
-    setExporting("json");
-    try {
-      const name = `sarafi-soltani-data-${new Date().toISOString().slice(0, 10)}.json`;
-      const saved = await exportJsonBackup(name, (p) => setXProgress({ percent: p.percent, message: p.message }));
-      if (saved) toast.push("خروجی JSON کامل ذخیره شد");
-    } catch (e: any) { toast.push(String(e?.message || e), "error"); }
-    finally { setExporting(""); setXProgress(null); }
+    const name = `sarafi-soltani-data-${new Date().toISOString().slice(0, 10)}.json`;
+    await startTask({
+      id: "backup-export-json",
+      title: t("خروجی JSON"),
+      run: async (report) => {
+        try {
+          report({ percent: 0, message: t("آماده‌سازی خروجی…") });
+          const saved = await exportJsonBackup(name, (p) => report({ percent: p.percent, message: p.message }));
+          if (saved) toast.push("خروجی JSON کامل ذخیره شد");
+          return saved;
+        } catch (e: any) {
+          toast.push(String(e?.message || e), "error");
+          throw e;
+        }
+      },
+    });
   }
 
   return (
@@ -479,7 +511,7 @@ function BackupTab() {
             </div>
             <input ref={fileRef} type="file" accept=".sql,.txt,text/plain" style={{ display: "none" }}
               onChange={(e) => { const f = e.target.files?.[0]; if (f) handleImport(f); e.target.value = ""; }} />
-            <button className="btn btn-primary btn-block" disabled={busy} onClick={() => fileRef.current?.click()}>
+            <button className="btn btn-primary btn-block" disabled={busy || !!exporting} onClick={() => fileRef.current?.click()}>
               {busy ? <Loader2 className="spin" size={16} /> : <Upload size={16} />} انتخاب فایل بکاپ
             </button>
             <div className="muted-note" style={{ marginTop: 10 }}>
@@ -529,10 +561,10 @@ function BackupTab() {
               بکاپ SQL همهٔ جدول‌ها را با ساختار اصلی Mastersoft تولید می‌کند و در همین برنامه یا نسخهٔ قدیمی قابل بازیابی است.
             </p>
             <div className="grid" style={{ gap: 8 }}>
-              <button className="btn btn-primary" disabled={!!exporting} onClick={exportSql}>
+              <button className="btn btn-primary" disabled={!!exporting || busy} onClick={exportSql}>
                 {exporting === "sql" ? <Loader2 className="spin" size={16} /> : <HardDriveDownload size={16} />} خروجی کامل SQL
               </button>
-              <button className="btn" disabled={!!exporting} onClick={exportJson}>
+              <button className="btn" disabled={!!exporting || busy} onClick={exportJson}>
                 {exporting === "json" ? <Loader2 className="spin" size={16} /> : <FileJson size={16} />} خروجی JSON
               </button>
             </div>
@@ -616,6 +648,20 @@ function SystemTab() {
               {(data?.stats || []).map((t) => <tr key={t.table}><td><span dir="ltr">{t.table}</span></td><td className="ltr">{fmt(t.rows)}</td></tr>)}
             </tbody>
           </table>
+        </div>
+      </div>
+
+      <div className="card">
+        <div className="card-head"><h3>حافظهٔ صفحه‌ها</h3></div>
+        <div className="card-body">
+          <p className="muted-note" style={{ marginTop: 0 }}>
+            فیلترها، جستجو، شمارهٔ صفحه و تب‌های هر صفحه برای همین نشست نگه داشته می‌شوند تا با برگشت به صفحه، همان‌جا ادامه دهید.
+          </p>
+          <button className="btn" onClick={() => {
+            clearPageMemory();
+            clearScrollMemory();
+            toast.push("حافظهٔ صفحه‌ها پاک شد");
+          }}><RotateCcw size={14} /> پاک کردن حافظهٔ صفحه‌ها</button>
         </div>
       </div>
 

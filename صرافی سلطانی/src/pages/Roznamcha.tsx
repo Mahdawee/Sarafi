@@ -6,6 +6,7 @@ import {
 import { useApp } from "../state/app";
 import { t } from "../i18n/runtime";
 import { useAsync, useTablePageSize } from "../lib/hooks";
+import { usePageMemory } from "../lib/pageMemory";
 import { all } from "../db/database";
 import { isRecHawalaCash, isRecHawalaPassedToCustomer, receivedCashHawalas } from "../db/queries";
 import { Confirm, DatePicker, DateText, Empty, ErrorBox, Loading, PageHead, Pagination, SearchInput, useToast } from "../components/ui";
@@ -70,21 +71,41 @@ export default function Roznamcha() {
   const toast = useToast();
   const navigate = useNavigate();
   const [params] = useSearchParams();
-  const view = viewFromParam(params.get("view"));
-  const [date, setDate] = useState(todaySql());
-  const [scope, setScope] = useState<Scope>("day");
-  const [q, setQ] = useState("");
-  const [mode, setMode] = useState<RoznamchaFilter>(getPrefs().roznamchaFilter);
-  const [module, setModule] = useState<string>("");
-  const [onlyCcy, setOnlyCcy] = useState("");
-  const [cashCcy, setCashCcy] = useState("all");
+  // تبِ روزنامچه هم مثل بقیهٔ صفحه‌ها به یاد می‌ماند؛ پارامتر آدرس اولویت دارد.
+  const [savedView, setSavedView] = usePageMemory<View>(
+    "roznamcha.view",
+    () => viewFromParam(params.get("view")),
+    { reset: params.has("view") },
+  );
+  const view = viewFromParam(params.has("view") ? params.get("view") : savedView);
+  const [date, setDate] = usePageMemory("roznamcha.date", () => todaySql());
+  const [scope, setScope] = usePageMemory<Scope>("roznamcha.scope", "day");
+  const [q, setQ] = usePageMemory("roznamcha.q", "");
+  const [mode, setMode] = usePageMemory<RoznamchaFilter>("roznamcha.mode", () => getPrefs().roznamchaFilter);
+  const [module, setModule] = usePageMemory<string>("roznamcha.module", "");
+  const [onlyCcy, setOnlyCcy] = usePageMemory("roznamcha.onlyCcy", "");
+  const [cashCcy, setCashCcy] = usePageMemory("roznamcha.cashCcy", "all");
   const [cashDeleting, setCashDeleting] = useState<CashRow | null>(null);
-  const [ledgerPage, setLedgerPage] = useState(1);
+  const [ledgerPage, setLedgerPage] = usePageMemory("roznamcha.ledgerPage", 1);
   const ledgerScope = useRef<HTMLDivElement>(null);
   const ledgerCols = useColumnVisibility("roznamcha-ledger");
   const [pageSize, setPageSize] = useTablePageSize();
 
-  useEffect(() => { setScope("day"); setLedgerPage(1); }, [view]);
+  // تغییر تبِ نمایش، اسکوپ را روزانه می‌کند؛ ولی برگشت به همان صفحه نباید
+  // فیلتر ذخیره‌شده را بازنویسی کند.
+  const lastView = useRef(view);
+  useEffect(() => {
+    if (lastView.current === view) return;
+    lastView.current = view;
+    setScope("day");
+    setLedgerPage(1);
+  }, [view, setScope, setLedgerPage]);
+  useEffect(() => { setSavedView(view); }, [view, setSavedView]);
+  // اگر با لینک بدون پارامتر برگشتیم، همان تب ذخیره‌شده را در آدرس بازمی‌گردانیم
+  // تا رفرش/بازکردن دوباره هم روی همان تب بماند.
+  useEffect(() => {
+    if (!params.has("view") && view !== "cash") navigate(`/roznamcha?view=${view}`, { replace: true });
+  }, []);
   useEffect(() => { setLedgerPage(1); }, [q, mode, module, onlyCcy, scope, date, pageSize]);
   useEffect(() => {
     const ids = new Set(currencies.filter((c: any) => !isCurrencyHidden(c)).map((c: any) => String(c.uid)));

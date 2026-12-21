@@ -3,6 +3,7 @@ import { Check, CreditCard, Pencil, Plus, Trash2, X } from "lucide-react";
 import { useSearchParams } from "react-router-dom";
 import { useApp, loadCustomersForPicker } from "../state/app";
 import { useAsync, useDebounced, useTablePageSize } from "../lib/hooks";
+import { usePageMemory } from "../lib/pageMemory";
 import { all, scalar } from "../db/database";
 import { createCheque, deleteByUid, setChequeStatus, updateCheque } from "../db/accounting";
 import {
@@ -18,12 +19,12 @@ import { todaySql } from "../db/util";
 export default function Cheques() {
   const { currencies, revision, refresh } = useApp();
   const toast = useToast();
-  const [q, setQ] = useState("");
+  const [q, setQ] = usePageMemory("cheques.q", "");
   const dq = useDebounced(q);
-  const [status, setStatus] = useState("");
-  const [from, setFrom] = useState("");
-  const [to, setTo] = useState("");
-  const [page, setPage] = useState(1);
+  const [status, setStatus] = usePageMemory("cheques.status", "");
+  const [from, setFrom] = usePageMemory("cheques.from", "");
+  const [to, setTo] = usePageMemory("cheques.to", "");
+  const [page, setPage] = usePageMemory("cheques.page", 1);
   const [pageSize, setPageSize] = useTablePageSize();
   const tableScope = useRef<HTMLDivElement>(null);
   const colLabels = ["شماره", "تاریخ", "مبلغ", "حساب", "نمبر چک", "تفصیل", "تصویر چک", "وضعیت", "ثبت‌کننده", "عملیات"];

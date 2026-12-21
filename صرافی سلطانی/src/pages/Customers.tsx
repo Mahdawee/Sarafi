@@ -3,6 +3,7 @@ import { useNavigate, useSearchParams } from "react-router-dom";
 import { Eye, Pencil, Plus, UserPlus, X } from "lucide-react";
 import { useApp } from "../state/app";
 import { useAsync, useDebounced, useTablePageSize } from "../lib/hooks";
+import { usePageMemory } from "../lib/pageMemory";
 import { customerList } from "../db/queries";
 import { insertRow, nowSql, uid, updateRow } from "../db/util";
 import { getCompany } from "../db/accounting";
@@ -39,10 +40,10 @@ export default function Customers() {
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   const initialType = params.get("type") || (params.get("temp") === "1" ? "temporary" : "");
-  const [q, setQ] = useState(params.get("q") || "");
+  const [q, setQ] = usePageMemory("customers.q", params.get("q") || "", { reset: params.has("q") });
   const dq = useDebounced(q);
-  const [type, setType] = useState(initialType);
-  const [page, setPage] = useState(1);
+  const [type, setType] = usePageMemory("customers.type", initialType, { reset: params.has("type") || params.has("temp") });
+  const [page, setPage] = usePageMemory("customers.page", 1);
   const [pageSize, setPageSize] = useTablePageSize();
   const tableScope = useRef<HTMLDivElement>(null);
   const colLabels = ["#", "نام", "نام خانوادگی", "موبایل", "حساب", "آدرس", "استیتمنت", "اسکان شعبت", "By", "عمل"];
@@ -53,6 +54,8 @@ export default function Customers() {
   useEffect(() => { if (params.get("q")) { setQ(params.get("q")!); setPage(1); } }, [params]);
   useEffect(() => { if (params.get("new") === "1") setOpen(true); }, [params]);
   useEffect(() => {
+    // بدون پارامتر نوع، حافظهٔ صفحه باید دست‌نخورده بماند.
+    if (!params.has("type") && !params.has("temp")) return;
     setType(params.get("type") || (params.get("temp") === "1" ? "temporary" : ""));
     setPage(1);
   }, [params]);

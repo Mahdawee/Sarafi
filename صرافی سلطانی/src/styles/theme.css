@@ -2285,3 +2285,46 @@ table.tbl.roz-cash-tbl td.roz-cash-op { position: sticky; inset-inline-end: 0; z
   .stmt-print-tbl tfoot { display: table-row-group; }
   .stmt-print-tbl tr { break-inside: avoid; }
 }
+
+/* ------------------------------------------------------------------ */
+/* کارهای پس‌زمینه                                                     */
+/* ------------------------------------------------------------------ */
+.task-dock {
+  /* وسطِ پایین تا با دکمهٔ پرش و پیام‌های شناورِ گوشه تداخل نکند؛
+     z-index پایین‌تر از مودال است تا هنگام باز بودن فرم، جلوی آن را نگیرد. */
+  position: fixed; left: 50%; transform: translateX(-50%); bottom: 16px; z-index: 80;
+  width: min(370px, calc(100vw - 24px)); display: flex; flex-direction: column; gap: 7px;
+  direction: rtl; pointer-events: none;
+}
+.task-dock-head {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  padding: 5px 8px; color: var(--muted); font-size: 9.5px; font-weight: 700;
+  pointer-events: auto;
+}
+.task-dock-head button {
+  width: 22px; height: 22px; border-radius: 6px; border: 1px solid var(--line);
+  background: var(--card); color: var(--muted); line-height: 1;
+}
+.task-card {
+  pointer-events: auto; display: flex; align-items: flex-start; gap: 9px;
+  padding: 10px; border: 1px solid var(--line); border-radius: 12px;
+  background: var(--card); box-shadow: var(--shadow-lg);
+}
+.task-card.done { border-color: color-mix(in srgb, var(--green) 35%, var(--line)); }
+.task-card.error { border-color: color-mix(in srgb, var(--red) 40%, var(--line)); }
+.task-card-icon { width: 24px; height: 24px; flex: 0 0 24px; display: grid; place-items: center; border-radius: 8px; background: var(--paper-2); color: var(--muted); }
+.task-card.done .task-card-icon { color: var(--green); background: var(--green-soft); }
+.task-card.error .task-card-icon { color: var(--red); background: var(--red-soft); }
+.task-card-main { min-width: 0; flex: 1; }
+.task-card-title { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.task-card-title b { font-size: 11.5px; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.task-card-title span { flex: 0 0 auto; font-size: 9px; color: var(--muted-2); }
+.task-card-msg { margin-top: 3px; font-size: 10px; line-height: 1.7; color: var(--muted); word-break: break-word; }
+.task-progress { height: 5px; margin-top: 7px; border-radius: 99px; background: var(--line-2); overflow: hidden; }
+.task-progress i { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, var(--accent-2), var(--accent)); transition: width .25s ease; }
+.task-close { flex: 0 0 auto; width: 22px; height: 22px; display: grid; place-items: center; border: 1px solid var(--line); border-radius: 6px; background: var(--card); color: var(--muted); }
+.task-close:hover { color: var(--ink); background: var(--paper-2); }
+@media (max-width: 700px) {
+  .task-dock { left: 10px; right: 10px; bottom: 76px; width: auto; transform: none; }
+}
+@media print { .task-dock { display: none !important; } }

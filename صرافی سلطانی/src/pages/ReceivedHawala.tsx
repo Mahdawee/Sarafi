@@ -3,6 +3,7 @@ import { useSearchParams } from "react-router-dom";
 import { ArrowDownToLine, CheckCircle2, Download, Eye, Pencil, Plus, Printer, Send, Trash2, Upload, X, XCircle } from "lucide-react";
 import { useApp, loadCustomersForPicker } from "../state/app";
 import { useAsync, useDebounced, useTablePageSize } from "../lib/hooks";
+import { usePageMemory } from "../lib/pageMemory";
 import { hawalaList, isRecHawalaCash } from "../db/queries";
 import { all } from "../db/database";
 import { cancelReceivedHawala, createReceivedHawala, deleteByUid, nextNumber, passReceivedHawala, round2 } from "../db/accounting";
@@ -22,14 +23,14 @@ export default function ReceivedHawala() {
   const { currencies, revision, refresh, company } = useApp();
   const toast = useToast();
   const [params, setParams] = useSearchParams();
-  const [q, setQ] = useState("");
+  const [q, setQ] = usePageMemory("rec-hawala.q", "");
   const dq = useDebounced(q);
-  const [status, setStatus] = useState(params.get("status") || "");
-  const [from, setFrom] = useState("");
-  const [to, setTo] = useState("");
-  const [currency, setCurrency] = useState("");
-  const [account, setAccount] = useState("");
-  const [page, setPage] = useState(1);
+  const [status, setStatus] = usePageMemory("rec-hawala.status", params.get("status") || "", { reset: params.has("status") });
+  const [from, setFrom] = usePageMemory("rec-hawala.from", "");
+  const [to, setTo] = usePageMemory("rec-hawala.to", "");
+  const [currency, setCurrency] = usePageMemory("rec-hawala.currency", "");
+  const [account, setAccount] = usePageMemory("rec-hawala.account", "");
+  const [page, setPage] = usePageMemory("rec-hawala.page", 1);
   const [pageSize, setPageSize] = useTablePageSize();
   const [open, setOpen] = useState(params.get("new") === "1");
   const [selected, setSelected] = useState<any>(null);
@@ -71,6 +72,9 @@ export default function ReceivedHawala() {
     if (params.get("new") === "1") { setOpen(true); params.delete("new"); setParams(params, { replace: true }); }
   }, []);
   useEffect(() => {
+    // فقط وقتی پارامتر وضعیت در آدرس آمده باشد مقدار حافظه را بازنویسی می‌کنیم؛
+    // وگرنه برگشت به همین صفحه فیلتر و شمارهٔ صفحهٔ قبلی را از دست می‌داد.
+    if (!params.has("status")) return;
     setStatus(params.get("status") || "");
     setPage(1);
   }, [params]);

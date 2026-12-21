@@ -17,6 +17,7 @@ import { currentZoom, setZoom } from "../lib/prefs";
 import { LetterheadBlock } from "./Letterhead";
 import { useI18n } from "../i18n/runtime";
 import { AutoColumns } from "./AutoColumns";
+import { RouteMemory } from "./RouteMemory";
 
 function navItems(): any[] {
   return [
@@ -386,6 +387,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
             <LetterheadBlock title={printTitle} subtitle={info.crumb} />
           </div>
           {children}
+          <RouteMemory />
           <AutoColumns />
         </main>
       </div>

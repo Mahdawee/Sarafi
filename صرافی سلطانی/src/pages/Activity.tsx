@@ -2,18 +2,19 @@ import { useRef, useState } from "react";
 import { Clock3 } from "lucide-react";
 import { useApp } from "../state/app";
 import { useAsync, useDebounced, useTablePageSize } from "../lib/hooks";
+import { usePageMemory } from "../lib/pageMemory";
 import { all, scalar } from "../db/database";
 import { DatePicker, DateText, Empty, Loading, PageHead, Pagination, SearchInput, SearchSelect } from "../components/ui";
 import { ColumnHider, ColumnMenu, ExportTools, SortTh, useColumnVisibility, useSortable } from "../components/DataTools";
 
 export default function Activity() {
   const { revision } = useApp();
-  const [q, setQ] = useState("");
+  const [q, setQ] = usePageMemory("activity.q", "");
   const dq = useDebounced(q);
-  const [module, setModule] = useState("");
-  const [from, setFrom] = useState("");
-  const [to, setTo] = useState("");
-  const [page, setPage] = useState(1);
+  const [module, setModule] = usePageMemory("activity.module", "");
+  const [from, setFrom] = usePageMemory("activity.from", "");
+  const [to, setTo] = usePageMemory("activity.to", "");
+  const [page, setPage] = usePageMemory("activity.page", 1);
   const [pageSize, setPageSize] = useTablePageSize();
   const tableScope = useRef<HTMLDivElement>(null);
   const colLabels = ["زمان", "ماژول", "عملیات", "شرح", "کاربر"];

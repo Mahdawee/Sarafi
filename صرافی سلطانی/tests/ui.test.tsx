@@ -134,7 +134,7 @@ it("زبان رابط کاربری از نوار بالا به انگلیسی و
   expect(english).toContain(t("داشبورد"));
   expect(english).not.toContain("undefined");
   expect(english).not.toContain("مدیریت حواله");
-  await go("#/reports");
+  await go("#/reports?tab=general");
   expect(document.body.textContent || "").toContain(t("ترازنامه عمومی"));
   await go("#/settings");
   expect(document.body.textContent || "").toContain(t("تنظیمات"));
@@ -153,3 +153,27 @@ it("زبان رابط کاربری از نوار بالا به انگلیسی و
   await settle(300);
   expect(document.documentElement.dir).toBe("rtl");
 }, 40000);
+
+it("فیلتر و تب صفحه پس از رفتن و برگشتن می‌ماند", async () => {
+  await go("#/journal");
+  const input = container.querySelector(".search-field input") as HTMLInputElement;
+  expect(input).toBeTruthy();
+  await act(async () => {
+    const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!;
+    setter.call(input, "احمد");
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  await settle(250);
+  expect(input.value).toBe("احمد");
+
+  await go("#/customers");
+  await go("#/journal");
+  const restored = container.querySelector(".search-field input") as HTMLInputElement;
+  expect(restored.value).toBe("احمد");
+
+  await go("#/roznamcha?view=ledger");
+  await go("#/customers");
+  await go("#/roznamcha");
+  await settle(250);
+  expect(window.location.hash).toContain("view=ledger");
+}, 60000);

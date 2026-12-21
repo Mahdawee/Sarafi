@@ -6,6 +6,7 @@ import { ensureSeed } from "./db/seed";
 import { ensureDefaultAdmin } from "./db/auth";
 import { useI18n, t } from "./i18n/runtime";
 import { AppProvider, useApp } from "./state/app";
+import { BackgroundTasksProvider } from "./state/tasks";
 import { ToastProvider, Logo, Loading } from "./components/ui";
 import { Layout } from "./components/Layout";
 import Login from "./pages/Login";
@@ -131,9 +132,11 @@ export default function App() {
   return (
     <ToastProvider>
       <AppProvider>
-        <HashRouter>
-          <Shell />
-        </HashRouter>
+        <BackgroundTasksProvider>
+          <HashRouter>
+            <Shell />
+          </HashRouter>
+        </BackgroundTasksProvider>
       </AppProvider>
     </ToastProvider>
   );

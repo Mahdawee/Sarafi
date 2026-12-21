@@ -3,6 +3,7 @@ import { useSearchParams } from "react-router-dom";
 import { Download, Printer } from "lucide-react";
 import { useApp } from "../state/app";
 import { useAsync } from "../lib/hooks";
+import { usePageMemory } from "../lib/pageMemory";
 import { all } from "../db/database";
 import { trialBalance } from "../db/queries";
 import { currencies, toUsd } from "../db/accounting";
@@ -25,10 +26,10 @@ export default function Reports() {
     if (["customers", "commission", "trial", "branches", "mashkok", "daily", "hawala", "grand", "currency", "dollar", "statement"].includes(String(q))) return String(q);
     return "balance";
   };
-  const [tab, setTab] = useState(() => normTab(params.get("tab")));
-  const [from, setFrom] = useState("");
-  const [to, setTo] = useState("");
-  const [ccy, setCcy] = useState("");
+  const [tab, setTab] = usePageMemory("reports.tab", () => normTab(params.get("tab")), { reset: params.has("tab") });
+  const [from, setFrom] = usePageMemory("reports.from", "");
+  const [to, setTo] = usePageMemory("reports.to", "");
+  const [ccy, setCcy] = usePageMemory("reports.ccy", "");
 
   useEffect(() => {
     const q = params.get("tab");

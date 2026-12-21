@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Landmark, PiggyBank, Plus, Scale, Trash2, TrendingUp } from "lucide-react";
 import { useApp } from "../state/app";
 import { useAsync } from "../lib/hooks";
+import { usePageMemory } from "../lib/pageMemory";
 import { all, run, scalar } from "../db/database";
 import { toUsd } from "../db/accounting";
 import { insertRow, nowSql, uid, num } from "../db/util";
@@ -24,7 +25,7 @@ export default function Accounts() {
   const TABS = accountTabs();
   const { currencies, revision, refresh, company } = useApp();
   const toast = useToast();
-  const [tab, setTab] = useState("capital");
+  const [tab, setTab] = usePageMemory("accounts.tab", "capital");
   const [open, setOpen] = useState(false);
   const [deleting, setDeleting] = useState<any>(null);
   const [catOpen, setCatOpen] = useState(false);
