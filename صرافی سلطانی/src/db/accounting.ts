@@ -695,70 +695,110 @@ export interface PassHawalaExtra {
   sender?: string; receiver?: string;
 }
 
+/** هستهٔ پاس یک حواله؛ داخل تراکنشِ باز اجرا می‌شود و خودش تراکنش نمی‌سازد. */
+async function passReceivedHawalaCore(
+  row: any, toAccount: string, date: string | undefined, extra: PassHawalaExtra,
+  cmap: Map<string, Currency>, company: any,
+): Promise<void> {
+  const recCur = extra.recCurrency || row.rec_currency || row.send_currency;
+  const recAmt = extra.recAmount != null ? extra.recAmount : (toNum(row.rec_amount) || toNum(row.send_amount));
+  const passCommission = extra.passCommission != null ? toNum(extra.passCommission) : toNum(row.pass_commission);
+  const passCommissionCur = extra.passCommissionCurrency || row.pass_commission_currency || recCur;
+  const hawalaUid = String(row.uid);
+  await run(`DELETE FROM statement WHERE module_uid=? AND (cross_check_id LIKE 'rec_hawala_to_%' OR cross_check_id LIKE 'rec_hawala_pass_%')`, [hawalaUid]);
+  await updateRow("recieved_hawala", row.id, {
+    to_account: toAccount,
+    to_account_name: await customerName(toAccount),
+    hawala_status_type: extra.hawalaStatusType || row.hawala_status_type,
+    status: "passed",
+    status_date: date || todaySql(),
+    nic: extra.nic ?? row.nic,
+    mobile: extra.mobile ?? row.mobile,
+    description: extra.description ?? row.description,
+    province: extra.province ?? row.province,
+    rate: extra.rate != null ? String(extra.rate) : row.rate,
+    rec_amount: extra.recAmount != null ? String(extra.recAmount) : row.rec_amount,
+    rec_currency: extra.recCurrency ?? row.rec_currency,
+    rec_currency_symbol: cmap.get(recCur)?.symbol ?? row.rec_currency_symbol,
+    rec_currency_name: cmap.get(recCur)?.name ?? row.rec_currency_name,
+    pass_commission: extra.passCommission != null ? String(extra.passCommission) : row.pass_commission,
+    pass_commission_currency: extra.passCommissionCurrency ?? row.pass_commission_currency,
+    nic_copy: extra.nicCopy ?? row.nic_copy,
+    sender_name: extra.sender ?? row.sender_name,
+    reciever_name: extra.receiver ?? row.reciever_name,
+  });
+  const entries: StatementInput[] = [{
+    date: date || row.rec_hawala_date || todaySql(),
+    customer: toAccount || company.uid,
+    currency: recCur,
+    credit: recAmt,
+    hide: (toAccount || company.uid) === company.uid,
+    moduleUid: hawalaUid,
+    moduleName: "Rec Hawala",
+    link: `recieved_hawala/edit/${hawalaUid}`,
+    description: row.description || "",
+    sender: row.sender_name, receiver: row.reciever_name, hawala: Number(row.rec_hawala_num),
+    sendCurrency: row.send_currency, sendAmount: toNum(row.send_amount),
+    recCurrency: recCur, recAmount: recAmt, rate: toNum(row.rate),
+    province: row.province,
+    crossCheck: `rec_hawala_pass_to_${hawalaUid}`,
+  }];
+  if (passCommission > 0 && passCommissionCur) {
+    entries.push({
+      date: date || row.rec_hawala_date || todaySql(),
+      customer: company.uid, currency: passCommissionCur,
+      credit: passCommission, hide: true, isCommission: true,
+      moduleUid: hawalaUid, moduleName: "Rec Hawala",
+      link: `recieved_hawala/edit/${hawalaUid}`,
+      description: row.description || "",
+      crossCheck: `rec_hawala_pass_commission_${hawalaUid}`,
+    });
+  }
+  await postStatements(entries);
+}
+
 export async function passReceivedHawala(hawalaUid: string, toAccount: string, date?: string, extra: PassHawalaExtra = {}): Promise<void> {
   const sess = getSession();
   const company = await getCompany();
   const row = await first<any>(`SELECT * FROM recieved_hawala WHERE uid=?`, [hawalaUid]);
   if (!row) throw new Error("حواله پیدا نشد");
   if (row.cancelled === "yes") throw new Error("حواله لغو شده است");
-  const recCur = extra.recCurrency || row.rec_currency || row.send_currency;
-  const recAmt = extra.recAmount != null ? extra.recAmount : (toNum(row.rec_amount) || toNum(row.send_amount));
   const cmap = await currencyMap();
-  const passCommission = extra.passCommission != null ? toNum(extra.passCommission) : toNum(row.pass_commission);
-  const passCommissionCur = extra.passCommissionCurrency || row.pass_commission_currency || recCur;
   await transaction(async () => {
-    await run(`DELETE FROM statement WHERE module_uid=? AND (cross_check_id LIKE 'rec_hawala_to_%' OR cross_check_id LIKE 'rec_hawala_pass_%')`, [hawalaUid]);
-    await updateRow("recieved_hawala", row.id, {
-      to_account: toAccount,
-      to_account_name: await customerName(toAccount),
-      hawala_status_type: extra.hawalaStatusType || row.hawala_status_type,
-      status: "passed",
-      status_date: date || todaySql(),
-      nic: extra.nic ?? row.nic,
-      mobile: extra.mobile ?? row.mobile,
-      description: extra.description ?? row.description,
-      province: extra.province ?? row.province,
-      rate: extra.rate != null ? String(extra.rate) : row.rate,
-      rec_amount: extra.recAmount != null ? String(extra.recAmount) : row.rec_amount,
-      rec_currency: extra.recCurrency ?? row.rec_currency,
-      rec_currency_symbol: cmap.get(recCur)?.symbol ?? row.rec_currency_symbol,
-      rec_currency_name: cmap.get(recCur)?.name ?? row.rec_currency_name,
-      pass_commission: extra.passCommission != null ? String(extra.passCommission) : row.pass_commission,
-      pass_commission_currency: extra.passCommissionCurrency ?? row.pass_commission_currency,
-      nic_copy: extra.nicCopy ?? row.nic_copy,
-      sender_name: extra.sender ?? row.sender_name,
-      reciever_name: extra.receiver ?? row.reciever_name,
-    });
-    const entries: StatementInput[] = [{
-      date: date || row.rec_hawala_date || todaySql(),
-      customer: toAccount || company.uid,
-      currency: recCur,
-      credit: recAmt,
-      hide: (toAccount || company.uid) === company.uid,
-      moduleUid: hawalaUid,
-      moduleName: "Rec Hawala",
-      link: `recieved_hawala/edit/${hawalaUid}`,
-      description: row.description || "",
-      sender: row.sender_name, receiver: row.reciever_name, hawala: Number(row.rec_hawala_num),
-      sendCurrency: row.send_currency, sendAmount: toNum(row.send_amount),
-      recCurrency: recCur, recAmount: recAmt, rate: toNum(row.rate),
-      province: row.province,
-      crossCheck: `rec_hawala_pass_to_${hawalaUid}`,
-    }];
-    if (passCommission > 0 && passCommissionCur) {
-      entries.push({
-        date: date || row.rec_hawala_date || todaySql(),
-        customer: company.uid, currency: passCommissionCur,
-        credit: passCommission, hide: true, isCommission: true,
-        moduleUid: hawalaUid, moduleName: "Rec Hawala",
-        link: `recieved_hawala/edit/${hawalaUid}`,
-        description: row.description || "",
-        crossCheck: `rec_hawala_pass_commission_${hawalaUid}`,
-      });
-    }
-    await postStatements(entries);
+    await passReceivedHawalaCore(row, toAccount, date, extra, cmap, company);
   });
   await logActivity("Rec Hawala", "Pass", hawalaUid, `پاس به ${toAccount}`, sess || {});
+}
+
+/**
+ * اجرای گروهی چند حواله در یک تراکنش. همهٔ ردیف‌ها قبل از تغییر اعتبارسنجی
+ * می‌شوند؛ اگر یکی نامعتبر باشد هیچ حواله‌ای پاس نمی‌شود و نتیجه نیمه‌کاره
+ * نمی‌ماند. مبلغ/ارز/کمیشن هر ردیف از همان مشخصات ثبت‌شدهٔ خودش می‌آید.
+ */
+export async function passReceivedHawalaBatch(
+  hawalaUids: string[], toAccount: string, date?: string, extra: PassHawalaExtra = {},
+): Promise<number> {
+  if (!hawalaUids.length) return 0;
+  const sess = getSession();
+  const company = await getCompany();
+  const rows: any[] = [];
+  for (const uid of hawalaUids) {
+    const row = await first<any>(`SELECT * FROM recieved_hawala WHERE uid=?`, [uid]);
+    if (!row) throw new Error(`حواله پیدا نشد: ${uid}`);
+    if (row.cancelled === "yes") throw new Error(`حوالهٔ ${row.rec_hawala_num ?? uid} لغو شده است`);
+    rows.push(row);
+  }
+  const cmap = await currencyMap();
+  await transaction(async () => {
+    for (const row of rows) {
+      await passReceivedHawalaCore(row, toAccount, date, extra, cmap, company);
+    }
+  });
+  for (const row of rows) {
+    try { await logActivity("Rec Hawala", "Pass", String(row.uid), `پاس گروهی به ${toAccount}`, sess || {}); }
+    catch { /* ثبت لاگ نباید موفقیت تراکنش را زیر سؤال ببرد */ }
+  }
+  return rows.length;
 }
 
 /* ------------------------------------------------------------------ */

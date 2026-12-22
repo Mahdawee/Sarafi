@@ -3,7 +3,7 @@ import { createPortal } from "react-dom";
 import { ArrowDown, ArrowUp, ArrowUpDown, Columns3, Download, FileSpreadsheet, Printer, RotateCcw } from "lucide-react";
 import { exportCsv, exportExcel } from "../lib/csv";
 import { t } from "../i18n/runtime";
-import { WidthInput } from "./WidthInput";
+import { MAX_COL_WIDTH, MIN_COL_WIDTH, WidthInput } from "./WidthInput";
 
 /* ------------------------------------------------------------------ */
 /* ستون‌های قابل تنظیم                                                */
@@ -24,7 +24,8 @@ function applyWidth(el: HTMLElement, width?: number) {
   if (!("colBaseMinW" in el.dataset)) el.dataset.colBaseMinW = el.style.minWidth;
   if (width) {
     el.style.width = `${width}px`;
-    el.style.minWidth = `${width}px`;
+    // min-width قدیمی سلول (اگر بود) نباید مانع کوچک‌تر شدن ستون شود.
+    el.style.minWidth = "0";
   } else {
     el.style.width = el.dataset.colBaseW || "";
     el.style.minWidth = el.dataset.colBaseMinW || "";
@@ -71,7 +72,7 @@ export function useColumnVisibility(page: string) {
   const setWidth = useCallback((i: number, width: number) => {
     setSettings((prev) => {
       const widths = { ...prev.widths };
-      if (Number.isFinite(width) && width >= 40 && width <= 520) widths[String(i)] = Math.round(width);
+      if (Number.isFinite(width) && width >= MIN_COL_WIDTH && width <= MAX_COL_WIDTH) widths[String(i)] = Math.round(width);
       else delete widths[String(i)];
       return { ...prev, widths };
     });
@@ -92,8 +93,12 @@ export function ColumnHider({ scopeRef, hidden, widths = {} }: {
     const root = scopeRef.current;
     if (!root) return;
     const apply = () => {
+      const hasWidths = Object.keys(widths).length > 0;
       root.querySelectorAll<HTMLTableElement>("table.tbl").forEach((table) => {
         table.dataset.colManaged = "1";
+        // با تنظیم دستی عرض، جدول به حالت fixed می‌رود تا محتوای بلند نتواند
+        // ستون را از عرض انتخابی بزرگ‌تر کند و اسکرول افقی بی‌مورد بماند.
+        table.classList.toggle("cols-sized", hasWidths);
         const headRow = table.tHead?.rows[table.tHead.rows.length - 1];
         if (!headRow) return;
         const colgroup = table.querySelector("colgroup");

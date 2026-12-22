@@ -91,6 +91,18 @@ it("همهٔ صفحات بدون خطا باز می‌شوند", async () => {
   expect(profile).not.toContain("undefined");
 }, 60000);
 
+it("ردیف‌های حواله رنگ وضعیت و نوار اجرای گروهی دارند", async () => {
+  await go("#/received");
+  expect(container.querySelector(".bulk-pass-bar")).toBeTruthy();
+  expect(container.querySelectorAll("tbody tr.row-passed").length).toBeGreaterThan(0);
+  expect(container.querySelector("thead .rec-pick")).toBeTruthy();
+  // در دادهٔ نمونه همهٔ حواله‌های دریافتی پاس شده‌اند؛ بنابراین چک‌باکس ردیف نداریم.
+  expect(container.querySelectorAll("tbody .rec-pick").length).toBe(0);
+
+  await go("#/sent");
+  expect(container.querySelectorAll("tbody tr.row-passed, tbody tr.row-pending, tbody tr.row-cancelled").length).toBeGreaterThan(0);
+});
+
 it("پاپ‌آپ‌های پنج بخش ورودی بدون خطا باز می‌شوند", async () => {
   const cases: Array<[string, string]> = [
     ["#/journal?new=1", "مطلب ثبت شده در روزنامه"],

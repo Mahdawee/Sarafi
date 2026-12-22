@@ -179,7 +179,8 @@ export default function SentHawala() {
                   </thead>
                   <tbody>
                     {sorted.rows.map((h, i) => (
-                      <tr key={h.uid}>
+                      <tr key={h.uid}
+                        className={h.cancelled === "yes" || h.status === "cancelled" ? "row-cancelled" : h.status === "passed" ? "row-passed" : h.status === "pending" ? "row-pending" : ""}>
                         <td>{(page - 1) * 25 + i + 1}</td>
                         <td><DateText value={h.hawala_date} /></td>
                         <td style={{ fontWeight: 700 }}>{h.sender_name || "—"}</td>
@@ -283,6 +284,9 @@ function SentModal({ open, onClose, currencies, customers, company, onSaved }: {
   const [busy, setBusy] = useState(false);
   const [showInfo, setShowInfo] = useState(false);
   const [queue, setQueue] = useState<any[]>([]);
+  const queueTableScope = useRef<HTMLDivElement>(null);
+  const queueCols = useColumnVisibility("sent-queue");
+  const queueLabels = ["تاریخ", "نمبر حواله", "فرستنده", "گیرنده", "مبلغ ارسالی", "نرخ", "مبلغ دریافتی", "از حساب", "به حساب", "کمیشن برد", "کمیشن رسید", "عملیات"];
   const defaultCcy = preferredCurrency(currencies);
   const blank = () => ({
     date: todaySql(), hawalaType: "sent_hawala_cash", hawalaIsRate: "simple",
@@ -530,11 +534,15 @@ function SentModal({ open, onClose, currencies, customers, company, onSaved }: {
           </div>
         </div>}
 
-        <div style={{ marginTop: 12 }}>
+        <div className="entry-table-tools" style={{ marginTop: 12 }}>
           <button type="button" className="btn btn-primary" onClick={addRow}>Add</button>
+          <ColumnMenu labels={queueLabels} hidden={queueCols.hidden} onToggle={queueCols.toggle}
+            onReset={queueCols.reset} widths={queueCols.widths} onWidth={queueCols.setWidth}
+            onResetWidths={queueCols.resetWidths} />
         </div>
 
-        <div className="entry-table-wrap" style={{ marginTop: 10 }}>
+        <div className="entry-table-wrap" ref={queueTableScope} style={{ marginTop: 10 }}>
+          <ColumnHider scopeRef={queueTableScope} hidden={queueCols.hidden} widths={queueCols.widths} />
           <table className="tbl">
             <thead>
               <tr><th>Date</th><th>Hawala#</th><th>Sender</th><th>Receiver</th><th>Send/Amount</th><th>Rate</th><th>Received/Amount</th><th>From/Acc</th><th>To/Acc</th><th>Dr/Com</th><th>Cr/Com</th><th>Action</th></tr>

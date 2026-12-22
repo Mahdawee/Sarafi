@@ -977,8 +977,18 @@ html[dir="ltr"] .setting-row-chevron { transform: rotate(180deg); }
 .ms-list-card .tbl th, .ms-simple-card .tbl th { background: var(--paper-2); }
 .ms-account-cell b { display: block; font-size: 11.5px; font-weight: 600; }
 .ms-account-cell span { font-size: 9.5px; color: var(--muted-2); }
-.ms-row-debit td { color: var(--green); }
-.ms-row-credit td { color: var(--red); }
+.ms-row-credit td { color: var(--green); }
+.ms-row-debit td { color: var(--red); }
+.ms-list-card tbody tr.ms-row-credit,
+.entry-table-wrap tbody tr.ms-row-credit {
+  background: linear-gradient(90deg, var(--green-soft), transparent 78%);
+}
+.ms-list-card tbody tr.ms-row-debit,
+.entry-table-wrap tbody tr.ms-row-debit {
+  background: linear-gradient(90deg, var(--red-soft), transparent 78%);
+}
+.ms-list-card tbody tr.ms-row-credit:hover { background: var(--green-soft); }
+.ms-list-card tbody tr.ms-row-debit:hover { background: var(--red-soft); }
 .ms-time-chip {
   display: inline-flex; align-items: center; padding: 1px 7px; border-radius: 6px;
   background: var(--line-2); color: var(--muted); font-size: 9px;
@@ -1108,6 +1118,8 @@ html[dir="ltr"] .setting-row-chevron { transform: rotate(180deg); }
 .entry-table-wrap .queue-money { display: inline-flex; align-items: center; gap: 4px; }
 .entry-table-wrap .queue-ccy { width: 108px; height: 28px; padding: 2px 6px; font-size: 10px; border-radius: 7px; }
 .entry-table-wrap .queue-date { font-size: 10px; letter-spacing: -0.2px; }
+.entry-table-tools { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.entry-table-tools .col-menu-btn { height: 34px; }
 .entry-table-wrap td .money-display { display: inline-block; padding: 4px 2px; }
 .entry-table-foot td { font-weight: 700; }
 .money-display { font-variant-numeric: tabular-nums; font-weight: 700; }
@@ -1954,6 +1966,42 @@ table.tbl.tbl-hawala { width: max-content !important; min-width: 100%; table-lay
 table.tbl.tbl-hawala th { font-size: 9.5px; white-space: nowrap; }
 table.tbl.tbl-hawala td { white-space: nowrap; }
 table.tbl.tbl-hawala td .tbl-act { flex-wrap: nowrap; }
+
+/* وقتی کاربر عرض ستون را دستی تنظیم می‌کند، محتوای بلند نباید ستون را باز کند. */
+table.tbl.cols-sized { table-layout: fixed; }
+table.tbl.cols-sized.tbl-hawala { width: 100% !important; min-width: 100% !important; }
+table.tbl.cols-sized th,
+table.tbl.cols-sized td { overflow: hidden; text-overflow: ellipsis; }
+table.tbl.cols-sized th { padding-inline: 8px; }
+table.tbl.cols-sized td { padding-inline: 8px; }
+
+/* رنگ سطرهای حوالهٔ دریافتی بر اساس وضعیت — آبی=اجراشده، کهربایی=در انتظار، سرخ=لغو */
+table.tbl.tbl-hawala tbody tr.row-passed { background: linear-gradient(90deg, var(--blue-soft), transparent 74%); }
+table.tbl.tbl-hawala tbody tr.row-pending { background: linear-gradient(90deg, var(--amber-soft), transparent 74%); }
+table.tbl.tbl-hawala tbody tr.row-cancelled { background: linear-gradient(90deg, var(--red-soft), transparent 74%); }
+table.tbl.tbl-hawala tbody tr.row-cancelled td { color: var(--muted); }
+table.tbl.tbl-hawala tbody tr.row-passed:hover { background: var(--blue-soft); }
+table.tbl.tbl-hawala tbody tr.row-pending:hover { background: var(--amber-soft); }
+table.tbl.tbl-hawala tbody tr.row-cancelled:hover { background: var(--red-soft); }
+table.tbl.tbl-hawala tbody tr.row-selected > td { box-shadow: inset 0 1px 0 var(--accent), inset 0 -1px 0 var(--accent); }
+table.tbl.tbl-hawala tbody tr.row-selected > td:first-child { box-shadow: inset 3px 0 0 var(--accent), inset 0 1px 0 var(--accent), inset 0 -1px 0 var(--accent); }
+.rec-pick-cell { width: 56px; white-space: nowrap; }
+.rec-pick { width: 14px; height: 14px; margin-inline-end: 5px; accent-color: var(--accent); vertical-align: middle; cursor: pointer; }
+.rec-pick:disabled { opacity: .28; cursor: default; }
+.rec-pick-index { display: inline-block; min-width: 14px; color: var(--muted-2); font-size: 9.5px; }
+.bulk-pass-bar {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 8px;
+  padding: 10px 16px; border-top: 1px solid var(--line-2); background: var(--paper-2);
+}
+.bulk-pass-info { flex: 1 1 180px; min-width: 0; font-size: 10.5px; color: var(--muted); }
+.bulk-pass-info b { color: var(--ink); font-size: 12px; }
+.bulk-pass-target { flex: 0 0 230px; min-width: 180px; }
+.bulk-pass-target .input { height: 34px; font-size: 11px; }
+.bulk-pass-bar .btn { white-space: nowrap; height: 34px; }
+@media (max-width: 720px) {
+  .bulk-pass-bar { padding: 9px 10px; }
+  .bulk-pass-target { flex: 1 1 160px; }
+}
 
 /* روزنامچهٔ بازطراحی‌شده — دخل/کیش، دفتر معاملات و بستن روز */
 .roz-view-tabs { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 12px; }

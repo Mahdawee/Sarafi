@@ -7,7 +7,7 @@ import { importSqlDump } from "../src/db/sql-import";
 import {
   createExchange, createJournal, createReceivedHawala, createSentHawala, currencies,
   customerAccountExists, ensureOpeningBalanceStatements, getCompany, nextCustomerAccount,
-  nextHawalaNumber, passReceivedHawala,
+  nextHawalaNumber, passReceivedHawala, passReceivedHawalaBatch,
 } from "../src/db/accounting";
 import { balancesByCurrency, dashboardData } from "../src/db/queries";
 import { insertRow, nowSql, todaySql, uid } from "../src/db/util";
@@ -68,6 +68,38 @@ describe("رفع باگ‌های محاسباتی", () => {
     expect(Number(byCcy.get(usd)?.credit)).toBe(50);
     expect(rows.every((r) => Number(r.debit) === 0)).toBe(true);
     expect(rows.length).toBe(2);
+  });
+
+  it("اجرای گروهی حواله‌های دریافتی اتمیک است و نقد/به‌حساب را درست ثبت می‌کند", async () => {
+    await createReceivedHawala([
+      { date: "2024-03-01", recHawalaType: "rec_hawala_with_account", hawalaIsRate: "simple", fromAccount: accounts[0].uid, toAccount: accounts[1].uid, hawalaNum: "940001", sender: "الف", receiver: "ب", sendCurrency: usd, sendAmount: 100, status: "pending" },
+      { date: "2024-03-02", recHawalaType: "rec_hawala_with_account", hawalaIsRate: "simple", fromAccount: accounts[0].uid, toAccount: accounts[1].uid, hawalaNum: "940002", sender: "ج", receiver: "د", sendCurrency: usd, sendAmount: 200, status: "pending" },
+    ]);
+    const hs = await all<any>(`SELECT uid, rec_hawala_num FROM recieved_hawala WHERE rec_hawala_num IN (940001,940002) ORDER BY rec_hawala_num`);
+    const n = await passReceivedHawalaBatch(hs.map((h) => h.uid), accounts[2].uid, "2024-03-10", { hawalaStatusType: "hawala_status_account" });
+    expect(n).toBe(2);
+    const passed = await all<any>(`SELECT status, to_account, hawala_status_type FROM recieved_hawala WHERE uid IN (?,?)`, [hs[0].uid, hs[1].uid]);
+    expect(passed.every((h) => h.status === "passed" && h.to_account === accounts[2].uid && h.hawala_status_type === "hawala_status_account")).toBe(true);
+    const sum = await first<any>(`SELECT SUM(CAST(credit AS REAL)) AS c FROM statement WHERE customer=? AND date(statement_date)='2024-03-10'`, [accounts[2].uid]);
+    expect(Number(sum?.c || 0)).toBeGreaterThanOrEqual(300);
+
+    // نقد: قید شرکت باید مخفی و نوعیت اجرا cash باشد.
+    await createReceivedHawala([{ date: "2024-03-03", recHawalaType: "rec_hawala_without_account", hawalaIsRate: "simple", fromAccount: accounts[0].uid, hawalaNum: "940003", sender: "هـ", receiver: "و", sendCurrency: usd, sendAmount: 50, status: "pending" }]);
+    const cashRow = await first<any>(`SELECT uid FROM recieved_hawala WHERE rec_hawala_num=940003`);
+    const company = await getCompany();
+    expect(await passReceivedHawalaBatch([cashRow.uid], company.uid, "2024-03-11", { hawalaStatusType: "hawala_status_cash" })).toBe(1);
+    const cash = await first<any>(`SELECT status, hawala_status_type FROM recieved_hawala WHERE uid=?`, [cashRow.uid]);
+    expect(cash?.status).toBe("passed");
+    expect(cash?.hawala_status_type).toBe("hawala_status_cash");
+    const hidden = await first<any>(`SELECT hide FROM statement WHERE module_uid=? AND cross_check_id LIKE 'rec_hawala_pass_to_%'`, [cashRow.uid]);
+    expect(hidden?.hide).toBe("yes");
+
+    // اگر یکی از شناسه‌ها معتبر نباشد، هیچ‌کدام نباید تغییر کند.
+    await createReceivedHawala([{ date: "2024-03-04", recHawalaType: "rec_hawala_with_account", hawalaIsRate: "simple", fromAccount: accounts[0].uid, toAccount: accounts[1].uid, hawalaNum: "940004", sender: "ز", receiver: "ح", sendCurrency: usd, sendAmount: 70, status: "pending" }]);
+    const valid = await first<any>(`SELECT uid FROM recieved_hawala WHERE rec_hawala_num=940004`);
+    await expect(passReceivedHawalaBatch([valid.uid, "NOPE"], accounts[2].uid, "2024-03-12", { hawalaStatusType: "hawala_status_account" })).rejects.toThrow();
+    const untouched = await first<any>(`SELECT status FROM recieved_hawala WHERE uid=?`, [valid.uid]);
+    expect(untouched?.status).toBe("pending");
   });
 
   it("تاریخِ هر ردیف صف جداگانه در حوالهٔ ارسالی و دریافتی ذخیره می‌شود", async () => {

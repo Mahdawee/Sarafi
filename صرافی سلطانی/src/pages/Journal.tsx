@@ -354,7 +354,7 @@ function NewJournalModal({ open, onClose, currencies, company, customers, onSave
             <thead><tr><th>تایپ کردن</th><th>حساب</th><th>واحد پول</th><th>مبلغ</th><th>Details</th><th>انجام</th></tr></thead>
             <tbody>
               {queue.map((r, i) => (
-                <tr key={i}>
+                <tr key={i} className={r.transType === "credit" ? "ms-row-credit" : "ms-row-debit"}>
                   <td><span className={`chip ${r.transType === "credit" ? "green" : "red"}`}>{r.transType === "credit" ? "جمع" : "بنام"}</span></td>
                   <td>{nameOf(r.account)}</td>
                   <td>{ccyName(r.currency)}</td>

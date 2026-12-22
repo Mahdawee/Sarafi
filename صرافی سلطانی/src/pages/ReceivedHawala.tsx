@@ -1,12 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { ArrowDownToLine, CheckCircle2, Download, Eye, Pencil, Plus, Printer, Send, Trash2, Upload, X, XCircle } from "lucide-react";
+import { ArrowDownToLine, CheckCircle2, Download, Eye, Landmark, Pencil, Plus, Printer, Send, Trash2, Upload, X, XCircle } from "lucide-react";
 import { useApp, loadCustomersForPicker } from "../state/app";
 import { useAsync, useDebounced, useTablePageSize } from "../lib/hooks";
 import { usePageMemory } from "../lib/pageMemory";
 import { hawalaList, isRecHawalaCash } from "../db/queries";
 import { all } from "../db/database";
-import { cancelReceivedHawala, createReceivedHawala, deleteByUid, nextHawalaNumber, nextNumber, passReceivedHawala, round2 } from "../db/accounting";
+import { cancelReceivedHawala, createReceivedHawala, deleteByUid, nextHawalaNumber, nextNumber, passReceivedHawala, passReceivedHawalaBatch, round2 } from "../db/accounting";
 import {
   Confirm, CurrencySelect, CustomerPicker, DateText, Empty, ErrorBox, Field, Loading, Modal, PageHead,
   Pagination, SearchInput, SearchSelect, useToast,
@@ -19,6 +19,11 @@ import { preferredCurrency } from "../lib/prefs";
 import { hawalaRepCustomers } from "../lib/hawala";
 import { exportCsv, exportExcel } from "../lib/csv";
 import { todaySql } from "../db/util";
+
+/** فقط حوالهٔ در انتظار و لغو‌نشده قابل انتخاب/اجرای گروهی است. */
+function isPendingRec(h: any): boolean {
+  return h?.status === "pending" && h?.cancelled !== "yes";
+}
 
 export default function ReceivedHawala() {
   const { currencies, revision, refresh, company } = useApp();
@@ -39,6 +44,11 @@ export default function ReceivedHawala() {
   const [passing, setPassing] = useState<any>(null);
   const [cancelling, setCancelling] = useState<any>(null);
   const [editing, setEditing] = useState<any>(null);
+  const [picked, setPicked] = useState<Set<string>>(new Set());
+  const [batchAccount, setBatchAccount] = useState("");
+  const [batchBusy, setBatchBusy] = useState(false);
+  const [batchConfirm, setBatchConfirm] = useState<null | { to: string }>(null);
+  const selectAllRef = useRef<HTMLInputElement>(null);
   const [customers, setCustomers] = useState<any[]>([]);
   const tableScope = useRef<HTMLDivElement>(null);
   const colLabels = ["#", "تاریخ", "تاریخ پاس", "نمبر حواله", "فرستنده", "گیرنده", "از کانال", "به کانال", "ولایت", "مبلغ", "نرخ", "مبلغ تبادله", "تذکره", "موبایل", "سند", "حوالهٔ ارسالی", "وضعیت", "انتقال", "به حساب", "کمیشن کانال", "کمیشن شعبه", "کمیشن پاس", "ثبت‌کننده", "عملیات"];
@@ -62,6 +72,25 @@ export default function ReceivedHawala() {
     [dq, status, from, to, currency, account, page, pageSize, revision]
   );
   const sorted = useSortable<any>(data?.rows || []);
+  const pendingRows = useMemo(() => sorted.rows.filter(isPendingRec), [sorted.rows]);
+  const pickedRows = useMemo(() => sorted.rows.filter((h: any) => picked.has(h.uid)), [sorted.rows, picked]);
+  const allPendingPicked = pendingRows.length > 0 && pendingRows.every((h: any) => picked.has(h.uid));
+  const somePendingPicked = pendingRows.some((h: any) => picked.has(h.uid));
+  const batchTargets = useMemo(
+    () => (customers || []).filter((c: any) => c.uid !== company?.uid),
+    [customers, company?.uid]
+  );
+  const batchTargetName = useMemo(() => {
+    const c = (customers || []).find((x: any) => x.uid === batchAccount);
+    return c?.name_full || `${c?.firstname || ""} ${c?.lastname || ""}`.trim() || batchAccount;
+  }, [customers, batchAccount]);
+  useEffect(() => {
+    if (selectAllRef.current) selectAllRef.current.indeterminate = somePendingPicked && !allPendingPicked;
+  }, [somePendingPicked, allPendingPicked]);
+  useEffect(() => {
+    // با تغییر فلتر/صفحه، انتخاب‌های قبلی به ردیف‌های صفحهٔ تازه قاطی نشوند.
+    setPicked(new Set());
+  }, [q, status, from, to, currency, account, page, pageSize, revision]);
   useEffect(() => {
     const editUid = params.get("edit");
     if (!editUid) return;
@@ -123,6 +152,47 @@ export default function ReceivedHawala() {
     catch (e: any) { toast.push(String(e?.message || e), "error"); }
   }
 
+  function togglePick(uid: string, checked: boolean) {
+    setPicked((prev) => {
+      const next = new Set(prev);
+      if (checked) next.add(uid); else next.delete(uid);
+      return next;
+    });
+  }
+  function toggleAllPending(checked: boolean) {
+    setPicked((prev) => {
+      const next = new Set(prev);
+      pendingRows.forEach((h: any) => { if (checked) next.add(h.uid); else next.delete(h.uid); });
+      return next;
+    });
+  }
+
+  async function runBatchPass(toAccount: string) {
+    if (batchBusy) return;
+    const rows = pickedRows.filter(isPendingRec);
+    if (!rows.length) { toast.push("حوالهٔ در انتظاری انتخاب نشده است", "error"); setBatchConfirm(null); return; }
+    if (!toAccount && !company?.uid) { toast.push("حساب شرکت پیدا نشد", "error"); setBatchConfirm(null); return; }
+    setBatchBusy(true);
+    try {
+      const n = await passReceivedHawalaBatch(rows.map((h: any) => h.uid), toAccount || company.uid, todaySql(), {
+        // نقد = قید مخفی شرکت؛ حساب = جمع شدن مبلغ در حساب مشتری انتخاب‌شده.
+        hawalaStatusType: toAccount ? "hawala_status_account" : "hawala_status_cash",
+      });
+      setPicked(new Set());
+      setBatchAccount("");
+      toast.push(`${n} حواله ${toAccount ? "به حساب پاس" : "به صورت نقد اجرا"} شد`);
+      reload();
+      refresh();
+    } catch (e: any) {
+      // تابع گروهی همهٔ ردیف‌ها را اول اعتبارسنجی می‌کند؛ در خطا هیچ چیز ثبت نشده
+      // و انتخاب‌ها برای اصلاح/تلاش دوباره باقی می‌مانند.
+      toast.push(String(e?.message || e), "error");
+    } finally {
+      setBatchBusy(false);
+      setBatchConfirm(null);
+    }
+  }
+
   return (
     <>
       <PageHead title="لیست حواله های دریافتی" desc="حواله‌های وارده از نمایندگی‌ها و اجرای آن‌ها"
@@ -146,6 +216,25 @@ export default function ReceivedHawala() {
           <ColumnMenu labels={colLabels} hidden={cols.hidden} onToggle={cols.toggle} onReset={cols.reset} widths={cols.widths} onWidth={cols.setWidth} onResetWidths={cols.resetWidths} />
           {(q || status || from || to || currency || account) && <button className="btn btn-sm btn-ghost" onClick={() => { setQ(""); setStatus(""); setFrom(""); setTo(""); setCurrency(""); setAccount(""); setPage(1); }}><X size={13} /> پاک کردن</button>}
         </div>
+        <div className="bulk-pass-bar">
+          <div className="bulk-pass-info">
+            {pickedRows.length
+              ? <><b>{pickedRows.length}</b> حوالهٔ در انتظار انتخاب شده است</>
+              : "برای اجرای گروهی، حواله‌های در انتظار را از ستون اول انتخاب کنید."}
+          </div>
+          <div className="bulk-pass-target">
+            <CustomerPicker customers={batchTargets} value={batchAccount} onChange={setBatchAccount}
+              placeholder="حساب مقصد (اختیاری)" />
+          </div>
+          <button type="button" className="btn btn-success" disabled={!pickedRows.length || batchBusy}
+            onClick={() => setBatchConfirm({ to: "" })}>
+            {batchBusy ? <span className="spinner light" /> : <CheckCircle2 size={15} />} پاس/اجرا
+          </button>
+          <button type="button" className="btn btn-primary" disabled={!pickedRows.length || !batchAccount || batchBusy}
+            onClick={() => setBatchConfirm({ to: batchAccount })}>
+            {batchBusy ? <span className="spinner light" /> : <Landmark size={15} />} پاس به حساب
+          </button>
+        </div>
         {error && <ErrorBox error={error} onRetry={reload} />}
         {loading && !data ? <Loading /> : data ? (
           <>
@@ -155,7 +244,12 @@ export default function ReceivedHawala() {
                 <table className="tbl tbl-hawala">
                   <thead>
                     <tr>
-                      <th style={{ width: 42 }}>#</th>
+                      <th className="rec-pick-cell">
+                        <input ref={selectAllRef} type="checkbox" className="rec-pick" checked={allPendingPicked}
+                          disabled={!pendingRows.length} onChange={(e) => toggleAllPending(e.target.checked)}
+                          aria-label="انتخاب همه حواله‌های در انتظار" title="انتخاب همه حواله‌های در انتظار" />
+                        #
+                      </th>
                       <SortTh label="تاریخ" col="rec_hawala_date" sort={sorted.sort} onSort={sorted.toggle} />
                       <SortTh label="تاریخ پاس" col="status_date" sort={sorted.sort} onSort={sorted.toggle} />
                       <SortTh label="نمبر حواله" col="rec_hawala_num" sort={sorted.sort} onSort={sorted.toggle} />
@@ -179,8 +273,16 @@ export default function ReceivedHawala() {
                   </thead>
                   <tbody>
                     {sorted.rows.map((h, i) => (
-                      <tr key={h.uid}>
-                        <td>{(page - 1) * 25 + i + 1}</td>
+                      <tr key={h.uid}
+                        className={`${isPendingRec(h) ? "row-pending" : h.cancelled === "yes" || h.status === "cancelled" ? "row-cancelled" : "row-passed"}${picked.has(h.uid) ? " row-selected" : ""}`}>
+                        <td className="rec-pick-cell">
+                          {isPendingRec(h) && (
+                            <input type="checkbox" className="rec-pick" checked={picked.has(h.uid)}
+                              onChange={(e) => togglePick(h.uid, e.target.checked)}
+                              aria-label={`انتخاب حوالهٔ ${h.rec_hawala_num ?? h.uid}`} />
+                          )}
+                          <span className="rec-pick-index">{(page - 1) * 25 + i + 1}</span>
+                        </td>
                         <td><DateText value={h.rec_hawala_date} /></td>
                         <td><DateText value={h.status_date} /></td>
                         <td><span className="chip gray" dir="ltr">{h.rec_hawala_num || h.hawala_num_manual || "—"}</span></td>
@@ -272,6 +374,13 @@ export default function ReceivedHawala() {
 
       <PassModal open={!!passing} onClose={() => setPassing(null)} hawala={passing} customers={customers}
         company={company} currencies={currencies} onDone={() => { setPassing(null); reload(); refresh(); }} />
+      <Confirm open={!!batchConfirm} onClose={() => setBatchConfirm(null)}
+        onConfirm={() => runBatchPass(batchConfirm?.to || "")} danger={false}
+        title="اجرای گروهی حواله‌های دریافتی"
+        confirmText={batchConfirm?.to ? "پاس به حساب" : "پاس/اجرا"}
+        text={batchConfirm?.to
+          ? <>{pickedRows.length} حوالهٔ در انتظار به حساب <b>{batchTargetName}</b> جمع شود؟ مبلغ هر حواله با ارز خودش قید می‌شود.</>
+          : <>{pickedRows.length} حوالهٔ در انتظار به صورت نقد اجرا شود؟ این حواله‌ها در روزنامچهٔ نقدی حساب شرکت ثبت می‌شوند.</>} />
       <Confirm open={!!deleting} onClose={() => setDeleting(null)} onConfirm={remove}
         text={<>حوالهٔ نمبر <b>{deleting?.rec_hawala_num}</b> و همهٔ قیدهای استیتمنت آن حذف شود؟</>} />
       <Confirm open={!!cancelling} onClose={() => setCancelling(null)} onConfirm={cancel} confirmText="لغو حواله"
@@ -291,6 +400,9 @@ function RecModal({ open, onClose, currencies, customers, company, onSaved }: {
   const [busy, setBusy] = useState(false);
   const [showInfo, setShowInfo] = useState(false);
   const [queue, setQueue] = useState<any[]>([]);
+  const queueTableScope = useRef<HTMLDivElement>(null);
+  const queueCols = useColumnVisibility("rec-queue");
+  const queueLabels = ["تاریخ", "نمبر حواله", "فرستنده", "گیرنده", "مبلغ ارسالی", "نرخ", "مبلغ دریافتی", "از حساب", "به حساب", "کمیشن برد", "کمیشن رسید", "عملیات"];
   const defaultCcy = preferredCurrency(currencies);
   const blank = () => ({
     date: todaySql(), status: "pending", hawalaIsRate: "simple", recHawalaType: "rec_hawala_without_account",
@@ -557,9 +669,15 @@ function RecModal({ open, onClose, currencies, customers, company, onSaved }: {
           </>
         )}
 
-        <div style={{ marginTop: 12 }}><button type="button" className="btn btn-primary" onClick={addRow}>Add</button></div>
+        <div className="entry-table-tools" style={{ marginTop: 12 }}>
+          <button type="button" className="btn btn-primary" onClick={addRow}>Add</button>
+          <ColumnMenu labels={queueLabels} hidden={queueCols.hidden} onToggle={queueCols.toggle}
+            onReset={queueCols.reset} widths={queueCols.widths} onWidth={queueCols.setWidth}
+            onResetWidths={queueCols.resetWidths} />
+        </div>
 
-        <div className="entry-table-wrap" style={{ marginTop: 10 }}>
+        <div className="entry-table-wrap" ref={queueTableScope} style={{ marginTop: 10 }}>
+          <ColumnHider scopeRef={queueTableScope} hidden={queueCols.hidden} widths={queueCols.widths} />
           <table className="tbl">
             <thead>
               <tr><th>Date</th><th>Hawala#</th><th>Sender</th><th>Receiver</th><th>Send/Amount</th><th>Rate</th><th>Received/Amount</th><th>From/Acc</th><th>To/Acc</th><th>Dr/Com</th><th>Cr/Com</th><th>Action</th></tr>
