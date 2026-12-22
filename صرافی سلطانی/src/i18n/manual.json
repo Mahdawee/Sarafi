@@ -5655,5 +5655,17 @@
 "نمبر حساب {{0}} قبلاً برای مشتری دیگری ثبت شده است": {
 "en": "Account number {{0}} is already used by another customer",
 "ps": "د حساب نمبر {{0}} لا دمخه د بل مشتري لپاره ثبت شوی دی"
+},
+"تاریخ، نمبر حواله، فرستنده، گیرنده و مبلغ هر ردیف را کامل کنید": {
+"en": "Complete the date, hawala number, sender, receiver and amount for every row",
+"ps": "د هرې کرښې لپاره نېټه، د حوالې نمبر، لېږدونکی، ترلاسه کوونکی او مقدار بشپړ کړئ"
+},
+"تاریخ، نمایندگی، نمبر حواله، فرستنده، گیرنده و مبلغ هر ردیف را کامل کنید": {
+"en": "Complete the date, representative, hawala number, sender, receiver and amount for every row",
+"ps": "د هرې کرښې لپاره نېټه، نمایندګي، د حوالې نمبر، لېږدونکی، ترلاسه کوونکی او مقدار بشپړ کړئ"
+},
+"تاریخ حواله": {
+"en": "Hawala date",
+"ps": "د حوالې نېټه"
 }
 }

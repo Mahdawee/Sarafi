@@ -70,6 +70,24 @@ describe("رفع باگ‌های محاسباتی", () => {
     expect(rows.length).toBe(2);
   });
 
+  it("تاریخِ هر ردیف صف جداگانه در حوالهٔ ارسالی و دریافتی ذخیره می‌شود", async () => {
+    const sent = await createSentHawala([
+      { date: "2024-02-01", hawalaType: "sent_hawala_cash", hawalaIsRate: "simple", hawalaNum: "930001", sender: "الف", receiver: "ب", sendCurrency: usd, sendAmount: 10 },
+      { date: "2024-02-02", hawalaType: "sent_hawala_cash", hawalaIsRate: "simple", hawalaNum: "930002", sender: "ج", receiver: "د", sendCurrency: usd, sendAmount: 20 },
+    ]);
+    expect(sent).toBe(2);
+    const sentRows = await all<any>(`SELECT hawala_num, hawala_date FROM sent_hawala WHERE hawala_num IN ('930001','930002') ORDER BY hawala_num`);
+    expect(sentRows.map((r) => r.hawala_date)).toEqual(["2024-02-01", "2024-02-02"]);
+
+    const rec = await createReceivedHawala([
+      { date: "2024-02-03", recHawalaType: "rec_hawala_with_account", hawalaIsRate: "simple", fromAccount: accounts[0].uid, toAccount: accounts[1].uid, hawalaNum: "930003", sender: "هـ", receiver: "و", sendCurrency: usd, sendAmount: 30, status: "pending" },
+      { date: "2024-02-04", recHawalaType: "rec_hawala_with_account", hawalaIsRate: "simple", fromAccount: accounts[0].uid, toAccount: accounts[1].uid, hawalaNum: "930004", sender: "ز", receiver: "ح", sendCurrency: usd, sendAmount: 40, status: "pending" },
+    ]);
+    expect(rec).toBe(2);
+    const recRows = await all<any>(`SELECT rec_hawala_num, rec_hawala_date FROM recieved_hawala WHERE rec_hawala_num IN (930003,930004) ORDER BY rec_hawala_num`);
+    expect(recRows.map((r) => r.rec_hawala_date)).toEqual(["2024-02-03", "2024-02-04"]);
+  });
+
   it("کمیشن برد حوالهٔ دریافتی نادیده گرفته نمی‌شود و کمیشن پاس هم قید می‌شود", async () => {
     await createReceivedHawala([{
       date, recHawalaType: "rec_hawala_with_account", hawalaIsRate: "simple",

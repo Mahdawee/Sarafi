@@ -393,8 +393,8 @@ function SentModal({ open, onClose, currencies, customers, company, onSaved }: {
 
   async function submit() {
     if (!queue.length) return toast.push("حداقل یک حواله را به لیست اضافه کنید", "error");
-    const invalid = queue.find((r) => !String(r.hawalaNum || "").trim() || !String(r.sender || "").trim() || !String(r.receiver || "").trim() || !num(r.sendAmount));
-    if (invalid) return toast.push("نمبر حواله، فرستنده، گیرنده و مبلغ هر ردیف را کامل کنید", "error");
+    const invalid = queue.find((r) => !r.date || !String(r.hawalaNum || "").trim() || !String(r.sender || "").trim() || !String(r.receiver || "").trim() || !num(r.sendAmount));
+    if (invalid) return toast.push("تاریخ، نمبر حواله، فرستنده، گیرنده و مبلغ هر ردیف را کامل کنید", "error");
     setBusy(true);
     try {
       const n = await createSentHawala(queue.map((r) => ({
@@ -542,7 +542,15 @@ function SentModal({ open, onClose, currencies, customers, company, onSaved }: {
             <tbody>
               {queue.map((r, i) => (
                 <tr key={i}>
-                  <td><DateText value={r.date} /></td>
+                  <td>
+                    <DatePicker
+                      className="input ltr queue-input queue-date"
+                      value={r.date}
+                      onChange={(e) => updateRow(i, { date: e.target.value })}
+                      style={{ width: 136 }}
+                      title="تاریخ حواله"
+                    />
+                  </td>
                   <td><input className="input ltr queue-input num" inputMode="numeric" value={r.hawalaNum ?? ""} onChange={(e) => updateRow(i, { hawalaNum: e.target.value })} /></td>
                   <td><input className="input queue-input" value={r.sender ?? ""} onChange={(e) => updateRow(i, { sender: e.target.value })} /></td>
                   <td><input className="input queue-input" value={r.receiver ?? ""} onChange={(e) => updateRow(i, { receiver: e.target.value })} /></td>
