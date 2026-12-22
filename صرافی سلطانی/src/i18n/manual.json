@@ -5643,5 +5643,17 @@
 "نمایندگی، نمبر حواله، فرستنده، گیرنده و مبلغ هر ردیف را کامل کنید": {
 "en": "Complete the representative, hawala number, sender, receiver and amount for every row",
 "ps": "د هرې کرښې لپاره نمایندګي، د حوالې نمبر، لېږدونکی، ترلاسه کوونکی او مقدار بشپړ کړئ"
+},
+"تاریخ حساب افتتاحیه": {
+"en": "Opening balance date",
+"ps": "د افتتاحيې حساب نېټه"
+},
+"نمبر حساب مشتری را وارد کنید": {
+"en": "Enter the customer account number",
+"ps": "د مشتري د حساب نمبر ولیکئ"
+},
+"نمبر حساب {{0}} قبلاً برای مشتری دیگری ثبت شده است": {
+"en": "Account number {{0}} is already used by another customer",
+"ps": "د حساب نمبر {{0}} لا دمخه د بل مشتري لپاره ثبت شوی دی"
 }
 }

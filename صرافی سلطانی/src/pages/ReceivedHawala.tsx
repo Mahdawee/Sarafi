@@ -372,6 +372,15 @@ function RecModal({ open, onClose, currencies, customers, company, onSaved }: {
     setQueue((q) => q.map((r, i) => (i === index ? { ...r, ...patch } : r)));
   }
 
+  function updateCurrency(index: number, key: "sendCurrency" | "recCurrency", value: string) {
+    setQueue((q) => q.map((r, i) => {
+      if (i !== index) return r;
+      const next = { ...r, [key]: value };
+      if (key === "sendCurrency" && r.hawalaIsRate !== "exchange") next.recCurrency = value;
+      return next;
+    }));
+  }
+
   function updateSendAmount(index: number, value: string) {
     setQueue((q) => q.map((r, i) => {
       if (i !== index) return r;
@@ -563,15 +572,24 @@ function RecModal({ open, onClose, currencies, customers, company, onSaved }: {
                   <td><input className="input queue-input" value={r.sender ?? ""} onChange={(e) => updateRow(i, { sender: e.target.value })} /></td>
                   <td><input className="input queue-input" value={r.receiver ?? ""} onChange={(e) => updateRow(i, { receiver: e.target.value })} /></td>
                   <td className="ltr money">
-                    <input className="input ltr queue-input money" inputMode="decimal" value={r.sendAmount ?? ""} onChange={(e) => updateSendAmount(i, e.target.value)} />
-                    <small>{ccyName(r.sendCurrency)}</small>
+                    <div className="queue-money">
+                      <input className="input ltr queue-input money" inputMode="decimal" value={r.sendAmount ?? ""} onChange={(e) => updateSendAmount(i, e.target.value)} />
+                      <select className="select queue-ccy" value={r.sendCurrency || ""} onChange={(e) => updateCurrency(i, "sendCurrency", e.target.value)}>
+                        {currencies.map((c: any) => <option key={c.uid} value={c.uid}>{c.name}</option>)}
+                      </select>
+                    </div>
                   </td>
                   <td className="ltr">{r.hawalaIsRate === "exchange" ? fmt(r.rate, 2) : "—"}</td>
                   <td className="ltr money">
                     {r.hawalaIsRate === "exchange"
-                      ? <input className="input ltr queue-input money" inputMode="decimal" value={r.recAmount ?? ""} onChange={(e) => updateRow(i, { recAmount: e.target.value })} />
+                      ? <div className="queue-money">
+                          <input className="input ltr queue-input money" inputMode="decimal" value={r.recAmount ?? ""} onChange={(e) => updateRow(i, { recAmount: e.target.value })} />
+                          <select className="select queue-ccy" value={r.recCurrency || ""} onChange={(e) => updateCurrency(i, "recCurrency", e.target.value)}>
+                            {currencies.map((c: any) => <option key={c.uid} value={c.uid}>{c.name}</option>)}
+                          </select>
+                        </div>
                       : <span className="money-display">{fmt(r.sendAmount)}</span>}
-                    <small>{ccyName(r.hawalaIsRate === "exchange" ? r.recCurrency : r.sendCurrency)}</small>
+                    {r.hawalaIsRate !== "exchange" && <small>{ccyName(r.sendCurrency)}</small>}
                   </td>
                   <td>{r.recHawalaType === "rec_hawala_without_account" ? company.name : nameOf(r.fromAccount)}</td>
                   <td>{nameOf(r.toAccount)}</td>

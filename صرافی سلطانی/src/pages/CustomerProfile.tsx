@@ -11,7 +11,7 @@ import { useAsync, useTablePageSize } from "../lib/hooks";
 import { usePageMemory } from "../lib/pageMemory";
 import { all, first } from "../db/database";
 import { customerBalances } from "../db/queries";
-import { currencies, setOpeningBalance, toUsd } from "../db/accounting";
+import { currencies, customerAccountExists, setOpeningBalance, toUsd } from "../db/accounting";
 import { updateRow, toNum } from "../db/util";
 import {
   DateText, Empty, ErrorBox, Field, Loading, Modal, Money, Pagination, SearchInput, Tabs, useToast, UserCell,
@@ -609,15 +609,20 @@ function OpeningModal({ open, onClose, customerUid, onSaved }: {
       const cs = await currencies();
       setCcys(cs);
       const existing = await all<any>(`SELECT * FROM customer_opening_balance WHERE customer_id=?`, [customerUid]);
-      const posted = await all<any>(`SELECT currency, statement_date FROM statement
+      const posted = await all<any>(`SELECT currency, statement_date, debit, credit FROM statement
         WHERE customer=? AND module_name='Opening Balance' AND COALESCE(hide,'no')<>'yes'
         ORDER BY statement_date DESC, id DESC`, [customerUid]);
       const v: Record<string, { d: string; c: string }> = {};
       const ex: Record<string, boolean> = {};
       for (const c of cs) {
         const e = existing.find((x) => x.currency === c.uid);
-        v[c.uid] = { d: e?.debit && e.debit !== "0" ? String(e.debit) : "", c: e?.credit && e.credit !== "0" ? String(e.credit) : "" };
-        ex[c.uid] = !!e || posted.some((x) => x.currency === c.uid);
+        const p = posted.find((x) => x.currency === c.uid);
+        // اگر جدول رسمی صفر/خالی بود ولی قید استیتمنت مبلغ داشت، همان را نشان
+        // بده تا ذخیرهٔ بعدی، ماندهٔ واقعی را با صفر جایگزین نکند.
+        const d = e?.debit && e.debit !== "0" ? e.debit : p?.debit && p.debit !== "0" ? p.debit : "";
+        const cr = e?.credit && e.credit !== "0" ? e.credit : p?.credit && p.credit !== "0" ? p.credit : "";
+        v[c.uid] = { d: String(d || ""), c: String(cr || "") };
+        ex[c.uid] = !!e || !!p;
       }
       setVals(v);
       setExisting(ex);
@@ -674,11 +679,16 @@ function EditCustomerModal({ open, onClose, customer, onSaved }: {
   const set = (k: string, v: any) => setF((x: any) => ({ ...x, [k]: v }));
 
   async function save() {
+    const account = String(f.account ?? "").trim();
+    if (account && (await customerAccountExists(account, customer.uid))) {
+      toast.push(t("نمبر حساب {{0}} قبلاً برای مشتری دیگری ثبت شده است", [account]), "error");
+      return;
+    }
     setBusy(true);
     try {
       await updateRow("customers", customer.id, {
         firstname: f.firstname, lastname: f.lastname, phone: f.phone, whatsapp: f.whatsapp,
-        email: f.email, address: f.address, account: num(f.account) || null,
+        email: f.email, address: f.address, account: num(account) || null,
         type: f.type, type_h_k: f.type_h_k, tazkira: f.tazkira, father_name: f.father_name,
         job: f.job, source_of_income: f.source_of_income, monthly_income: f.monthly_income,
         goal_of_account: f.goal_of_account, danger_grade: f.danger_grade,

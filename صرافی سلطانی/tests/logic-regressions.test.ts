@@ -5,11 +5,12 @@ import { resolve } from "node:path";
 import { all, first, installAdapter, type RunResult, type SqlAdapter, type SqlValue } from "../src/db/database";
 import { importSqlDump } from "../src/db/sql-import";
 import {
-  createExchange, createJournal, createReceivedHawala, createSentHawala, currencies, getCompany,
+  createExchange, createJournal, createReceivedHawala, createSentHawala, currencies,
+  customerAccountExists, ensureOpeningBalanceStatements, getCompany, nextCustomerAccount,
   nextHawalaNumber, passReceivedHawala,
 } from "../src/db/accounting";
 import { balancesByCurrency, dashboardData } from "../src/db/queries";
-import { todaySql } from "../src/db/util";
+import { insertRow, nowSql, todaySql, uid } from "../src/db/util";
 
 class NodeAdapter implements SqlAdapter {
   readonly kind = "browser" as const;
@@ -150,6 +151,21 @@ describe("رفع باگ‌های محاسباتی", () => {
     expect(await nextHawalaNumber("sent", repA)).toBe(String(maxSentA + 11));
     expect(await nextHawalaNumber("sent", repB)).toBe(String(maxSentB + 1));
 
+    // اگر شماره‌گذاری یک نمایندگی قبلاً به ۹۰۰ رسیده ولی آخرین حوالهٔ آن
+    // (بر اساس تاریخ) ۱۳۶ است، شمارهٔ بعدی باید ۱۳۷ باشد نه ۹۰۱.
+    const resetRep = "REP_LATEST_DATE_TEST";
+    await createSentHawala([{
+      date: "2999-01-01", hawalaType: "sent_hawala_cash", hawalaNum: "900",
+      toAccount: resetRep, sender: "الف", receiver: "ب",
+      sendCurrency: usd, sendAmount: 100,
+    }]);
+    await createSentHawala([{
+      date: "2999-01-02", hawalaType: "sent_hawala_cash", hawalaNum: "136",
+      toAccount: resetRep, sender: "الف", receiver: "ب",
+      sendCurrency: usd, sendAmount: 100,
+    }]);
+    expect(await nextHawalaNumber("sent", resetRep)).toBe("137");
+
     const maxRecA = Number((await first<any>(
       `SELECT MAX(CAST(rec_hawala_num AS INTEGER)) AS m FROM recieved_hawala WHERE from_account=?`, [repA]
     ))?.m ?? 0);
@@ -163,6 +179,64 @@ describe("رفع باگ‌های محاسباتی", () => {
     }]);
     expect(await nextHawalaNumber("rec", repA)).toBe(String(maxRecA + 11));
     expect(await nextHawalaNumber("rec", repB)).toBe(String(maxRecB + 1));
+
+    await createReceivedHawala([{
+      date: "2999-01-01", recHawalaType: "rec_hawala_with_account", hawalaNum: "900",
+      fromAccount: resetRep, toAccount: accounts[2].uid, sender: "الف", receiver: "ب",
+      sendCurrency: usd, sendAmount: 100, status: "pending",
+    }]);
+    await createReceivedHawala([{
+      date: "2999-01-02", recHawalaType: "rec_hawala_with_account", hawalaNum: "136",
+      fromAccount: resetRep, toAccount: accounts[2].uid, sender: "الف", receiver: "ب",
+      sendCurrency: usd, sendAmount: 100, status: "pending",
+    }]);
+    expect(await nextHawalaNumber("rec", resetRep)).toBe("137");
+  });
+
+  it("افتتاحیهٔ واردشدهٔ بدون قید استیتمنت ترمیم می‌شود و شمارهٔ حساب تکراری نیست", async () => {
+    const customerUid = uid("CUS");
+    await insertRow("customers", {
+      uid: customerUid, firstname: "مشتری", lastname: "آزمون افتتاحیه",
+      type: "customer", is_customer: "no", account: "998877",
+      status: "active", created_at: nowSql(), import_query: "no",
+    });
+    await insertRow("customer_opening_balance", {
+      uid: uid("OB"), customer_id: customerUid, currency: usd,
+      debit: "77", credit: "0", created_at: "2024-01-02 10:00:00", import_query: "no",
+    });
+    // مسیر قدیمی: مبلغ فقط در JSON ستون مشتری است و در جدول رسمی نیست.
+    const jsonCustomer = uid("CUS");
+    await insertRow("customers", {
+      uid: jsonCustomer, firstname: "مشتری", lastname: "آزمون JSON",
+      type: "customer", is_customer: "no", account: "998878",
+      opening_balance: JSON.stringify({ [`debit_${usd}`]: "55", [`credit_${usd}`]: "0" }),
+      status: "active", created_at: "2024-01-03 09:00:00", import_query: "no",
+    });
+    expect(await ensureOpeningBalanceStatements(true)).toBeGreaterThan(0);
+    const st = await first<any>(
+      `SELECT * FROM statement WHERE customer=? AND module_name='Opening Balance'`,
+      [customerUid]
+    );
+    expect(Number(st?.debit)).toBe(77);
+    expect(st?.statement_date).toBe("2024-01-02");
+    expect(st?.entry_type).toBe("ob");
+    expect(st?.hide).toBe("no");
+    const stJson = await first<any>(
+      `SELECT * FROM statement WHERE customer=? AND module_name='Opening Balance'`,
+      [jsonCustomer]
+    );
+    expect(Number(stJson?.debit)).toBe(55);
+    expect(stJson?.statement_date).toBe("2024-01-03");
+    const obJson = await first<any>(
+      `SELECT * FROM customer_opening_balance WHERE customer_id=? AND currency=?`,
+      [jsonCustomer, usd]
+    );
+    expect(Number(obJson?.debit)).toBe(55);
+    expect(await customerAccountExists("998877")).toBe(true);
+    expect(await customerAccountExists("998877", customerUid)).toBe(false);
+    const next = await nextCustomerAccount();
+    expect(next).toBe("998879");
+    expect(await customerAccountExists(next)).toBe(false);
   });
 
   it("ماندهٔ مشتریان قیدهای پنهان شرکت را خنثی نمی‌کند", async () => {

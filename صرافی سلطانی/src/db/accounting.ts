@@ -8,7 +8,7 @@
  * هر سند تجاری علاوه بر حساب مشتری، طرف حساب شرکت را هم (در صورت لزوم، مخفی)
  * ثبت می‌کند تا مجموع دفتر در هر ارز متوازن بماند.
  */
-import { all, first, getMeta, run, scalar, transaction } from "./database";
+import { all, first, getMeta, run, scalar, setMeta, transaction } from "./database";
 import { getSession } from "../state/session";
 import { sortCurrencies } from "../lib/prefs";
 import {
@@ -111,7 +111,7 @@ export interface StatementInput {
   link?: string;
   hide?: boolean;
   isCommission?: boolean;
-  entryType?: "customer" | "company" | "other";
+  entryType?: "customer" | "company" | "other" | "ob";
   sender?: string | null;
   receiver?: string | null;
   hawala?: number | null;
@@ -1250,13 +1250,147 @@ export async function setOpeningBalance(customerUid: string, currencyUid: string
     const cmap = await currencyMap();
     await postStatements([{
       date: date || todaySql(), customer: customerUid, currency: currencyUid,
-      debit, credit, moduleUid: obUid, moduleName: "Opening Balance",
+      debit, credit, moduleUid: obUid, moduleName: "Opening Balance", entryType: "ob",
       link: `customers/edit/${customerUid}`, description: "ماندهٔ افتتاحیه",
       hide: false, crossCheck: `customer_opening_balance${obUid}`,
       remarks: "ماندهٔ افتتاحیه",
     }]);
   }
   await logActivity("Customer", "Opening", customerUid, `افتتاحیه ${currencyUid}: ${debit}/${credit}`, sess || {});
+}
+
+/**
+ * بکاپ‌های قدیمی گاهی ماندهٔ افتتاحیه را در `customer_opening_balance`
+ * دارند ولی سطر متناظر در `statement` ندارند. این تابع فقط برای همان
+ * حساب/ارزهایی که در استیتمنت قید افتتاحیه ندارند (یا قیدشان صفر است)
+ * سطر لازم را می‌سازد و تاریخ قید را از خود رکورد یا created_at می‌گیرد.
+ * ردیف‌های سالمِ موجود را دست نمی‌زند و یک‌بار اجرا می‌شود.
+ */
+export async function ensureOpeningBalanceStatements(force = false): Promise<number> {
+  const key = "opening_balance_statements_v1";
+  if (!force && (await getMeta(key)) === "1") return 0;
+  type Group = {
+    customer_id: string; currency: string; d: number; c: number;
+    created_at?: string | null; branch_id?: string | null;
+    needsTable?: boolean;
+  };
+  const groups = new Map<string, Group>();
+  const addGroup = (g: Group) => {
+    const k = `${g.customer_id}|${g.currency}`;
+    const old = groups.get(k);
+    if (!old) { groups.set(k, g); return; }
+    old.d += g.d; old.c += g.c;
+    if (!old.created_at && g.created_at) old.created_at = g.created_at;
+    if (!old.branch_id && g.branch_id) old.branch_id = g.branch_id;
+    if (g.needsTable) old.needsTable = true;
+  };
+
+  // جدول رسمی افتتاحیه: برای هر مشتری/ارز یک گروه
+  const tableRows = await all<any>(
+    `SELECT o.customer_id, o.currency,
+            SUM(CAST(COALESCE(o.debit,'0') AS REAL)) AS d,
+            SUM(CAST(COALESCE(o.credit,'0') AS REAL)) AS c,
+            MIN(o.created_at) AS created_at,
+            MIN(o.branch_id) AS branch_id
+     FROM customer_opening_balance o
+     JOIN customers c ON c.uid=o.customer_id
+     WHERE COALESCE(CAST(o.debit AS REAL),0)<>0 OR COALESCE(CAST(o.credit AS REAL),0)<>0
+     GROUP BY o.customer_id, o.currency`
+  );
+  const tableKeys = new Set<string>();
+  for (const r of tableRows) {
+    const g = {
+      customer_id: String(r.customer_id), currency: String(r.currency),
+      d: Number(r.d || 0), c: Number(r.c || 0),
+      created_at: r.created_at, branch_id: r.branch_id,
+    };
+    tableKeys.add(`${g.customer_id}|${g.currency}`);
+    addGroup(g);
+  }
+
+  // بکاپ‌های قدیمی همین مبالغ را در ستون JSON مشتری هم نگه می‌دارند؛ اگر
+  // جدول رسمی برای آن مشتری/ارز مبلغی نداشت، از JSON استفاده می‌کنیم.
+  const jsonRows = await all<any>(
+    `SELECT uid, opening_balance, created_at, branch_id FROM customers
+     WHERE opening_balance LIKE '%{%'`
+  );
+  for (const row of jsonRows) {
+    let parsed: any;
+    try { parsed = JSON.parse(String(row.opening_balance || "")); } catch { continue; }
+    if (!parsed || typeof parsed !== "object") continue;
+    for (const [field, raw] of Object.entries(parsed)) {
+      const m = /^(debit|credit)_(.+)$/.exec(field);
+      if (!m) continue;
+      const amount = Number(raw || 0);
+      if (!Number.isFinite(amount) || amount === 0) continue;
+      const currency = m[2];
+      const k = `${row.uid}|${currency}`;
+      if (tableKeys.has(k)) continue;
+      addGroup({
+        customer_id: String(row.uid), currency,
+        d: m[1] === "debit" ? amount : 0,
+        c: m[1] === "credit" ? amount : 0,
+        created_at: row.created_at, branch_id: row.branch_id,
+        needsTable: true,
+      });
+    }
+  }
+
+  // قیدهای افتتاحیهٔ غیرصفر باید در استیتمنت دیده شوند؛ در بعضی بکاپ‌ها
+  // hide=yes مانده‌اند و همین باعث می‌شود «ثبت نشده» به نظر برسند.
+  await run(`UPDATE statement SET hide='no'
+    WHERE module_name='Opening Balance'
+      AND (COALESCE(CAST(debit AS REAL),0)<>0 OR COALESCE(CAST(credit AS REAL),0)<>0)`);
+
+  let posted = 0;
+  for (const g of groups.values()) {
+    if (!g.customer_id || !g.currency || (!g.d && !g.c)) continue;
+    // اگر مبلغ فقط در JSON مشتری بود، جدول رسمی را هم پر می‌کنیم؛ وگرنه
+    // پنجرهٔ «ماندهٔ افتتاحیه» خالی نشان می‌دهد و ذخیرهٔ بعدی آن را صفر می‌کند.
+    if (g.needsTable) {
+      const ob = await first<any>(
+        `SELECT id FROM customer_opening_balance WHERE customer_id=? AND currency=?`,
+        [g.customer_id, g.currency]
+      );
+      if (ob?.id) {
+        await updateRow("customer_opening_balance", ob.id, { debit: String(g.d), credit: String(g.c) });
+      } else {
+        await insertRow("customer_opening_balance", {
+          uid: uid("OB"), customer_id: g.customer_id, currency: g.currency,
+          debit: String(g.d), credit: String(g.c),
+          branch_id: g.branch_id || null,
+          created_at: g.created_at || nowSql(), import_query: "no",
+        });
+      }
+    }
+    const existing = await all<any>(
+      `SELECT id, module_uid, statement_date, cross_check_id, debit, credit
+       FROM statement
+       WHERE customer=? AND currency=? AND module_name='Opening Balance'
+       ORDER BY id`,
+      [g.customer_id, g.currency]
+    );
+    // اگر قید غیرصفر از قبل هست، به دادهٔ موجود دست نمی‌زنیم.
+    if (existing.some((r) => Math.abs(Number(r.debit || 0)) + Math.abs(Number(r.credit || 0)) > 0.0001)) continue;
+    if (existing.length) {
+      await run(`DELETE FROM statement WHERE customer=? AND currency=? AND module_name='Opening Balance'`,
+        [g.customer_id, g.currency]);
+    }
+    const moduleUid = existing[0]?.module_uid || uid("OB");
+    const rawDate = String(existing[0]?.statement_date || g.created_at || "").slice(0, 10);
+    const date = /^\d{4}-\d{2}-\d{2}$/.test(rawDate) ? rawDate : todaySql();
+    await postStatements([{
+      date, customer: g.customer_id, currency: g.currency, debit: g.d, credit: g.c,
+      moduleUid, moduleName: "Opening Balance", entryType: "ob",
+      link: `customers/edit/${g.customer_id}`, description: "Customer Opening Balance",
+      hide: false, crossCheck: existing[0]?.cross_check_id || `customer_opening_balance${moduleUid}`,
+      branchId: g.branch_id || undefined,
+      remarks: "ماندهٔ افتتاحیه",
+    }]);
+    posted++;
+  }
+  await setMeta(key, "1");
+  return posted;
 }
 
 /* ------------------------------------------------------------------ */
@@ -1335,13 +1469,50 @@ export async function nextNumber(table: string, column: string): Promise<string>
   return String(Number(row?.m ?? 0) + 1);
 }
 
+/**
+ * نمبر حساب مشتری بعدی از آخرین مشتریِ ثبت‌شده (نه بزرگ‌ترین شمارهٔ تاریخی)
+ * گرفته می‌شود؛ اگر آن شماره قبلاً استفاده شده باشد، تا اولین شمارهٔ آزاد
+ * جلو می‌رویم تا duplicate ساخته نشود.
+ */
+export async function nextCustomerAccount(): Promise<string> {
+  const last = await first<any>(
+    `SELECT account FROM customers
+     WHERE TRIM(COALESCE(CAST(account AS TEXT),'')) <> ''
+       AND CAST(account AS INTEGER) > 0
+     ORDER BY id DESC LIMIT 1`
+  );
+  let n = Math.floor(Number(String(last?.account ?? "").replace(/[^0-9]/g, ""))) + 1;
+  if (!Number.isFinite(n) || n < 1) n = 1;
+  for (let guard = 0; guard < 100000; guard++) {
+    if (!(await customerAccountExists(String(n)))) return String(n);
+    n++;
+  }
+  return String(n);
+}
+
+/** آیا این نمبر حساب قبلاً در جدول مشتریان استفاده شده است؟ */
+export async function customerAccountExists(account: string, excludeUid?: string): Promise<boolean> {
+  const value = String(account ?? "").trim();
+  if (!value) return false;
+  const params: any[] = [value];
+  let where = `TRIM(COALESCE(CAST(account AS TEXT),''))=?`;
+  // «۰۴۷۹» و «479» یک نمبر حساب‌اند و نباید دو مشتری بگیرند.
+  if (/^\d+$/.test(value)) {
+    where = `(${where} OR CAST(account AS INTEGER)=?)`;
+    params.push(Number(value));
+  }
+  if (excludeUid) { where += ` AND uid<>?`; params.push(excludeUid); }
+  return !!(await first<any>(`SELECT uid FROM customers WHERE ${where} LIMIT 1`, params));
+}
+
 export type HawalaNumberKind = "sent" | "rec";
 
 /**
  * نمبر حواله در Mastersoft برای هر نمایندگی جداگانه است؛ نه یک شمارندهٔ
  * سراسری. برای حوالهٔ ارسالی نمایندگیِ مقصد (`to_account`) و برای حوالهٔ
  * دریافتی نمایندگیِ مبدأ (`from_account`) مبنا است. ردیف‌های قدیمی دست
- * نمی‌خورند و شمارش فقط از بزرگ‌ترین نمبر همان نمایندگی ادامه می‌یابد.
+ * نمی‌خورند و شمارش از نمبرِ آخرین رکوردِ همان نمایندگی (بر اساس تاریخ)
+ * ادامه می‌یابد؛ چون شماره‌ها ممکن است قبلاً از نو شروع شده باشند.
  */
 export async function nextHawalaNumber(kind: HawalaNumberKind, repAccount: string): Promise<string> {
   if (!repAccount) return nextNumber(
@@ -1349,11 +1520,18 @@ export async function nextHawalaNumber(kind: HawalaNumberKind, repAccount: strin
     kind === "sent" ? "hawala_num" : "rec_hawala_num"
   );
   const cfg = kind === "sent"
-    ? { table: "sent_hawala", column: "hawala_num", account: "to_account" }
-    : { table: "recieved_hawala", column: "rec_hawala_num", account: "from_account" };
+    ? { table: "sent_hawala", column: "hawala_num", account: "to_account", date: "hawala_date" }
+    : { table: "recieved_hawala", column: "rec_hawala_num", account: "from_account", date: "rec_hawala_date" };
+  // ملاک «آخرین» تاریخِ ثبت است، نه بزرگ‌ترین عدد. ممکن است شماره‌گذاری یک
+  // نمایندگی قبلاً به ۱۰۰۰ رسیده و بعد از نو شروع شده باشد و اکنون آخرین
+  // تاریخ آن ۱۳۶ باشد؛ در این حالت شمارهٔ بعدی باید ۱۳۷ باشد.
   const row = await first<any>(
-    `SELECT MAX(CAST(${cfg.column} AS INTEGER)) AS m FROM ${cfg.table} WHERE ${cfg.account}=?`,
+    `SELECT ${cfg.column} AS n FROM ${cfg.table}
+     WHERE ${cfg.account}=?
+     ORDER BY COALESCE(${cfg.date},'') DESC, COALESCE(sorting_date_time,'') DESC, id DESC
+     LIMIT 1`,
     [repAccount]
   );
-  return String(Number(row?.m ?? 0) + 1);
+  const last = Number(String(row?.n ?? "").replace(/[^0-9.-]/g, ""));
+  return String((Number.isFinite(last) && last > 0 ? Math.floor(last) : 0) + 1);
 }

@@ -1104,7 +1104,9 @@ html[dir="ltr"] .setting-row-chevron { transform: rotate(180deg); }
   font-size: 10.5px; border-radius: 7px; background: var(--card);
 }
 .entry-table-wrap .queue-input.num { width: 76px; }
-.entry-table-wrap .queue-input.money { width: 104px; }
+.entry-table-wrap .queue-input.money { width: 92px; }
+.entry-table-wrap .queue-money { display: inline-flex; align-items: center; gap: 4px; }
+.entry-table-wrap .queue-ccy { width: 108px; height: 28px; padding: 2px 6px; font-size: 10px; border-radius: 7px; }
 .entry-table-wrap td .money-display { display: inline-block; padding: 4px 2px; }
 .entry-table-foot td { font-weight: 700; }
 .money-display { font-variant-numeric: tabular-nums; font-weight: 700; }

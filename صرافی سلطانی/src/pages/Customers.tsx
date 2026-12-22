@@ -2,11 +2,12 @@ import { useEffect, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { Eye, Pencil, Plus, UserPlus, X } from "lucide-react";
 import { useApp } from "../state/app";
+import { t } from "../i18n/runtime";
 import { useAsync, useDebounced, useTablePageSize } from "../lib/hooks";
 import { usePageMemory } from "../lib/pageMemory";
 import { customerList } from "../db/queries";
 import { insertRow, nowSql, uid, updateRow } from "../db/util";
-import { getCompany } from "../db/accounting";
+import { customerAccountExists, getCompany, nextCustomerAccount } from "../db/accounting";
 import {
   Empty, ErrorBox, Field, Loading, Modal, PageHead, Pagination, SearchInput, useToast,
   DatePicker,
@@ -172,19 +173,34 @@ export function CustomerModal({ open, onClose, onSaved, branchId, initial }: {
     if (!open) return;
     if (initial) {
       setF({ ...f, ...initial });
-    } else {
-      setF({
-        firstname: "", lastname: "", phone: "", whatsapp: "", email: "", address: "", account: "",
-        type: "customer", type_h_k: "h", tazkira: "", father_name: "", job: "", source_of_income: "",
-        monthly_income: "", goal_of_account: "", danger_grade: "low", is_temporary: "no",
-        statement_access: "no", notes: "",
-      });
+      return;
     }
+    setF({
+      firstname: "", lastname: "", phone: "", whatsapp: "", email: "", address: "", account: "",
+      type: "customer", type_h_k: "h", tazkira: "", father_name: "", job: "", source_of_income: "",
+      monthly_income: "", goal_of_account: "", danger_grade: "low", is_temporary: "no",
+      statement_access: "no", notes: "",
+    });
+    let alive = true;
+    nextCustomerAccount().then((n) => {
+      if (alive) setF((x: any) => (String(x.account || "").trim() ? x : { ...x, account: n }));
+    }).catch(() => { /* ثبت دستی هم ممکن است */ });
+    return () => { alive = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
 
   async function submit() {
     if (!f.firstname.trim() && !f.lastname.trim()) { toast.push("نام مشتری را وارد کنید", "error"); return; }
+    let account = String(f.account || "").trim();
+    if (!account && !initial?.uid) {
+      try { account = await nextCustomerAccount(); } catch { /* پایین گزارش می‌شود */ }
+      if (account) set("account", account);
+    }
+    if (!account && !initial?.uid) { toast.push("نمبر حساب مشتری را وارد کنید", "error"); return; }
+    if (account && (await customerAccountExists(account, initial?.uid))) {
+      toast.push(t("نمبر حساب {{0}} قبلاً برای مشتری دیگری ثبت شده است", [account]), "error");
+      return;
+    }
     setBusy(true);
     try {
       const name = `${f.firstname} ${f.lastname}`.trim();
@@ -193,7 +209,7 @@ export function CustomerModal({ open, onClose, onSaved, branchId, initial }: {
         branch_id: initial?.branch_id || branchId || c.branchId || null,
         firstname: f.firstname, lastname: f.lastname,
         phone: f.phone, whatsapp: f.whatsapp, email: f.email, address: f.address,
-        account: num(f.account) || null,
+        account: num(account) || null,
         type: f.type, type_h_k: f.type_h_k,
         tazkira: f.tazkira, father_name: f.father_name, job: f.job,
         source_of_income: f.source_of_income, monthly_income: f.monthly_income,

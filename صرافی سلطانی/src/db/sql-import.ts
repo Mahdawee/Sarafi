@@ -8,6 +8,7 @@
  */
 import { acquireTxLock, db, normalizeImportedDates, normalizeStatementVisibility, run, tableColumns, type SqlValue } from "./database";
 import { TABLES } from "./schema.generated";
+import { ensureOpeningBalanceStatements } from "./accounting";
 
 export interface ImportProgress {
   phase: "parse" | "schema" | "data" | "finalize";
@@ -540,6 +541,8 @@ export async function importSqlDump(
   // بازیابی، همین قیدها باید در استیتمنت مشتری دیده شوند.
   await normalizeStatementVisibility();
   await normalizeImportedDates();
+  // مانده‌های افتتاحیه‌ای که در بکاپ جدول دارند ولی قید استیتمنت نداشتند.
+  try { await ensureOpeningBalanceStatements(true); } catch (e) { console.warn("opening balance repair", e); }
   } catch (e) {
     try { await db().rollback(); } catch { /* noop */ }
     try { await db().persist(); } catch { /* noop */ }
@@ -818,6 +821,7 @@ export async function importSqlStream(
     releaseTx();
     await normalizeStatementVisibility();
     await normalizeImportedDates();
+    try { await ensureOpeningBalanceStatements(true); } catch (e) { console.warn("opening balance repair", e); }
   } catch (e) {
     try { await db().rollback(); } catch { /* noop */ }
     try { await db().persist(); } catch { /* noop */ }

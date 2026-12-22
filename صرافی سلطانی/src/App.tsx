@@ -4,6 +4,7 @@ import { AlertTriangle, RotateCw } from "lucide-react";
 import { initDatabase } from "./db/database";
 import { ensureSeed } from "./db/seed";
 import { ensureDefaultAdmin } from "./db/auth";
+import { ensureOpeningBalanceStatements } from "./db/accounting";
 import { useI18n, t } from "./i18n/runtime";
 import { AppProvider, useApp } from "./state/app";
 import { BackgroundTasksProvider } from "./state/tasks";
@@ -113,6 +114,9 @@ export default function App() {
     (async () => {
       try {
         await initDatabase((m) => !cancelled && setProgress(m));
+        if (cancelled) return;
+        // ترمیم یک‌بارهٔ قیدهای افتتاحیه‌ای که در بکاپ قدیمی در استیتمنت نیامده‌اند.
+        try { await ensureOpeningBalanceStatements(); } catch (e) { console.warn("opening balance repair", e); }
         if (cancelled) return;
         setProgress("۲۵ — آماده‌سازی داده‌های اولیه…");
         await ensureSeed();

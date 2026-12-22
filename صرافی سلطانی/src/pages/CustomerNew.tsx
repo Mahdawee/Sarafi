@@ -1,10 +1,11 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Save, Upload } from "lucide-react";
 import { useApp } from "../state/app";
-import { insertRow, nowSql, num, uid } from "../db/util";
-import { setOpeningBalance } from "../db/accounting";
-import { DatePicker, PageHead, useToast } from "../components/ui";
+import { t } from "../i18n/runtime";
+import { insertRow, nowSql, num, todaySql, uid } from "../db/util";
+import { customerAccountExists, nextCustomerAccount, setOpeningBalance } from "../db/accounting";
+import { DatePicker, Field, PageHead, useToast } from "../components/ui";
 
 /**
  * فرم ثبت مشتری جدید — بازسازی صفحهٔ `customers/add_new.php` و
@@ -16,6 +17,7 @@ export default function CustomerNew() {
   const navigate = useNavigate();
   const [busy, setBusy] = useState(false);
   const [open, setOpen] = useState<Record<string, { debit: string; credit: string }>>({});
+  const [openDate, setOpenDate] = useState(todaySql());
   const [f, setF] = useState<any>({
     firstname: "", lastname: "", phone: "", whatsapp: "", email: "", account: "", address: "",
     type: "", statement_access: "no", username: "", password: "",
@@ -26,9 +28,33 @@ export default function CustomerNew() {
   const set = (k: string, v: any) => setF((x: any) => ({ ...x, [k]: v }));
   const access = f.statement_access === "yes";
 
+  // شمارهٔ حساب مشتری بعدی از آخرین مشتری ثبت‌شده گرفته می‌شود؛ اگر کاربر
+  // خودش شماره را وارد کرده باشد، مقدار او را overwrite نمی‌کنیم.
+  useEffect(() => {
+    let alive = true;
+    nextCustomerAccount().then((n) => {
+      if (alive) setF((x: any) => (String(x.account || "").trim() ? x : { ...x, account: n }));
+    }).catch(() => { /* فرم بدون شمارهٔ خودکار هم قابل تکمیل است */ });
+    return () => { alive = false; };
+  }, []);
+
   async function submit() {
     if (!f.firstname.trim() && !f.lastname.trim()) {
       toast.push("نام مشتری را وارد کنید", "error");
+      return;
+    }
+    let account = String(f.account || "").trim();
+    if (!account) {
+      // اگر شمارهٔ خودکار هنوز بارگذاری نشده بود، همان لحظه می‌گیریم.
+      try { account = await nextCustomerAccount(); } catch { /* پایین گزارش می‌شود */ }
+      if (account) set("account", account);
+    }
+    if (!account) {
+      toast.push("نمبر حساب مشتری را وارد کنید", "error");
+      return;
+    }
+    if (await customerAccountExists(account)) {
+      toast.push(t("نمبر حساب {{0}} قبلاً برای مشتری دیگری ثبت شده است", [account]), "error");
       return;
     }
     setBusy(true);
@@ -39,7 +65,7 @@ export default function CustomerNew() {
         branch_id: company.branchId || null,
         firstname: f.firstname, lastname: f.lastname,
         phone: f.phone, whatsapp: f.whatsapp, email: f.email,
-        account: f.account || null, address: f.address,
+        account, address: f.address,
         type: f.type || null,
         // در مرجع: «مشتری» یعنی is_customer=no و «نماینده حواله» یعنی yes
         is_customer: f.type === "branch" ? "yes" : "no",
@@ -68,7 +94,7 @@ export default function CustomerNew() {
         if (!row) continue;
         const debit = num(row.debit), credit = num(row.credit);
         if (!debit && !credit) continue;
-        await setOpeningBalance(customerUid, c.uid, debit, credit);
+        await setOpeningBalance(customerUid, c.uid, debit, credit, openDate || todaySql());
       }
       toast.push("مشتری با موفقیت اضافه شد");
       refresh();
@@ -173,6 +199,12 @@ export default function CustomerNew() {
 
           <div className="customer-form-section">
             <h3 className="ms-section-title">موجودی قبلی برای انتقال حساب ها از کتاب به کامپیوتر</h3>
+            <div className="stmt-ob-date">
+              <Field label="تاریخ حساب افتتاحیه">
+                <DatePicker className="input ltr" value={openDate} onChange={(e) => setOpenDate(e.target.value)} />
+              </Field>
+              <span>همهٔ ردیف‌های افتتاحیهٔ این مشتری با همین تاریخ در استیتمنت ثبت می‌شوند.</span>
+            </div>
             <div className="ms-open-table">
               <table className="table">
                 <thead>
