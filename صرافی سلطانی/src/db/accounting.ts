@@ -1334,3 +1334,26 @@ export async function nextNumber(table: string, column: string): Promise<string>
   const row = await first<any>(`SELECT MAX(CAST(${column} AS INTEGER)) AS m FROM ${table}`);
   return String(Number(row?.m ?? 0) + 1);
 }
+
+export type HawalaNumberKind = "sent" | "rec";
+
+/**
+ * نمبر حواله در Mastersoft برای هر نمایندگی جداگانه است؛ نه یک شمارندهٔ
+ * سراسری. برای حوالهٔ ارسالی نمایندگیِ مقصد (`to_account`) و برای حوالهٔ
+ * دریافتی نمایندگیِ مبدأ (`from_account`) مبنا است. ردیف‌های قدیمی دست
+ * نمی‌خورند و شمارش فقط از بزرگ‌ترین نمبر همان نمایندگی ادامه می‌یابد.
+ */
+export async function nextHawalaNumber(kind: HawalaNumberKind, repAccount: string): Promise<string> {
+  if (!repAccount) return nextNumber(
+    kind === "sent" ? "sent_hawala" : "recieved_hawala",
+    kind === "sent" ? "hawala_num" : "rec_hawala_num"
+  );
+  const cfg = kind === "sent"
+    ? { table: "sent_hawala", column: "hawala_num", account: "to_account" }
+    : { table: "recieved_hawala", column: "rec_hawala_num", account: "from_account" };
+  const row = await first<any>(
+    `SELECT MAX(CAST(${cfg.column} AS INTEGER)) AS m FROM ${cfg.table} WHERE ${cfg.account}=?`,
+    [repAccount]
+  );
+  return String(Number(row?.m ?? 0) + 1);
+}

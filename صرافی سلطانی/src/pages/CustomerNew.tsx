@@ -97,87 +97,103 @@ export default function CustomerNew() {
         actions={<button className="btn" onClick={() => navigate("/customers")}>بازگشت</button>} />
       <div className="card customer-form">
         <div className="card-body">
-          <div className="entry-grid-4">
-            <div className="field"><label>نام</label><input className="input" value={f.firstname} onChange={(e) => set("firstname", e.target.value)} /></div>
-            <div className="field"><label>نام خانوادگی</label><input className="input" value={f.lastname} onChange={(e) => set("lastname", e.target.value)} /></div>
-            <div className="field"><label>شماره تماس</label><input className="input ltr" value={f.phone} onChange={(e) => set("phone", e.target.value)} /></div>
-            <div className="field"><label>نمبر وتساپ</label><input className="input ltr" placeholder="+93 7x xxx xxxx" value={f.whatsapp} onChange={(e) => set("whatsapp", e.target.value)} /></div>
-            <div className="field"><label>ایمیل</label><input className="input ltr" value={f.email} onChange={(e) => set("email", e.target.value)} /></div>
-            <div className="field"><label>حساب</label><input className="input ltr" placeholder="xxx-xxx" value={f.account} onChange={(e) => set("account", e.target.value)} /></div>
-            <div className="field" style={{ gridColumn: "span 2" }}><label>ادرس مشتری</label><input className="input" value={f.address} onChange={(e) => set("address", e.target.value)} /></div>
-            <div className="field"><label>نوعیت مشتری</label>
-              <select className="select" value={f.type} onChange={(e) => set("type", e.target.value)}>
-                <option value="">انتخاب نوعیت</option>
-                <option value="bank">بانک</option>
-                <option value="sarafy">صرافی</option>
-                <option value="branch">نمایندگی حوالجات</option>
-                <option value="customer">مشتری</option>
-                <option value="hakiki">مشتری حقیقی</option>
-                <option value="hokmy">مشتری حکمی</option>
-              </select>
+          <div className="customer-form-section">
+            <h3 className="ms-section-title">معلومات مشتری</h3>
+            <div className="entry-grid-4">
+              <div className="field"><label>نام</label><input className="input" value={f.firstname} onChange={(e) => set("firstname", e.target.value)} /></div>
+              <div className="field"><label>نام خانوادگی</label><input className="input" value={f.lastname} onChange={(e) => set("lastname", e.target.value)} /></div>
+              <div className="field"><label>نوعیت مشتری</label>
+                <select className="select" value={f.type} onChange={(e) => set("type", e.target.value)}>
+                  <option value="">انتخاب نوعیت</option>
+                  <option value="bank">بانک</option>
+                  <option value="sarafy">صرافی</option>
+                  <option value="branch">نمایندگی حوالجات</option>
+                  <option value="customer">مشتری</option>
+                  <option value="hakiki">مشتری حقیقی</option>
+                  <option value="hokmy">مشتری حکمی</option>
+                </select>
+              </div>
+              <div className="field"><label>حساب</label><input className="input ltr" placeholder="xxx-xxx" value={f.account} onChange={(e) => set("account", e.target.value)} /></div>
+              <div className="field"><label>شماره تماس</label><input className="input ltr" value={f.phone} onChange={(e) => set("phone", e.target.value)} /></div>
+              <div className="field"><label>نمبر وتساپ</label><input className="input ltr" placeholder="+93 7x xxx xxxx" value={f.whatsapp} onChange={(e) => set("whatsapp", e.target.value)} /></div>
+              <div className="field"><label>ایمیل</label><input className="input ltr" value={f.email} onChange={(e) => set("email", e.target.value)} /></div>
+              <div className="field"><label>ادرس مشتری</label><input className="input" value={f.address} onChange={(e) => set("address", e.target.value)} /></div>
             </div>
-            <div className="field"><label>دسترسی به حساب خود میدهید؟</label>
-              <select className="select" value={f.statement_access} onChange={(e) => set("statement_access", e.target.value)}>
-                <option value="no">نه</option><option value="yes">بلی</option>
-              </select>
-            </div>
-            <div className="field"><label>نام کاربری</label><input className="input ltr" disabled={!access} value={f.username} onChange={(e) => set("username", e.target.value)} /></div>
-            <div className="field"><label>رمز عبور</label><input className="input ltr" type="password" disabled={!access} value={f.password} onChange={(e) => set("password", e.target.value)} /></div>
-            <div className="field"><label>لینک استتمنت</label><input className="input ltr" readOnly value="http://www.sarafisoltani.com" style={{ fontSize: 10 }} /></div>
           </div>
 
-          <hr className="ms-hr" />
-          <div className="entry-grid-4">
-            <div className="field"><label>نوعیت کارت هویت</label>
-              <select className="select" value={f.card_type} onChange={(e) => set("card_type", e.target.value)}>
-                <option value="">انتخاب</option><option value="passport">پاسپورت</option><option value="nic">تذکره</option>
-              </select>
+          <div className="customer-form-section">
+            <h3 className="ms-section-title">دسترسی به استتمنت</h3>
+            <div className="entry-grid-4">
+              <div className="field"><label>دسترسی به حساب خود میدهید؟</label>
+                <select className="select" value={f.statement_access} onChange={(e) => set("statement_access", e.target.value)}>
+                  <option value="no">نه</option><option value="yes">بلی</option>
+                </select>
+              </div>
+              <div className="field"><label>نام کاربری</label><input className="input ltr" disabled={!access} value={f.username} onChange={(e) => set("username", e.target.value)} /></div>
+              <div className="field"><label>رمز عبور</label><input className="input ltr" type="password" disabled={!access} value={f.password} onChange={(e) => set("password", e.target.value)} /></div>
+              <div className="field"><label>لینک استتمنت</label><input className="input ltr" readOnly value="http://www.sarafisoltani.com" style={{ fontSize: 10 }} /></div>
             </div>
-            <div className="field"><label>شماره کارت هویت</label><input className="input ltr" value={f.card_number} onChange={(e) => set("card_number", e.target.value)} /></div>
-            <div className="field"><label>تاریخ بعدی KYC</label><DatePicker className="input" value={f.kyc_expiry} onChange={(e) => set("kyc_expiry", e.target.value)} /></div>
-            <div className="field"><label>هدف حساب</label><input className="input" value={f.goal_of_account} onChange={(e) => set("goal_of_account", e.target.value)} /></div>
-            <div className="field"><label>شماره TIN</label><input className="input ltr" value={f.tin} onChange={(e) => set("tin", e.target.value)} /></div>
-            <div className="field"><label>کتگوری خطر</label>
-              <select className="select" value={f.danger_grade} onChange={(e) => set("danger_grade", e.target.value)}>
-                <option value="">انتخاب</option><option value="small">کم</option><option value="medium">متوسط</option><option value="big">بالا</option>
-              </select>
-            </div>
-            <div className="field"><label>در لیست تعزیرات است؟</label>
-              <select className="select" value={f.sanction_list} onChange={(e) => set("sanction_list", e.target.value)}>
-                <option value="no">نه</option><option value="yes">بلی</option>
-              </select>
-            </div>
-            <div className="field" style={{ gridColumn: "span 2" }}><label>ادرس نمایندگی</label><input className="input" placeholder="کابل یا دیگر" value={f.branch_address} onChange={(e) => set("branch_address", e.target.value)} /></div>
           </div>
 
-          <div className="entry-grid-4" style={{ marginTop: 14 }}>
-            {fileField("attachment", "اپلود نمودن فایل")}
-            {fileField("profile_img", "عکس مشتری")}
-            {fileField("cnic_img", "کپی تذکره")}
-            {fileField("signature_img", "کپی امضا")}
+          <div className="customer-form-section">
+            <h3 className="ms-section-title">احراز هویت و KYC</h3>
+            <div className="entry-grid-4">
+              <div className="field"><label>نوعیت کارت هویت</label>
+                <select className="select" value={f.card_type} onChange={(e) => set("card_type", e.target.value)}>
+                  <option value="">انتخاب</option><option value="passport">پاسپورت</option><option value="nic">تذکره</option>
+                </select>
+              </div>
+              <div className="field"><label>شماره کارت هویت</label><input className="input ltr" value={f.card_number} onChange={(e) => set("card_number", e.target.value)} /></div>
+              <div className="field"><label>تاریخ بعدی KYC</label><DatePicker className="input" value={f.kyc_expiry} onChange={(e) => set("kyc_expiry", e.target.value)} /></div>
+              <div className="field"><label>هدف حساب</label><input className="input" value={f.goal_of_account} onChange={(e) => set("goal_of_account", e.target.value)} /></div>
+              <div className="field"><label>شماره TIN</label><input className="input ltr" value={f.tin} onChange={(e) => set("tin", e.target.value)} /></div>
+              <div className="field"><label>کتگوری خطر</label>
+                <select className="select" value={f.danger_grade} onChange={(e) => set("danger_grade", e.target.value)}>
+                  <option value="">انتخاب</option><option value="small">کم</option><option value="medium">متوسط</option><option value="big">بالا</option>
+                </select>
+              </div>
+              <div className="field"><label>در لیست تعزیرات است؟</label>
+                <select className="select" value={f.sanction_list} onChange={(e) => set("sanction_list", e.target.value)}>
+                  <option value="no">نه</option><option value="yes">بلی</option>
+                </select>
+              </div>
+              <div className="field"><label>ادرس نمایندگی</label><input className="input" placeholder="کابل یا دیگر" value={f.branch_address} onChange={(e) => set("branch_address", e.target.value)} /></div>
+            </div>
           </div>
 
-          <h3 className="ms-section-title">موجودی قبلی برای انتقال حساب ها از کتاب به کامپیوتر</h3>
-          <div className="ms-open-table">
-            <table className="table">
-              <thead>
-                <tr><th>واحد پول</th><th>بنام</th><th>جمع</th></tr>
-              </thead>
-              <tbody>
-                {currencies.map((c: any) => {
-                  const row = open[c.uid] || { debit: "", credit: "" };
-                  const upd = (k: "debit" | "credit", v: string) =>
-                    setOpen((o) => ({ ...o, [c.uid]: { ...row, [k]: v } }));
-                  return (
-                    <tr key={c.uid}>
-                      <td style={{ fontWeight: 700 }}>{c.name}</td>
-                      <td><input className="input ltr" placeholder="موجودی حساب انتقال شده" value={row.debit} onChange={(e) => upd("debit", e.target.value)} /></td>
-                      <td><input className="input ltr" placeholder="انتقال شده از حساب انتقال شده" value={row.credit} onChange={(e) => upd("credit", e.target.value)} /></td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
+          <div className="customer-form-section">
+            <h3 className="ms-section-title">اسناد و مدارک</h3>
+            <div className="entry-grid-4">
+              {fileField("attachment", "اپلود نمودن فایل")}
+              {fileField("profile_img", "عکس مشتری")}
+              {fileField("cnic_img", "کپی تذکره")}
+              {fileField("signature_img", "کپی امضا")}
+            </div>
+          </div>
+
+          <div className="customer-form-section">
+            <h3 className="ms-section-title">موجودی قبلی برای انتقال حساب ها از کتاب به کامپیوتر</h3>
+            <div className="ms-open-table">
+              <table className="table">
+                <thead>
+                  <tr><th>واحد پول</th><th>بنام</th><th>جمع</th></tr>
+                </thead>
+                <tbody>
+                  {currencies.map((c: any) => {
+                    const row = open[c.uid] || { debit: "", credit: "" };
+                    const upd = (k: "debit" | "credit", v: string) =>
+                      setOpen((o) => ({ ...o, [c.uid]: { ...row, [k]: v } }));
+                    return (
+                      <tr key={c.uid}>
+                        <td style={{ fontWeight: 700 }}>{c.name}</td>
+                        <td><input className="input ltr" placeholder="موجودی حساب انتقال شده" value={row.debit} onChange={(e) => upd("debit", e.target.value)} /></td>
+                        <td><input className="input ltr" placeholder="انتقال شده از حساب انتقال شده" value={row.credit} onChange={(e) => upd("credit", e.target.value)} /></td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
           </div>
 
           <div className="ms-form-actions">

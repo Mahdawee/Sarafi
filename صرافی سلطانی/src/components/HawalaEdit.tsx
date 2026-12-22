@@ -1,8 +1,9 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Loader2 } from "lucide-react";
 import { createReceivedHawala, createSentHawala, deleteByUid } from "../db/accounting";
 import { DatePicker, CustomerPicker, Field, Modal, SearchSelect, useToast } from "./ui";
 import { num } from "../lib/format";
+import { hawalaRepCustomers } from "../lib/hawala";
 
 /**
  * ویرایش حواله‌های ارسالی/دریافتی.
@@ -27,6 +28,23 @@ export function HawalaEditModal({
   const [busy, setBusy] = useState(false);
   const [f, setF] = useState<any>({});
   const set = (k: string, v: any) => setF((x: any) => ({ ...x, [k]: v }));
+  // طرف نمایندگی: دریافت از نمایندگی و ارسال به نمایندگی. حساب فعلی حتی اگر
+  // از نوع نمایندگی نباشد در فهرست می‌ماند تا حواله‌های قدیمی بی‌برچسب نشوند.
+  const companyOption = useMemo(() => {
+    if (!company?.uid) return null;
+    return (customers || []).find((c: any) => c.uid === company.uid)
+      || { uid: company.uid, name_full: company.name, type: "company" };
+  }, [customers, company]);
+  const fromCustomers = useMemo(
+    () => (kind === "rec"
+      ? hawalaRepCustomers(customers, f.fromAccount, companyOption ? [companyOption] : [])
+      : customers),
+    [kind, customers, f.fromAccount, companyOption]
+  );
+  const toCustomers = useMemo(
+    () => (kind === "sent" ? hawalaRepCustomers(customers, f.toAccount) : customers),
+    [kind, customers, f.toAccount]
+  );
 
   useEffect(() => {
     if (!open || !row) return;
@@ -132,10 +150,10 @@ export function HawalaEditModal({
           <Field label="فرستنده"><input className="input" value={f.sender || ""} onChange={(e) => set("sender", e.target.value)} /></Field>
           <Field label="گیرنده"><input className="input" value={f.receiver || ""} onChange={(e) => set("receiver", e.target.value)} /></Field>
           <Field label={"از حساب"}>
-            <CustomerPicker customers={customers} value={f.fromAccount || ""} onChange={(v) => set("fromAccount", v)} allowEmpty={kind === "sent"} />
+            <CustomerPicker customers={fromCustomers} value={f.fromAccount || ""} onChange={(v) => set("fromAccount", v)} allowEmpty={kind === "sent"} />
           </Field>
           <Field label="به حساب">
-            <CustomerPicker customers={customers} value={f.toAccount || ""} onChange={(v) => set("toAccount", v)} />
+            <CustomerPicker customers={toCustomers} value={f.toAccount || ""} onChange={(v) => set("toAccount", v)} />
           </Field>
         </div>
 

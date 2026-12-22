@@ -4,6 +4,7 @@ import { afterEach, expect, it } from "vitest";
 import { act, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { CustomerPicker } from "../src/components/ui";
+import { hawalaRepCustomers, isHawalaRepCustomer } from "../src/lib/hawala";
 
 const customers = Array.from({ length: 120 }, (_, i) => ({
   uid: `c${i + 1}`,
@@ -85,4 +86,21 @@ it("ظاهر جعبهٔ انتخاب، chevron و حالت باز/غیرفعال
   expect(wrap.className).not.toContain("is-open");
   open(ui.input());
   expect(wrap.className).toContain("is-open");
+});
+
+it("انتخاب‌گر حواله فقط نمایندگی‌ها را پیشنهاد می‌کند و حساب قدیمی را حفظ می‌کند", () => {
+  const rows = [
+    { uid: "b", type: "branch" },
+    { uid: "r", type: "rep" },
+    { uid: "c", type: "customer" },
+    { uid: "k", type: "bank" },
+  ];
+  expect(rows.filter(isHawalaRepCustomer).map((c) => c.uid)).toEqual(["b", "r"]);
+  expect(hawalaRepCustomers(rows).map((c) => c.uid)).toEqual(["b", "r"]);
+  expect(hawalaRepCustomers(rows, "b").map((c) => c.uid)).toEqual(["b", "r"]);
+  // حوالهٔ قدیمی که طرفش نمایندگی نیست، در ویرایش باید همچنان قابل نمایش باشد.
+  expect(hawalaRepCustomers(rows, "c").map((c) => c.uid)).toEqual(["c", "b", "r"]);
+  const company = { uid: "co", type: "customer", name_full: "حساب شرکت" };
+  expect(hawalaRepCustomers(rows, "", [company]).map((c) => c.uid)).toEqual(["b", "r", "co"]);
+  expect(hawalaRepCustomers(rows, "b", [company]).map((c) => c.uid)).toEqual(["b", "r", "co"]);
 });

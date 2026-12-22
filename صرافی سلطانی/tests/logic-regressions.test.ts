@@ -6,7 +6,7 @@ import { all, first, installAdapter, type RunResult, type SqlAdapter, type SqlVa
 import { importSqlDump } from "../src/db/sql-import";
 import {
   createExchange, createJournal, createReceivedHawala, createSentHawala, currencies, getCompany,
-  passReceivedHawala,
+  nextHawalaNumber, passReceivedHawala,
 } from "../src/db/accounting";
 import { balancesByCurrency, dashboardData } from "../src/db/queries";
 import { todaySql } from "../src/db/util";
@@ -131,6 +131,38 @@ describe("رفع باگ‌های محاسباتی", () => {
     const d = await dashboardData();
     const row = (d.cashToday as any[]).find((r) => r.currency === usd);
     expect(row?.net).toBe(100);
+  });
+
+  it("نمبر حواله برای هر نمایندگی جداگانه ادامه پیدا می‌کند", async () => {
+    const repA = accounts[0].uid;
+    const repB = accounts[1].uid;
+    const maxSentA = Number((await first<any>(
+      `SELECT MAX(CAST(hawala_num AS INTEGER)) AS m FROM sent_hawala WHERE to_account=?`, [repA]
+    ))?.m ?? 0);
+    const maxSentB = Number((await first<any>(
+      `SELECT MAX(CAST(hawala_num AS INTEGER)) AS m FROM sent_hawala WHERE to_account=?`, [repB]
+    ))?.m ?? 0);
+    await createSentHawala([{
+      date, hawalaType: "sent_hawala_cash", hawalaNum: String(maxSentA + 10),
+      toAccount: repA, sender: "نمایندگی الف", receiver: "گیرنده",
+      sendCurrency: usd, sendAmount: 100,
+    }]);
+    expect(await nextHawalaNumber("sent", repA)).toBe(String(maxSentA + 11));
+    expect(await nextHawalaNumber("sent", repB)).toBe(String(maxSentB + 1));
+
+    const maxRecA = Number((await first<any>(
+      `SELECT MAX(CAST(rec_hawala_num AS INTEGER)) AS m FROM recieved_hawala WHERE from_account=?`, [repA]
+    ))?.m ?? 0);
+    const maxRecB = Number((await first<any>(
+      `SELECT MAX(CAST(rec_hawala_num AS INTEGER)) AS m FROM recieved_hawala WHERE from_account=?`, [repB]
+    ))?.m ?? 0);
+    await createReceivedHawala([{
+      date, recHawalaType: "rec_hawala_with_account", hawalaNum: String(maxRecA + 10),
+      fromAccount: repA, toAccount: accounts[2].uid, sender: "فرستنده", receiver: "گیرنده",
+      sendCurrency: usd, sendAmount: 100, status: "pending",
+    }]);
+    expect(await nextHawalaNumber("rec", repA)).toBe(String(maxRecA + 11));
+    expect(await nextHawalaNumber("rec", repB)).toBe(String(maxRecB + 1));
   });
 
   it("ماندهٔ مشتریان قیدهای پنهان شرکت را خنثی نمی‌کند", async () => {

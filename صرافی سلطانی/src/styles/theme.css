@@ -1888,6 +1888,10 @@ html[data-theme="contrast"] .sidebar-branch { color: #e3eefb; background: rgba(2
 
 /* compact customer form — no giant one-field rows */
 .customer-form .card-body { padding: 16px; }
+.customer-form .customer-form-section + .customer-form-section {
+  margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--line);
+}
+.customer-form .customer-form-section > .ms-section-title { margin-bottom: 9px; }
 .customer-form .entry-grid-4 { grid-template-columns: repeat(auto-fit, minmax(185px, 1fr)); gap: 8px 10px; }
 .customer-form .input, .customer-form .select { height: 36px; font-size: 11.5px; border-radius: 9px; }
 .customer-form .field > label { font-size: 9.5px; margin-bottom: 3px; }

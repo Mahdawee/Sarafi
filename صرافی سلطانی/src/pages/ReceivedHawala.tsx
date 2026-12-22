@@ -6,7 +6,7 @@ import { useAsync, useDebounced, useTablePageSize } from "../lib/hooks";
 import { usePageMemory } from "../lib/pageMemory";
 import { hawalaList, isRecHawalaCash } from "../db/queries";
 import { all } from "../db/database";
-import { cancelReceivedHawala, createReceivedHawala, deleteByUid, nextNumber, passReceivedHawala, round2 } from "../db/accounting";
+import { cancelReceivedHawala, createReceivedHawala, deleteByUid, nextHawalaNumber, nextNumber, passReceivedHawala, round2 } from "../db/accounting";
 import {
   Confirm, CurrencySelect, CustomerPicker, DateText, Empty, ErrorBox, Field, Loading, Modal, PageHead,
   Pagination, SearchInput, SearchSelect, useToast,
@@ -16,6 +16,7 @@ import { ColumnHider, ColumnMenu, SortTh, useColumnVisibility, useSortable } fro
 import { HawalaEditModal } from "../components/HawalaEdit";
 import { fmt, num } from "../lib/format";
 import { preferredCurrency } from "../lib/prefs";
+import { hawalaRepCustomers } from "../lib/hawala";
 import { exportCsv, exportExcel } from "../lib/csv";
 import { todaySql } from "../db/util";
 
@@ -302,16 +303,51 @@ function RecModal({ open, onClose, currencies, customers, company, onSaved }: {
     recieverInfoName: "", recieverFather: "", recieverMobile: "", recieverAddress: "", recieverTazkira: "",
   });
   const [f, setF] = useState<any>(blank());
+  // نمبر حوالهٔ دریافتی هم برای هر نمایندگی جداگانه شمرده می‌شود؛ مبدأ همان
+  // انتخاب «از حساب» است. کش و توکن مانند فرم ارسالی از رقابت جلوگیری می‌کنند.
+  const numberCache = useRef<Record<string, string>>({});
+  const numberToken = useRef(0);
 
   useEffect(() => {
     if (!open) return;
     setShowInfo(false);
     setQueue([]);
-    nextNumber("recieved_hawala", "rec_hawala_num").then((n) => setF({ ...blank(), hawalaNum: n }));
+    numberCache.current = {};
+    const token = ++numberToken.current;
+    nextNumber("recieved_hawala", "rec_hawala_num").then((n) => {
+      if (numberToken.current === token) setF({ ...blank(), hawalaNum: n });
+    });
   }, [open]);
+
+  useEffect(() => {
+    if (!open || !f.fromAccount) return;
+    const rep = f.fromAccount;
+    const token = ++numberToken.current;
+    const cached = numberCache.current[rep];
+    if (cached) {
+      setF((x: any) => (x.fromAccount === rep ? { ...x, hawalaNum: cached } : x));
+      return;
+    }
+    nextHawalaNumber("rec", rep).then((n) => {
+      if (numberToken.current !== token) return;
+      numberCache.current[rep] = n;
+      setF((x: any) => (x.fromAccount === rep ? { ...x, hawalaNum: n } : x));
+    });
+  }, [open, f.fromAccount]);
 
   const set = (k: string, v: any) => setF((x: any) => ({ ...x, [k]: v }));
   const isExchange = f.hawalaIsRate === "exchange";
+  // حساب شرکت هم مجاز است (برای حواله‌های نقدی/داخلی) و در انتهای فهرست
+  // نمایندگی‌ها می‌آید؛ سایر مشتریان عادی در این فهرست دیده نمی‌شوند.
+  const companyOption = useMemo(() => {
+    if (!company?.uid) return null;
+    return (customers || []).find((c: any) => c.uid === company.uid)
+      || { uid: company.uid, name_full: company.name, type: "company" };
+  }, [customers, company]);
+  const fromReps = useMemo(
+    () => hawalaRepCustomers(customers, f.fromAccount, companyOption ? [companyOption] : []),
+    [customers, f.fromAccount, companyOption]
+  );
   const computedRec = useMemo(() => {
     if (!isExchange) return num(f.sendAmount);
     const r = num(f.rate);
@@ -331,7 +367,11 @@ function RecModal({ open, onClose, currencies, customers, company, onSaved }: {
     // محاسبهٔ خودکار فقط وقتی است که فیلد خالی باشد.
     const manualRec = num(f.recAmount);
     setQueue((q) => [...q, { ...f, recAmount: isExchange ? (manualRec || computedRec) : num(f.sendAmount) }]);
-    setF((x: any) => ({ ...x, hawalaNum: String(Number(x.hawalaNum || 0) + 1), sender: "", receiver: "", sendAmount: "", recAmount: "", commission: "", debitCommission: "", description: "" }));
+    setF((x: any) => {
+      const nextNum = String(Number(x.hawalaNum || 0) + 1);
+      if (x.fromAccount) numberCache.current[x.fromAccount] = nextNum;
+      return { ...x, hawalaNum: nextNum, sender: "", receiver: "", sendAmount: "", recAmount: "", commission: "", debitCommission: "", description: "" };
+    });
   }
 
   async function submit() {
@@ -428,7 +468,7 @@ function RecModal({ open, onClose, currencies, customers, company, onSaved }: {
           <span>به حساب <b style={{ color: "var(--m-danger)" }}>0.00</b></span>
         </div>
         <div className="entry-grid entry-grid-2" style={{ marginTop: 4 }}>
-          <Field label="از حساب"><CustomerPicker customers={customers} value={f.fromAccount} onChange={(v) => set("fromAccount", v)} allowEmpty={false} /></Field>
+          <Field label="از حساب"><CustomerPicker customers={fromReps} value={f.fromAccount} onChange={(v) => set("fromAccount", v)} allowEmpty={false} /></Field>
           <Field label="به حساب"><CustomerPicker customers={customers} value={f.toAccount} onChange={(v) => set("toAccount", v)} /></Field>
         </div>
 

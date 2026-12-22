@@ -6,7 +6,7 @@ import { useAsync, useDebounced, useTablePageSize } from "../lib/hooks";
 import { usePageMemory } from "../lib/pageMemory";
 import { hawalaList } from "../db/queries";
 import { all } from "../db/database";
-import { cancelSentHawala, createSentHawala, deleteByUid, nextNumber, round2 } from "../db/accounting";
+import { cancelSentHawala, createSentHawala, deleteByUid, nextHawalaNumber, nextNumber, round2 } from "../db/accounting";
 import {
   Confirm, CurrencySelect, CustomerPicker, DateText, Empty, ErrorBox, Field, Loading, Modal, PageHead,
   Pagination, SearchInput, SearchSelect, useToast,
@@ -16,6 +16,7 @@ import { ColumnHider, ColumnMenu, SortTh, useColumnVisibility, useSortable } fro
 import { HawalaEditModal } from "../components/HawalaEdit";
 import { fmt, num } from "../lib/format";
 import { preferredCurrency } from "../lib/prefs";
+import { hawalaRepCustomers } from "../lib/hawala";
 import { exportCsv, exportExcel } from "../lib/csv";
 import { todaySql } from "../db/util";
 
@@ -294,16 +295,42 @@ function SentModal({ open, onClose, currencies, customers, company, onSaved }: {
     recieverInfoName: "", recieverFather: "", recieverMobile: "", recieverAddress: "", recieverTazkira: "",
   });
   const [f, setF] = useState<any>(blank());
+  // نمبر حواله برای هر نمایندگی جداگانه است. این کش نمبر بعدیِ هر نمایندگی
+  // را نگه می‌دارد تا با هر ردیف جدید یک شماره جلو برود؛ توکن هم از رقابت
+  // درخواست‌های ناهم‌زمان (تغییر سریع نمایندگی) جلوگیری می‌کند.
+  const numberCache = useRef<Record<string, string>>({});
+  const numberToken = useRef(0);
 
   useEffect(() => {
     if (!open) return;
     setShowInfo(false);
     setQueue([]);
-    nextNumber("sent_hawala", "hawala_num").then((n) => setF({ ...blank(), hawalaNum: n }));
+    numberCache.current = {};
+    const token = ++numberToken.current;
+    nextNumber("sent_hawala", "hawala_num").then((n) => {
+      if (numberToken.current === token) setF({ ...blank(), hawalaNum: n });
+    });
   }, [open]);
+
+  useEffect(() => {
+    if (!open || !f.toAccount) return;
+    const rep = f.toAccount;
+    const token = ++numberToken.current;
+    const cached = numberCache.current[rep];
+    if (cached) {
+      setF((x: any) => (x.toAccount === rep ? { ...x, hawalaNum: cached } : x));
+      return;
+    }
+    nextHawalaNumber("sent", rep).then((n) => {
+      if (numberToken.current !== token) return;
+      numberCache.current[rep] = n;
+      setF((x: any) => (x.toAccount === rep ? { ...x, hawalaNum: n } : x));
+    });
+  }, [open, f.toAccount]);
 
   const set = (k: string, v: any) => setF((x: any) => ({ ...x, [k]: v }));
   const isExchange = f.hawalaIsRate === "exchange";
+  const toReps = useMemo(() => hawalaRepCustomers(customers, f.toAccount), [customers, f.toAccount]);
 
   const computedRec = useMemo(() => {
     if (!isExchange) return num(f.sendAmount);
@@ -324,7 +351,11 @@ function SentModal({ open, onClose, currencies, customers, company, onSaved }: {
     // محاسبهٔ خودکار فقط وقتی است که فیلد خالی باشد.
     const manualRec = num(f.recAmount);
     setQueue((q) => [...q, { ...f, recAmount: isExchange ? (manualRec || computedRec) : num(f.sendAmount) }]);
-    setF((x: any) => ({ ...x, hawalaNum: String(Number(x.hawalaNum || 0) + 1), sender: "", receiver: "", sendAmount: "", recAmount: "", commission: "", debitCommission: "", description: "" }));
+    setF((x: any) => {
+      const nextNum = String(Number(x.hawalaNum || 0) + 1);
+      if (x.toAccount) numberCache.current[x.toAccount] = nextNum;
+      return { ...x, hawalaNum: nextNum, sender: "", receiver: "", sendAmount: "", recAmount: "", commission: "", debitCommission: "", description: "" };
+    });
   }
 
   async function submit() {
@@ -421,7 +452,7 @@ function SentModal({ open, onClose, currencies, customers, company, onSaved }: {
               ? <input className="input" readOnly value={company.name} />
               : <CustomerPicker customers={customers} value={f.fromAccount} onChange={(v) => set("fromAccount", v)} allowEmpty={false} />}
           </Field>
-          <Field label="به کجا"><CustomerPicker customers={customers} value={f.toAccount} onChange={(v) => set("toAccount", v)} /></Field>
+          <Field label="به کجا"><CustomerPicker customers={toReps} value={f.toAccount} onChange={(v) => set("toAccount", v)} /></Field>
         </div>
 
         <div className="entry-grid" style={{ marginTop: 10, alignItems: "end" }}>
