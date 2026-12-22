@@ -91,6 +91,19 @@ jobs:
           cd "صرافی سلطانی"
           npx tauri android init --ci
 
+      - name: تنظیم امضای نسخهٔ آزمایشی
+        shell: bash
+        run: |
+          # کلید آزمایشی و پایدار برای این نسخهٔ پیش‌نمایش داخل مخزن است تا
+          # نصب نسخه‌های بعدی روی همان برنامه ممکن باشد. این کلید برای انتشار
+          # در فروشگاه نیست.
+          KEYSTORE="$PWD/صرافی سلطانی/src-tauri/android/preview-signing.p12"
+          test -f "$KEYSTORE"
+          echo "SARAFI_KEYSTORE=$KEYSTORE" >> "$GITHUB_ENV"
+          echo "SARAFI_KEY_ALIAS=sarafi-preview" >> "$GITHUB_ENV"
+          echo "SARAFI_KEYSTORE_PASSWORD=sarafi-preview" >> "$GITHUB_ENV"
+          echo "SARAFI_KEY_PASSWORD=sarafi-preview" >> "$GITHUB_ENV"
+
       - name: اصلاح تنظیمات پنجرهٔ اندروید
         shell: bash
         run: |
@@ -112,13 +125,38 @@ jobs:
             sed -n '1,120p' "$MANIFEST"
           fi
 
+      - name: اصلاح تنظیمات امضای Gradle
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("صرافی سلطانی/src-tauri/gen/android/app/build.gradle.kts")
+          s = p.read_text()
+          signing = """    signingConfigs {
+              create("preview") {
+                  storeFile = file(System.getenv("SARAFI_KEYSTORE"))
+                  storePassword = System.getenv("SARAFI_KEYSTORE_PASSWORD")
+                  keyAlias = System.getenv("SARAFI_KEY_ALIAS")
+                  keyPassword = System.getenv("SARAFI_KEY_PASSWORD")
+              }
+          }
+          """
+          if 'create("preview")' not in s:
+              s = s.replace("    buildTypes {", signing + "    buildTypes {", 1)
+          s = s.replace('getByName("release") {', 'getByName("release") {\n            signingConfig = signingConfigs.getByName("preview")', 1)
+          # در نسخهٔ پیش‌نمایش، کوچک‌سازی R8 خاموش می‌ماند تا کلاس‌های پلاگین‌ها حذف نشوند.
+          s = s.replace("optimization {\n               enable = true\n            }", "optimization {\n               enable = false\n            }")
+          p.write_text(s)
+          print(s[:1200])
+          PY
+
       - name: ساخت APK آزمایشی
         shell: bash
         env:
           CI: "true"
         run: |
           cd "صرافی سلطانی"
-          npx tauri android build --apk --debug --ci
+          npx tauri android build --apk --ci
 
       - name: آماده‌سازی APK
         shell: bash
@@ -128,9 +166,10 @@ jobs:
           BASE="صرافی سلطانی/src-tauri/gen/android/app/build/outputs/apk"
           echo "--- فایل‌های APK ---"
           find "$BASE" -type f -name '*.apk' -print || true
-          SRC=$(find "$BASE" -type f -path '*universal*/*.apk' | head -n 1)
-          if [ -z "$SRC" ]; then SRC=$(find "$BASE" -type f -name '*arm64*debug*.apk' | head -n 1); fi
-          if [ -z "$SRC" ]; then SRC=$(find "$BASE" -type f -name '*debug*.apk' | head -n 1); fi
+          SRC=$(find "$BASE" -type f -path '*universal*release*/*.apk' | head -n 1)
+          if [ -z "$SRC" ]; then SRC=$(find "$BASE" -type f -name '*universal*release*.apk' | head -n 1); fi
+          if [ -z "$SRC" ]; then SRC=$(find "$BASE" -type f -name '*release*.apk' | head -n 1); fi
+          if [ -z "$SRC" ]; then SRC=$(find "$BASE" -type f -name '*arm64*release*.apk' | head -n 1); fi
           if [ -z "$SRC" ]; then SRC=$(find "$BASE" -type f -name '*.apk' | head -n 1); fi
           if [ -z "$SRC" ]; then echo "APK ساخته نشد"; exit 1; fi
           cp "$SRC" out/Sarafi-Soltani-Android.apk
