@@ -101,6 +101,9 @@ export function HawalaEditModal({
           debitCommissionCurrency: f.debitCommissionCurrency || f.sendCurrency, debitCommission: num(f.debitCommission),
           description: f.description, province: f.province, nic: f.nic,
           status: (row.status === "passed" || row.status === "done") ? row.status : "pending",
+          statusDate: (row.status === "passed" || row.status === "done") ? (row.status_date || undefined) : undefined,
+          passCommission: num(row.pass_commission),
+          passCommissionCurrency: row.pass_commission_currency || undefined,
           ...info,
         }]);
         await deleteByUid("Rec Hawala", row.uid);

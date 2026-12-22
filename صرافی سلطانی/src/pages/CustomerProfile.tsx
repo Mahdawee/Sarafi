@@ -112,7 +112,7 @@ export default function CustomerProfile() {
   // مانده پیش از «از تاریخ» تا ستون مانده حساب در بازه‌های فیلترشده هم درست باشد.
   const { data: priorBalance } = useAsync(async () => {
     if (!from) return 0;
-    const where = ["customer=?", "statement_date < ?"];
+    const where = ["customer=?", "statement_date < ?", "COALESCE(hide,'no')<>'yes'"];
     const p: any[] = [id, from];
     if (currency) { where.push("currency=?"); p.push(currency); }
     const r = await first<{ n: number }>(

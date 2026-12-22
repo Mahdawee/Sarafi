@@ -44,12 +44,23 @@ export default function Reports() {
 
     const dateWhere = [from ? "statement_date >= ?" : "", to ? "statement_date <= ?" : ""].filter(Boolean);
     const dateParams = [from, to].filter(Boolean);
+    const datedWhere = (column: string) =>
+      dateWhere.map((w) => w.replace("statement_date", `date(${column})`));
+    const datedRows = async (table: string, column: string) => {
+      const where = datedWhere(column);
+      return all<any>(`SELECT * FROM ${table}${where.length ? " WHERE " + where.join(" AND ") : ""}`, dateParams);
+    };
+    // ماندهٔ مشتریان؛ حساب شرکت با قیدهای پنهانش نباید در طلب/بدهی مشتریان بیاید.
+    const balanceWhere = [
+      ...dateWhere,
+      "customer<>?",
+    ];
     const balances = await all<any>(
       `SELECT customer, currency, MAX(currency_name) AS currency_name, MAX(currency_symbol) AS currency_symbol,
               SUM(CAST(debit AS REAL)) AS d, SUM(CAST(credit AS REAL)) AS c
-       FROM statement ${dateWhere.length ? "WHERE " + dateWhere.join(" AND ") : ""}
+       FROM statement WHERE ${balanceWhere.join(" AND ")}
        GROUP BY customer, currency`,
-      dateParams
+      [...dateParams, company.uid]
     );
     const custNames = new Map<string, string>();
     const custInfo = new Map<string, any>();
@@ -71,24 +82,29 @@ export default function Reports() {
       isSafe: false,
     })).sort((a, b) => Math.abs(b.usd) - Math.abs(a.usd));
 
-    const capital = await all<any>(`SELECT * FROM capital`);
-    const liabilities = await all<any>(`SELECT * FROM liabilities`);
-    const assets = await all<any>(`SELECT * FROM assets`);
-    const taxes = await all<any>(`SELECT * FROM taxes`);
-    const expenses = await all<any>(`SELECT * FROM expenses`);
+    const [capital, liabilities, assets, taxes, expenses] = await Promise.all([
+      datedRows("capital", "event_date"),
+      datedRows("liabilities", "event_date"),
+      datedRows("assets", "event_date"),
+      datedRows("taxes", "event_date"),
+      datedRows("expenses", "expense_date"),
+    ]);
     const sumUSD = (rows: any[], field = "amount") => rows.reduce((s, r) => s + toUsd(field === "rate" ? num(r.rate) : num(r[field]), cmap.get(r.currency)), 0);
 
+    const commissionWhere = ["is_commission='yes'", ...dateWhere];
     const commission = await all<any>(
       `SELECT COALESCE(SUM(CAST(credit AS REAL) - CAST(debit AS REAL)),0) AS v, currency
-       FROM statement WHERE is_commission='yes' GROUP BY currency`
+       FROM statement WHERE ${commissionWhere.join(" AND ")} GROUP BY currency`,
+      dateParams
     );
     const commissionUSD = commission.reduce((s, r) => s + toUsd(num(r.v), cmap.get(r.currency)), 0);
     const commissionRows = await all<any>(
-      `SELECT * FROM statement WHERE is_commission='yes' ORDER BY statement_date DESC, id DESC LIMIT 250`
+      `SELECT * FROM statement WHERE ${commissionWhere.join(" AND ")} ORDER BY statement_date DESC, id DESC LIMIT 250`,
+      dateParams
     );
-    const exProfit = await all<any>(`SELECT profit_loss, profit_status, purchase_currency FROM exchange`);
+    const exProfit = await datedRows("exchange", "exchange_date");
     const exPL = exProfit.reduce((s, r) => {
-      const v = num(r.profit_loss);
+      const v = Math.abs(num(r.profit_loss));
       const c = cmap.get(String(r.purchase_currency));
       return s + toUsd(r.profit_status === "loss" ? -v : r.profit_status === "profit" ? v : 0, c);
     }, 0);
@@ -153,8 +169,8 @@ export default function Reports() {
     const dailyRows = await all<any>(
       `SELECT exchange_date AS date, COUNT(*) AS cnt,
               SUM(CAST(purchase_amount AS REAL)) AS purchase, SUM(CAST(sale_amount AS REAL)) AS sale,
-              SUM(CASE WHEN profit_status='loss' THEN -CAST(profit_loss AS REAL)
-                       WHEN profit_status='profit' THEN CAST(profit_loss AS REAL) ELSE 0 END) AS profit
+              SUM(CASE WHEN profit_status='loss' THEN -ABS(CAST(profit_loss AS REAL))
+                       WHEN profit_status='profit' THEN ABS(CAST(profit_loss AS REAL)) ELSE 0 END) AS profit
        FROM exchange
        ${dateWhere.length ? "WHERE " + dateWhere.map((w) => w.replace("statement_date", "exchange_date")).join(" AND ") : ""}
        GROUP BY exchange_date ORDER BY exchange_date DESC LIMIT 90`,

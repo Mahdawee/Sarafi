@@ -22,12 +22,24 @@ export default function Dashboard() {
 
   const rows = (data?.byCur ?? []).slice(0, 9);
   const totalUsd = (data?.byCur ?? []).reduce((s: number, r: any) => s + r.usd, 0);
-  const cash = (data?.byCur ?? []).reduce((s: number, r: any) => s + Math.max(0, -r.net), 0);
   const debt = (data?.byCur ?? []).reduce((s: number, r: any) => s + Math.max(0, r.net), 0);
   const credit = (data?.byCur ?? []).reduce((s: number, r: any) => s + Math.max(0, -r.net), 0);
 
-  let cashRows: any[] = [];
-  try { cashRows = JSON.parse(localStorage.getItem("soltani.dashboard.cash") || "[]"); } catch { /* ignore */ }
+  const cashToday = useMemo(
+    () => new Map<string, number>((data?.cashToday ?? []).map((r: any) => [r.currency, r.net])),
+    [data]
+  );
+  const cashYesterday = useMemo(
+    () => new Map<string, number>((data?.cashYesterday ?? []).map((r: any) => [r.currency, r.net])),
+    [data]
+  );
+  const cashDiff = useMemo(() => {
+    const m = new Map<string, number>();
+    for (const uid of new Set([...cashToday.keys(), ...cashYesterday.keys()])) {
+      m.set(uid, (cashToday.get(uid) || 0) - (cashYesterday.get(uid) || 0));
+    }
+    return m;
+  }, [cashToday, cashYesterday]);
 
   function lines(pick: (r: any) => number, symbol = true) {
     return rows.map((r: any) => (
@@ -36,6 +48,10 @@ export default function Dashboard() {
         {symbol && <small>{ccy.get(r.uid)?.symbol || r.symbol || ""}</small>}
       </div>
     ));
+  }
+
+  function cashLines(vals: Map<string, number>) {
+    return lines((r) => vals.get(r.uid) || 0);
   }
 
   return (
@@ -156,19 +172,19 @@ export default function Dashboard() {
               <div className="card card-custom ms-dash-card">
                 <div className="card-body"><div className="ms-dash-stack">
                   <a className="ms-dash-title">دخل دیروز</a>
-                  {cashRows.length ? cashRows.map((r: any) => <div className="ms-dash-line" key={r.u}><span>{fmt(r.v, 0)}</span><small>{r.s}</small></div>) : lines(() => 0)}
+                  {cashLines(cashYesterday)}
                 </div></div>
               </div>
               <div className="card card-custom ms-dash-card">
                 <div className="card-body"><div className="ms-dash-stack">
                   <a className="ms-dash-title">دخل امروز</a>
-                  {lines(() => cash)}
+                  {cashLines(cashToday)}
                 </div></div>
               </div>
               <div className="card card-custom ms-dash-card">
                 <div className="card-body"><div className="ms-dash-stack">
                   <a className="ms-dash-title">تفاوت دیروز و امروز</a>
-                  {lines(() => cash)}
+                  {cashLines(cashDiff)}
                 </div></div>
               </div>
             </div>

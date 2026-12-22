@@ -39,7 +39,8 @@ export function EntryEditModal({
       recCurrency: row.recieved_currency || "",
       recAmount: row.recieved_amount || "",
       rate: row.rate || 1,
-      formula: row.calculation_type === "divide" ? "divide" : "multiply",
+      formula: (kind === "exchange" ? row.exchange_calculation_type : row.calculation_type) === "divide"
+        ? "divide" : "multiply",
       exchangeType: row.exchange_type || "cash_exchange",
       salePurchase: row.sale_purchase_ex || "purchase",
       purchaseCurrency: row.purchase_currency || "",
@@ -85,6 +86,8 @@ export function EntryEditModal({
           date: f.date, exchangeType: f.exchangeType, salePurchase: f.salePurchase,
           purchaseCurrency: f.purchaseCurrency, saleCurrency: f.saleCurrency,
           rate: num(f.rate), purchaseAmount: num(f.purchaseAmount), saleAmount: num(f.saleAmount),
+          formula: f.formula,
+          calculationInput: num(f.purchaseAmount) ? "purchase_amount" : "sale_amount",
           purchaseAccount: f.purchaseAccount || undefined, saleAccount: f.saleAccount || undefined,
           description: f.description, profitLoss: num(f.profitLoss), profitStatus: f.profitStatus,
         }]);
@@ -172,7 +175,11 @@ export function EntryEditModal({
             </div>
             <div className="entry-grid entry-grid-4" style={{ marginTop: 10 }}>
               <Field label="نرخ"><input className="input ltr" value={f.rate} onChange={(e) => set("rate", e.target.value)} /></Field>
-              <Field label="سود / ضرر"><input className="input ltr" value={f.profitLoss} onChange={(e) => set("profitLoss", e.target.value)} /></Field>
+              <Field label="سود / ضرر"><input className="input ltr" value={f.profitLoss} onChange={(e) => {
+                const v = e.target.value;
+                const n = num(v);
+                setF((x: any) => ({ ...x, profitLoss: v, profitStatus: n < 0 ? "loss" : n > 0 ? "profit" : "neutral" }));
+              }} /></Field>
               <Field label="وضعیت"><select className="select" value={f.profitStatus} onChange={(e) => set("profitStatus", e.target.value)}><option value="profit">سود</option><option value="loss">ضرر</option><option value="neutral">بی‌طرف</option></select></Field>
               <Field label="حساب خرید"><CustomerPicker customers={customers} value={f.purchaseAccount} onChange={(v) => set("purchaseAccount", v)} /></Field>
             </div>

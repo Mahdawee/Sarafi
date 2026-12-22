@@ -26,7 +26,16 @@ export async function balancesByCurrency(opts: { customer?: string; onlyCustomer
                     SUM(CASE WHEN CAST(credit AS REAL) > CAST(debit AS REAL) THEN CAST(credit AS REAL)-CAST(debit AS REAL) ELSE 0 END) AS pay
              FROM statement WHERE 1=1`;
   const params: any[] = [];
-  if (opts.customer) { sql += ` AND customer=?`; params.push(opts.customer); }
+  if (opts.customer) {
+    sql += ` AND customer=?`;
+    params.push(opts.customer);
+  } else {
+    // ماندهٔ مشتریان؛ ردیف‌های حساب شرکت نباید در جمع مشتریان بیایند،
+    // وگرنه قیدهای دوطرفه یکدیگر را خنثی می‌کنند و داشبورد صفر نشان می‌دهد.
+    // ردیف‌های hidden مشتری حذف نمی‌شوند؛ hide فقط نمایش استیتمنت است.
+    sql += ` AND customer<>?`;
+    params.push((await getCompany()).uid);
+  }
   sql += ` GROUP BY currency`;
   const rows = await all<any>(sql, params);
   const map = new Map(rows.map((r) => [String(r.currency), r]));
@@ -50,14 +59,18 @@ export async function customerBalances(customerUid: string): Promise<CurrencyBal
 export async function totalReceivablesPayables(): Promise<{ recv: number; pay: number; net: number }> {
   const cs = await currencies();
   const cmap = new Map(cs.map((c) => [c.uid, c]));
+  const company = await getCompany();
   const rows = await all<any>(
     `SELECT currency,
        SUM(CASE WHEN net > 0 THEN net ELSE 0 END) AS recv,
        SUM(CASE WHEN net < 0 THEN -net ELSE 0 END) AS pay
      FROM (
        SELECT customer, currency, SUM(CAST(debit AS REAL)) - SUM(CAST(credit AS REAL)) AS net
-       FROM statement GROUP BY customer, currency
-     ) GROUP BY currency`
+       FROM statement
+       WHERE customer<>?
+       GROUP BY customer, currency
+     ) GROUP BY currency`,
+    [company.uid]
   );
   let recv = 0, pay = 0;
   for (const r of rows) {
@@ -130,10 +143,27 @@ export async function dashboardData() {
      FROM journal WHERE journal_date=? ORDER BY id DESC LIMIT 6`, [today]
   );
 
+  // گردش نقدی شرکت در امروز/دیروز؛ برای کارت‌های «دخل امروز/دیروز».
+  // قید شرکت: بنام (debit) = ورود نقد، جمع (credit) = خروج نقد؛
+  // همان جهتی که کارت «دخل/کیش» با -ماندهٔ مشتریان نشان می‌دهد.
+  const yesterday = addDays(today, -1);
+  const cashFlow = await all<any>(
+    `SELECT currency,
+       SUM(CASE WHEN statement_date=? THEN CAST(debit AS REAL)-CAST(credit AS REAL) ELSE 0 END) AS today,
+       SUM(CASE WHEN statement_date=? THEN CAST(debit AS REAL)-CAST(credit AS REAL) ELSE 0 END) AS yesterday
+     FROM statement
+     WHERE customer=? AND statement_date IN (?,?)
+     GROUP BY currency`,
+    [today, yesterday, company.uid, today, yesterday]
+  );
+  const cashToday = cashFlow.map((r) => ({ currency: String(r.currency), net: toNum(r.today) })).filter((r) => r.net);
+  const cashYesterday = cashFlow.map((r) => ({ currency: String(r.currency), net: toNum(r.yesterday) })).filter((r) => r.net);
+
   return {
     company, customerCount, journalCount, sentCount, recCount, exchangeCount,
     pendingRec, pendingTx, pendingCheque,
     recentJournal, todayJournal, activity, months, rates, byCur,
+    cashToday, cashYesterday,
     recv, pay, net, volume,
     top, cmap,
     monthJournals: Number(await scalar<number>(`SELECT COUNT(*) FROM journal WHERE journal_date >= ?`, [mStart]) ?? 0),

@@ -1,6 +1,6 @@
 import React, { createContext, useCallback, useContext, useEffect, useState } from "react";
 import { all, first } from "../db/database";
-import { clearCompanyCache, clearCurrencyCache, currencies as loadCurrencies, getCompany } from "../db/accounting";
+import { clearCompanyCache, clearCurrencyCache, clearCustomerNameCache, currencies as loadCurrencies, getCompany } from "../db/accounting";
 import { getSession, type SessionUser } from "./session";
 import { sortCurrencies } from "../lib/prefs";
 
@@ -29,6 +29,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     try {
       clearCompanyCache();
       clearCurrencyCache();
+      clearCustomerNameCache();
       const c = await getCompany();
       setCompany(c);
       setCurrencies(sortCurrencies(await loadCurrencies()));
@@ -40,8 +41,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => { load(); }, [load, revision]);
 
   const refresh = useCallback(() => {
-    // هر تغییر داده باید فهرست مشتریان کش‌شده را باطل کند.
+    // هر تغییر داده باید فهرست و نام مشتریان کش‌شده را باطل کند.
     invalidateCustomerPicker();
+    clearCustomerNameCache();
     setRevision((r) => r + 1);
   }, []);
   const setUser = useCallback((u: SessionUser | null) => setUserState(u), []);

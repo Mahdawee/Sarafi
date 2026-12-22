@@ -310,7 +310,7 @@ function SentModal({ open, onClose, currencies, customers, company, onSaved }: {
     const r = num(f.rate);
     if (!r) return num(f.recAmount);
     return round2(f.formula === "multiply" ? num(f.sendAmount) * r : num(f.sendAmount) / r);
-  }, [f.sendAmount, f.rate, f.formula, isExchange]);
+  }, [f.sendAmount, f.recAmount, f.rate, f.formula, isExchange]);
 
   const nameOf = (uid: string) => customerNames.get(uid) || uid || "—";
   const ccyName = (uid: string) => currencyNames.get(uid) || "—";
@@ -320,7 +320,10 @@ function SentModal({ open, onClose, currencies, customers, company, onSaved }: {
     if (!f.hawalaNum) return toast.push("نمبر حواله ضروری است", "error");
     if (!num(f.sendAmount)) return toast.push("مبلغ ارسالی را وارد کنید", "error");
     if (f.hawalaType === "sent_hawala_account" && !f.fromAccount) return toast.push("حساب مبدأ را انتخاب کنید", "error");
-    setQueue((q) => [...q, { ...f, recAmount: isExchange ? computedRec : num(f.sendAmount) }]);
+    // اگر کاربر مبلغ تبادله را دستی وارد کرده باشد، همان حفظ می‌شود؛
+    // محاسبهٔ خودکار فقط وقتی است که فیلد خالی باشد.
+    const manualRec = num(f.recAmount);
+    setQueue((q) => [...q, { ...f, recAmount: isExchange ? (manualRec || computedRec) : num(f.sendAmount) }]);
     setF((x: any) => ({ ...x, hawalaNum: String(Number(x.hawalaNum || 0) + 1), sender: "", receiver: "", sendAmount: "", recAmount: "", commission: "", debitCommission: "", description: "" }));
   }
 

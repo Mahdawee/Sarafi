@@ -1,0 +1,151 @@
+import { beforeAll, describe, expect, it } from "vitest";
+import initSqlJs from "sql.js";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { all, first, installAdapter, type RunResult, type SqlAdapter, type SqlValue } from "../src/db/database";
+import { importSqlDump } from "../src/db/sql-import";
+import {
+  createExchange, createJournal, createReceivedHawala, createSentHawala, currencies, getCompany,
+  passReceivedHawala,
+} from "../src/db/accounting";
+import { balancesByCurrency, dashboardData } from "../src/db/queries";
+import { todaySql } from "../src/db/util";
+
+class NodeAdapter implements SqlAdapter {
+  readonly kind = "browser" as const;
+  constructor(private db: any) {}
+  async all<T = any>(sql: string, params: SqlValue[] = []): Promise<T[]> {
+    const st = this.db.prepare(sql);
+    try { if (params.length) st.bind(params as any[]); const out: T[] = []; while (st.step()) out.push(st.getAsObject() as T); return out; }
+    finally { st.free(); }
+  }
+  async run(sql: string, params: SqlValue[] = []): Promise<RunResult> {
+    if (params.length) { const st = this.db.prepare(sql); try { st.bind(params as any[]); st.step(); } finally { st.free(); } }
+    else this.db.run(sql);
+    const r = this.db.exec("SELECT last_insert_rowid() AS id");
+    return { changes: this.db.getRowsModified(), lastInsertRowid: r.length ? Number(r[0].values[0][0]) : 0 };
+  }
+  async exec(sql: string) { this.db.run(sql); }
+  async begin() { this.db.run("BEGIN"); }
+  async commit() { this.db.run("COMMIT"); }
+  async rollback() { try { this.db.run("ROLLBACK"); } catch { /* noop */ } }
+  async persist() {}
+  async fileBytes() { return this.db.export(); }
+  async close() { this.db.close(); }
+}
+
+const date = "2026-12-19";
+let accounts: any[] = [];
+let usd = "", afn = "";
+
+describe("رفع باگ‌های محاسباتی", () => {
+  beforeAll(async () => {
+    const SQL = await initSqlJs();
+    await installAdapter(new NodeAdapter(new SQL.Database()));
+    await importSqlDump(readFileSync(resolve(__dirname, "../../first.sql"), "utf8"), { replace: true });
+    accounts = await all<any>(`SELECT uid FROM customers WHERE COALESCE(is_customer,'yes')='yes' AND COALESCE(built_in,'no')<>'yes' LIMIT 4`);
+    const cs = await currencies();
+    usd = cs.find((c) => c.name.includes("دالر"))!.uid;
+    afn = cs.find((c) => c.name.includes("افغانی"))!.uid;
+  }, 60000);
+
+  it("کمیشن رسید و برد حوالهٔ ارسالی هر یک در ارز خودش قید می‌شود", async () => {
+    await createSentHawala([{
+      date, hawalaType: "sent_hawala_cash", hawalaIsRate: "simple",
+      hawalaNum: "910001", sender: "الف", receiver: "ب",
+      sendCurrency: usd, sendAmount: 1000,
+      creditCommissionCurrency: afn, creditCommission: 200,
+      debitCommissionCurrency: usd, debitCommission: 50,
+    }]);
+    const h = await first<any>(`SELECT * FROM sent_hawala WHERE hawala_num='910001'`);
+    const rows = await all<any>(
+      `SELECT currency, credit, debit FROM statement WHERE module_uid=? AND is_commission='yes'`,
+      [h.uid]
+    );
+    const byCcy = new Map(rows.map((r) => [String(r.currency), r]));
+    expect(Number(byCcy.get(afn)?.credit)).toBe(200);
+    expect(Number(byCcy.get(usd)?.credit)).toBe(50);
+    expect(rows.every((r) => Number(r.debit) === 0)).toBe(true);
+    expect(rows.length).toBe(2);
+  });
+
+  it("کمیشن برد حوالهٔ دریافتی نادیده گرفته نمی‌شود و کمیشن پاس هم قید می‌شود", async () => {
+    await createReceivedHawala([{
+      date, recHawalaType: "rec_hawala_with_account", hawalaIsRate: "simple",
+      fromAccount: accounts[0].uid, toAccount: accounts[1].uid, hawalaNum: "910002",
+      sender: "ج", receiver: "د", sendCurrency: usd, sendAmount: 500,
+      commissionCurrency: afn, commission: 100,
+      debitCommissionCurrency: usd, debitCommission: 5,
+      status: "pending",
+    }]);
+    const h = await first<any>(`SELECT * FROM recieved_hawala WHERE rec_hawala_num='910002'`);
+    const com = await all<any>(
+      `SELECT currency, credit, debit FROM statement WHERE module_uid=? AND is_commission='yes'`,
+      [h.uid]
+    );
+    const byCcy = new Map(com.map((r) => [String(r.currency), r]));
+    expect(Number(byCcy.get(afn)?.credit)).toBe(100);
+    expect(Number(byCcy.get(usd)?.debit)).toBe(5);
+    await passReceivedHawala(h.uid, accounts[2].uid, date, {
+      recCurrency: usd, recAmount: 500, passCommission: 20, passCommissionCurrency: afn,
+    });
+    const passCom = await first<any>(
+      `SELECT currency, credit FROM statement WHERE module_uid=? AND cross_check_id LIKE 'rec_hawala_pass_commission_%'`,
+      [h.uid]
+    );
+    expect(passCom?.currency).toBe(afn);
+    expect(Number(passCom?.credit)).toBe(20);
+  });
+
+  it("مفاد/نقص منفی تبادله با علامت درست و مبلغ مثبت ذخیره می‌شود", async () => {
+    await createExchange([{
+      date, exchangeType: "cash_exchange", salePurchase: "purchase",
+      purchaseCurrency: usd, saleCurrency: afn, rate: 72,
+      purchaseAmount: 100, saleAmount: 7200,
+      profitLoss: -500, profitStatus: "loss",
+    }]);
+    const ex = await first<any>(`SELECT * FROM exchange ORDER BY id DESC LIMIT 1`);
+    expect(ex.profit_status).toBe("loss");
+    expect(Number(ex.profit_loss)).toBe(500);
+  });
+
+  it("فارمول تقسیم و نرخ خالی، طرف دوم تبادله را درست حساب می‌کند", async () => {
+    await createExchange([{
+      date, exchangeType: "cash_exchange", salePurchase: "purchase",
+      purchaseCurrency: afn, saleCurrency: usd, rate: 70,
+      purchaseAmount: 7000, saleAmount: 0,
+      formula: "divide", calculationInput: "purchase_amount",
+    }]);
+    const ex = await first<any>(`SELECT * FROM exchange ORDER BY id DESC LIMIT 1`);
+    expect(ex.exchange_calculation_type).toBe("divide");
+    expect(ex.calculation_input).toBe("purchase_amount");
+    expect(Number(ex.sale_amount)).toBe(100);
+  });
+
+  it("داشبورد گردش نقدی امروز را از قید شرکت و در جهت درست می‌خواند", async () => {
+    const today = todaySql();
+    await createJournal([{
+      date: today, transType: "credit", account: accounts[0].uid, journalType: "simple",
+      currency: usd, amount: 100,
+    }]);
+    const d = await dashboardData();
+    const row = (d.cashToday as any[]).find((r) => r.currency === usd);
+    expect(row?.net).toBe(100);
+  });
+
+  it("ماندهٔ مشتریان قیدهای پنهان شرکت را خنثی نمی‌کند", async () => {
+    const company = await getCompany();
+    const before = new Map((await balancesByCurrency()).map((r) => [r.uid, r.net]));
+    await createJournal([{
+      date, transType: "credit", account: accounts[3].uid, journalType: "simple",
+      currency: usd, amount: 100,
+    }]);
+    const after = new Map((await balancesByCurrency()).map((r) => [r.uid, r.net]));
+    const delta = (after.get(usd) || 0) - (before.get(usd) || 0);
+    expect(Math.round(delta * 100) / 100).toBe(-100);
+    // قید شرکت (پنهان) باید همچنان در استیتمنت باشد، فقط در جمع مشتریان نیاید.
+    const companyRows = await all<any>(`SELECT * FROM statement WHERE customer=? AND module_name='Journal'`, [company.uid]);
+    expect(companyRows.length).toBeGreaterThan(0);
+    expect(companyRows.every((r) => r.hide === "yes")).toBe(true);
+  });
+});

@@ -247,12 +247,15 @@ function ExchangeModal({ open, onClose, currencies, customers, company, onSaved 
     setBusy(true);
     try {
       const isCash = f.exchangeType === "cash_exchange";
+      const pa = num(f.purchaseAmount), sa = num(f.saleAmount);
       const n = await createExchange([{
         date: f.date, exchangeType: f.exchangeType, salePurchase: f.salePurchase,
         purchaseCurrency: f.purchaseCurrency, saleCurrency: f.saleCurrency,
-        purchaseAmount: num(f.purchaseAmount),
-        saleAmount: num(f.saleAmount) || computed,
-        rate: num(f.rate) || (num(f.purchaseAmount) && num(f.saleAmount) ? num(f.saleAmount) / num(f.purchaseAmount) : 0),
+        purchaseAmount: pa,
+        saleAmount: sa || computed,
+        rate: num(f.rate) || (pa && sa ? (f.formula === "divide" ? pa / sa : sa / pa) : 0),
+        formula: f.formula,
+        calculationInput: pa ? "purchase_amount" : "sale_amount",
         purchaseAccount: isCash ? company.uid : f.purchaseAccount,
         saleAccount: isCash ? company.uid : f.saleAccount,
         description: f.description,
@@ -334,13 +337,20 @@ function ExchangeModal({ open, onClose, currencies, customers, company, onSaved 
           <Field label="مبلغ فروش"><input className="input ltr" inputMode="decimal" value={f.saleAmount} onChange={(e) => set("saleAmount", e.target.value)} placeholder={computed ? String(computed) : "0"} /></Field>
         </div>
 
-        {f.exchangeType !== "cash_exchange" && (
-          <div className="entry-grid entry-grid-3" style={{ marginTop: 8 }}>
-            <Field label="خرید حساب"><CustomerPicker customers={customers} value={f.purchaseAccount} onChange={(v) => set("purchaseAccount", v)} /></Field>
-            <Field label="Profit Loss"><input className="input ltr" inputMode="decimal" value={f.profitLoss} onChange={(e) => set("profitLoss", e.target.value)} placeholder="0.00" /></Field>
-            <Field label="فروش حساب"><CustomerPicker customers={customers} value={f.saleAccount} onChange={(v) => set("saleAccount", v)} /></Field>
-          </div>
-        )}
+        <div className="entry-grid entry-grid-3" style={{ marginTop: 8 }}>
+          <Field label="خرید حساب">
+            {f.exchangeType === "cash_exchange"
+              ? <input className="input" readOnly value={nameOf(company.uid)} />
+              : <CustomerPicker customers={customers} value={f.purchaseAccount} onChange={(v) => set("purchaseAccount", v)} />}
+          </Field>
+          {/* سود/ضرر تبادلهٔ نقدی هم باید ثبت شود؛ قبلاً فیلد پنهان می‌شد و مفاد از گزارش می‌افتاد. */}
+          <Field label="Profit Loss"><input className="input ltr" inputMode="decimal" value={f.profitLoss} onChange={(e) => set("profitLoss", e.target.value)} placeholder="0.00" /></Field>
+          <Field label="فروش حساب">
+            {f.exchangeType === "cash_exchange"
+              ? <input className="input" readOnly value={nameOf(company.uid)} />
+              : <CustomerPicker customers={customers} value={f.saleAccount} onChange={(v) => set("saleAccount", v)} />}
+          </Field>
+        </div>
 
         <div className="entry-grid entry-grid-2" style={{ marginTop: 8 }}>
           <Field label="جزئیات"><textarea className="input" rows={2} placeholder="جزئیات" value={f.description} onChange={(e) => set("description", e.target.value)} /></Field>

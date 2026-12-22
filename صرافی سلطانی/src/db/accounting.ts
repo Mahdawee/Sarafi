@@ -392,8 +392,13 @@ export async function createSentHawala(rows: SentHawalaInput[]): Promise<number>
       if (!from) throw new Error("برای حواله ازحساب، حساب مبدأ را انتخاب کنید");
       if (from && to && from === to) throw new Error("حساب مبدأ و مقصد نباید یکی باشد");
       const recCur = r.recCurrency || r.sendCurrency;
-      const recAmt = toNum(r.recAmount) || toNum(r.sendAmount);
-      if (recCur === r.sendCurrency ? false : false) { /* noop */ }
+      const rate = toNum(r.rate);
+      const formula = r.formula === "divide" ? "divide" : "multiply";
+      let recAmt = toNum(r.recAmount);
+      if (!recAmt && rate > 0) {
+        recAmt = round2(formula === "divide" ? toNum(r.sendAmount) / rate : toNum(r.sendAmount) * rate);
+      }
+      if (!recAmt) recAmt = toNum(r.sendAmount);
       if (r.hawalaIsRate === "exchange" && recCur === r.sendCurrency) throw new Error("در حوالهٔ تبادله‌ای، ارز ارسال و دریافت نباید یکی باشد");
       const hUid = uid("SHWL");
       const sc = cmap.get(r.sendCurrency);
@@ -423,7 +428,7 @@ export async function createSentHawala(rows: SentHawalaInput[]): Promise<number>
         commission: r.creditCommission ? String(r.creditCommission) : null,
         description: r.description || "",
         hawala_doc: "",
-        sent_hawala_calculation_type: r.formula || "multiply",
+        sent_hawala_calculation_type: formula,
         rate: String(toNum(r.rate) || 1),
         credit_commission_currency: r.creditCommissionCurrency || null,
         credit_commission: r.creditCommission ? String(r.creditCommission) : null,
@@ -471,18 +476,25 @@ export async function createSentHawala(rows: SentHawalaInput[]): Promise<number>
           crossCheck: `sent_hawala_to_credit_${hUid}`,
         });
       }
-      const comCur = r.creditCommissionCurrency || r.sendCurrency;
-      const comAmt = toNum(r.creditCommission) + toNum(r.debitCommission);
-      if (comAmt > 0) {
+      // کمیشن رسید و کمیشن برد ممکن است در دو ارز مختلف باشند؛ هر کدام باید
+      // با ارز خودش قید شود، نه با جمع مبالغ و یک ارز.
+      const commissionParts = [
+        { key: "credit", amount: toNum(r.creditCommission), currency: r.creditCommissionCurrency || r.sendCurrency },
+        { key: "debit", amount: toNum(r.debitCommission), currency: r.debitCommissionCurrency || r.sendCurrency },
+      ];
+      for (const com of commissionParts) {
+        if (!(com.amount > 0) || !com.currency) continue;
         if (from && from !== company.uid) {
+          // فقط طرف شرکت «عواید کمیشن» است؛ اگر طرف مشتری هم is_commission
+          // شود، در گزارش کمیشن با طرف شرکت خنثی می‌شود و عواید صفر می‌ماند.
           entries.push({
-            ...base, customer: from, currency: comCur, debit: comAmt, isCommission: true,
-            crossCheck: `sent_hawala_commission_from_${hUid}`,
+            ...base, customer: from, currency: com.currency, debit: com.amount,
+            crossCheck: `sent_hawala_commission_${com.key}_from_${hUid}`,
           });
         }
         entries.push({
-          ...base, customer: company.uid, currency: comCur, credit: comAmt, isCommission: true,
-          hide: true, crossCheck: `sent_hawala_commission_company_${hUid}`,
+          ...base, customer: company.uid, currency: com.currency, credit: com.amount, isCommission: true,
+          hide: true, crossCheck: `sent_hawala_commission_${com.key}_company_${hUid}`,
         });
       }
       await postStatements(entries);
@@ -521,6 +533,10 @@ export interface ReceivedHawalaInput {
   description?: string;
   province?: string;
   status?: "pending" | "passed" | "done";
+  /** کمیشن پاس برای حواله‌ای که مستقیم «پاس‌شده» ثبت/ویرایش می‌شود. */
+  passCommission?: number;
+  passCommissionCurrency?: string;
+  statusDate?: string;
   nic?: string;
   senderInfo?: { name?: string; fatherName?: string; mobile?: string; address?: string; tazkira?: string };
   recieverInfo?: { name?: string; fatherName?: string; mobile?: string; address?: string; tazkira?: string };
@@ -539,7 +555,13 @@ export async function createReceivedHawala(rows: ReceivedHawalaInput[]): Promise
       if (!r.fromAccount) throw new Error("از نمایندگی را انتخاب کنید");
       if (r.toAccount && r.toAccount === r.fromAccount) throw new Error("از و به حساب نباید یکی باشد");
       const recCur = r.recCurrency || r.sendCurrency;
-      const recAmt = toNum(r.recAmount) || toNum(r.sendAmount);
+      const rate = toNum(r.rate);
+      const formula = r.formula === "divide" ? "divide" : "multiply";
+      let recAmt = toNum(r.recAmount);
+      if (!recAmt && rate > 0) {
+        recAmt = round2(formula === "divide" ? toNum(r.sendAmount) / rate : toNum(r.sendAmount) * rate);
+      }
+      if (!recAmt) recAmt = toNum(r.sendAmount);
       if (r.hawalaIsRate === "exchange" && recCur === r.sendCurrency) throw new Error("در حوالهٔ تبادله‌ای، ارز ارسال و دریافت نباید یکی باشد");
       const hUid = uid("RHWL");
       const sc = cmap.get(r.sendCurrency);
@@ -575,6 +597,9 @@ export async function createReceivedHawala(rows: ReceivedHawalaInput[]): Promise
         description: r.description || "",
         hawala_doc: "",
         status,
+        status_date: r.statusDate || null,
+        pass_commission: r.passCommission != null ? String(r.passCommission) : null,
+        pass_commission_currency: r.passCommissionCurrency || null,
         is_checked: "yes",
         rec_hawala_calculation_type: `divide_rec_hawala`,
         rate: String(toNum(r.rate) || 1),
@@ -625,12 +650,32 @@ export async function createReceivedHawala(rows: ReceivedHawalaInput[]): Promise
           crossCheck: `rec_hawala_to_credit_${hUid}`,
         });
       }
-      const comAmt = toNum(r.commission);
-      if (comAmt > 0) {
+      // کمیشن رسید و کمیشن برد جداگانه و هر یک در ارز خودش؛ قبلاً کمیشن برد
+      // کاملاً نادیده گرفته می‌شد و ارز کمیشن هم با ارز حواله اشتباه می‌شد.
+      const creditCom = toNum(r.commission);
+      const creditComCur = r.commissionCurrency || r.sendCurrency;
+      if (creditCom > 0 && creditComCur) {
         entries.push({
-          ...base, customer: company.uid, currency: r.commissionCurrency || r.sendCurrency,
-          credit: comAmt, isCommission: true, hide: true,
-          crossCheck: `rec_hawala_commission_company_${hUid}`,
+          ...base, customer: company.uid, currency: creditComCur,
+          credit: creditCom, isCommission: true, hide: true,
+          crossCheck: `rec_hawala_commission_credit_company_${hUid}`,
+        });
+      }
+      const debitCom = toNum(r.debitCommission);
+      const debitComCur = r.debitCommissionCurrency || r.sendCurrency;
+      if (debitCom > 0 && debitComCur) {
+        entries.push({
+          ...base, customer: company.uid, currency: debitComCur,
+          debit: debitCom, isCommission: true, hide: true,
+          crossCheck: `rec_hawala_commission_debit_company_${hUid}`,
+        });
+      }
+      const passCom = toNum(r.passCommission);
+      if ((status === "passed" || status === "done") && passCom > 0 && r.passCommissionCurrency) {
+        entries.push({
+          ...base, customer: company.uid, currency: r.passCommissionCurrency,
+          credit: passCom, isCommission: true, hide: true,
+          crossCheck: `rec_hawala_pass_commission_${hUid}`,
         });
       }
       await postStatements(entries);
@@ -658,6 +703,9 @@ export async function passReceivedHawala(hawalaUid: string, toAccount: string, d
   if (row.cancelled === "yes") throw new Error("حواله لغو شده است");
   const recCur = extra.recCurrency || row.rec_currency || row.send_currency;
   const recAmt = extra.recAmount != null ? extra.recAmount : (toNum(row.rec_amount) || toNum(row.send_amount));
+  const cmap = await currencyMap();
+  const passCommission = extra.passCommission != null ? toNum(extra.passCommission) : toNum(row.pass_commission);
+  const passCommissionCur = extra.passCommissionCurrency || row.pass_commission_currency || recCur;
   await transaction(async () => {
     await run(`DELETE FROM statement WHERE module_uid=? AND (cross_check_id LIKE 'rec_hawala_to_%' OR cross_check_id LIKE 'rec_hawala_pass_%')`, [hawalaUid]);
     await updateRow("recieved_hawala", row.id, {
@@ -673,13 +721,15 @@ export async function passReceivedHawala(hawalaUid: string, toAccount: string, d
       rate: extra.rate != null ? String(extra.rate) : row.rate,
       rec_amount: extra.recAmount != null ? String(extra.recAmount) : row.rec_amount,
       rec_currency: extra.recCurrency ?? row.rec_currency,
+      rec_currency_symbol: cmap.get(recCur)?.symbol ?? row.rec_currency_symbol,
+      rec_currency_name: cmap.get(recCur)?.name ?? row.rec_currency_name,
       pass_commission: extra.passCommission != null ? String(extra.passCommission) : row.pass_commission,
       pass_commission_currency: extra.passCommissionCurrency ?? row.pass_commission_currency,
       nic_copy: extra.nicCopy ?? row.nic_copy,
       sender_name: extra.sender ?? row.sender_name,
       reciever_name: extra.receiver ?? row.reciever_name,
     });
-    await postStatements([{
+    const entries: StatementInput[] = [{
       date: date || row.rec_hawala_date || todaySql(),
       customer: toAccount || company.uid,
       currency: recCur,
@@ -694,7 +744,19 @@ export async function passReceivedHawala(hawalaUid: string, toAccount: string, d
       recCurrency: recCur, recAmount: recAmt, rate: toNum(row.rate),
       province: row.province,
       crossCheck: `rec_hawala_pass_to_${hawalaUid}`,
-    }]);
+    }];
+    if (passCommission > 0 && passCommissionCur) {
+      entries.push({
+        date: date || row.rec_hawala_date || todaySql(),
+        customer: company.uid, currency: passCommissionCur,
+        credit: passCommission, hide: true, isCommission: true,
+        moduleUid: hawalaUid, moduleName: "Rec Hawala",
+        link: `recieved_hawala/edit/${hawalaUid}`,
+        description: row.description || "",
+        crossCheck: `rec_hawala_pass_commission_${hawalaUid}`,
+      });
+    }
+    await postStatements(entries);
   });
   await logActivity("Rec Hawala", "Pass", hawalaUid, `پاس به ${toAccount}`, sess || {});
 }
@@ -712,6 +774,10 @@ export interface ExchangeInput {
   rate: number;
   purchaseAmount: number;
   saleAmount: number;
+  /** فارمول محاسبهٔ طرف دوم؛ پیش‌تر همیشه multiply ذخیره می‌شد. */
+  formula?: "multiply" | "divide";
+  /** مبنای محاسبه (کدام مبلغ وارد شده است). */
+  calculationInput?: "purchase_amount" | "sale_amount";
   purchaseAccount?: string;
   saleAccount?: string;
   description?: string;
@@ -732,12 +798,28 @@ export async function createExchange(rows: ExchangeInput[]): Promise<number> {
       }
       let pc = r.purchaseCurrency, sc = r.saleCurrency;
       let pa = toNum(r.purchaseAmount), sa = toNum(r.saleAmount);
-      const rate = toNum(r.rate);
+      let rate = toNum(r.rate);
+      const formula = r.formula === "divide" ? "divide" : "multiply";
+      const hadPurchase = pa > 0, hadSale = sa > 0;
       if (rate > 0) {
-        if (!pa && sa) pa = round2(sc === pc ? sa : sa / rate);
-        if (!sa && pa) sa = round2(pa * rate);
+        // multiply: sale = purchase × rate، divide: sale = purchase ÷ rate
+        if (!pa && sa) pa = round2(formula === "divide" ? sa * rate : sa / rate);
+        if (!sa && pa) sa = round2(formula === "divide" ? pa / rate : pa * rate);
+      } else if (pa && sa) {
+        // اگر نرخ خالی مانده باشد، از دو مبلغ واردشده ساخته می‌شود.
+        rate = round2(formula === "divide" ? pa / sa : sa / pa);
       }
       if (!pa || !sa) continue;
+      const rawProfit = toNum(r.profitLoss);
+      const profitStatus: "profit" | "loss" | "neutral" =
+        r.profitStatus === "profit" || r.profitStatus === "loss"
+          ? r.profitStatus
+          : rawProfit < 0 ? "loss" : rawProfit > 0 ? "profit" : "neutral";
+      // علامت مفاد/نقص در profit_status است؛ مبلغ باید همیشه مثبت ذخیره شود
+      // تا گزارش‌ها با منفی‌کردن دوباره، علامت را برنگردانند.
+      const profitLoss = Math.abs(rawProfit);
+      const calculationInput = r.calculationInput
+        || (hadSale && !hadPurchase ? "sale_amount" : "purchase_amount");
       let pacc = r.exchangeType === "cash_exchange" ? company.uid : (r.purchaseAccount || "");
       let sacc = r.exchangeType === "cash_exchange" ? company.uid : (r.saleAccount || "");
       if (!pacc || !sacc) throw new Error("حساب خرید و فروش را انتخاب کنید");
@@ -748,7 +830,7 @@ export async function createExchange(rows: ExchangeInput[]): Promise<number> {
         exchange_date: r.date,
         sorting_date_time: nowSql(),
         exchange_type: r.exchangeType,
-        exchange_calculation_type: "multiply",
+        exchange_calculation_type: formula,
         purchase_currency: pc,
         purchase_currency_symbol: cmap.get(pc)?.symbol,
         purchase_currency_name: cmap.get(pc)?.name,
@@ -772,9 +854,9 @@ export async function createExchange(rows: ExchangeInput[]): Promise<number> {
         description: r.description || "",
         rate_field_default: String(rate),
         sale_amount_default: String(sa),
-        profit_loss: String(r.profitLoss || 0),
-        profit_status: r.profitStatus || "neutral",
-        calculation_input: "sale_amount",
+        profit_loss: String(profitLoss),
+        profit_status: profitStatus,
+        calculation_input: calculationInput,
         created_at: nowSql(),
         import_query: "no",
       });

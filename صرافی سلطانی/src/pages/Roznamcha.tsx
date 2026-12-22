@@ -16,7 +16,9 @@ import { deleteByUid } from "../db/accounting";
 import { addDays, formatCalendarTime, monthRange, toJalaliLong } from "../lib/jalali";
 import { getPrefs, isCurrencyHidden, savePrefs, type RoznamchaFilter } from "../lib/prefs";
 import { ColumnHider, ColumnMenu, useColumnVisibility } from "../components/DataTools";
-import { sentCashCommission } from "../lib/hawala";
+import {
+  receivedCashCommission, receivedCashDebitCommission, sentCashCommission, sentCashDebitCommission,
+} from "../lib/hawala";
 
 type View = "cash" | "ledger" | "daily";
 type ModuleKind = "journal" | "sent" | "received" | "exchange" | "expense" | "cheque";
@@ -285,9 +287,13 @@ export default function Roznamcha() {
           addEffect(d, paidCcy, 0, paidAmt);
           addRow("out", d, tm, "ژورنال", desc, paidCcy, paidAmt, j.user_name, "journal", j.uid);
         } else if (trans) {
+          // تبادلهٔ حساب: یک ارز از مشتری گرفته و ارز دیگر به او داده می‌شود؛
+          // هر دو طرف باید در گردش نقدی اثر بگذارند، نه فقط یک طرف.
           addEffect(d, paidCcy, paidAmt, 0);
+          addEffect(d, recCcy, 0, recAmt);
           addRow("in", d, tm, "ژورنال", desc, paidCcy, paidAmt, j.user_name, "journal", j.uid);
         } else {
+          addEffect(d, paidCcy, paidAmt, 0);
           addEffect(d, recCcy, 0, recAmt);
           addRow("out", d, tm, "ژورنال", desc, recCcy, recAmt, j.user_name, "journal", j.uid);
         }
@@ -321,14 +327,39 @@ export default function Roznamcha() {
           addEffect(d, com.ccy, com.amount, 0);
           addRow("in", d, tm, "", com.description, com.ccy, com.amount, h.user_name, "sent", h.uid, { attached: true, parentKey: mainKey });
         }
+        const debitCom = sentCashDebitCommission(h);
+        if (debitCom) {
+          addEffect(d, debitCom.ccy, 0, debitCom.amount);
+          addRow("out", d, tm, "", debitCom.description, debitCom.ccy, debitCom.amount, h.user_name, "sent", h.uid);
+        }
       }
 
       for (const h of allRec) {
         const d = String(h.status_date || h.rec_hawala_date || "").slice(0, 10);
         const tm = String(h.sorting_date_time || h.created_at || "");
         const desc = `حواله دریافتی نقد اجرا #${h.rec_hawala_num || ""} ${h.sender_name || ""} → ${h.reciever_name || ""} ${h.description || ""}`.trim();
-        addEffect(d, h.send_currency, 0, h.send_amount);
-        addRow("out", d, tm, "حوالهٔ دریافتی", desc, h.send_currency, h.send_amount, h.user_name, "received", h.uid);
+        // پرداخت نقدی به مشتری در ارز و مبلغ «دریافتی» است، نه ارسال؛ در حوالهٔ
+        // تبادله‌ای این دو متفاوت‌اند و قبلاً کیش اشتباه محاسبه می‌شد.
+        const recCcy = h.rec_currency || h.send_currency;
+        const recAmt = num(h.rec_amount) || num(h.send_amount);
+        addEffect(d, recCcy, 0, recAmt);
+        const mainKey = addRow("out", d, tm, "حوالهٔ دریافتی", desc, recCcy, recAmt, h.user_name, "received", h.uid);
+        const recCom = receivedCashCommission(h);
+        if (recCom) {
+          addEffect(d, recCom.ccy, recCom.amount, 0);
+          addRow("in", d, tm, "", recCom.description, recCom.ccy, recCom.amount, h.user_name, "received", h.uid);
+        }
+        const recDebitCom = receivedCashDebitCommission(h);
+        if (recDebitCom) {
+          addEffect(d, recDebitCom.ccy, 0, recDebitCom.amount);
+          addRow("out", d, tm, "", recDebitCom.description, recDebitCom.ccy, recDebitCom.amount, h.user_name, "received", h.uid, { attached: true, parentKey: mainKey });
+        }
+        const passCom = num(h.pass_commission);
+        const passComCcy = String(h.pass_commission_currency || "");
+        if (passCom > 0 && passComCcy) {
+          addEffect(d, passComCcy, passCom, 0);
+          addRow("in", d, tm, "", `کمیشن پاس${h.rec_hawala_num ? ` ${h.rec_hawala_num}` : ""}`, passComCcy, passCom, h.user_name, "received", h.uid);
+        }
       }
 
       for (const e of allExpenses) {
@@ -336,10 +367,13 @@ export default function Roznamcha() {
         const tm = String(e.sorting_date_time || e.created_at || "");
         const desc = `مصرف: ${e.expense_title || ""} (${e.expense_category_name || e.expense_category || ""}) ${e.description || ""}`.trim();
         const isIncome = String(e.expense_type || "").toLowerCase() === "income";
-        for (const part of [
-          [e.expense_currency_1, e.expense_amount_1],
-          [e.expense_currency_2, e.expense_amount_2],
-        ] as any[]) {
+        // مصرف تبادله‌ای فقط با ارز/مبلغ دوم قید می‌شود؛ اگر هر دو طرف را
+        // اینجا بیاوریم، یک مصرف دوبار از کیش کم می‌شود.
+        const isExchangeExpense = String(e.expense_type || "").toLowerCase() === "exchange_expense";
+        const parts = isExchangeExpense && e.expense_currency_2 && num(e.expense_amount_2)
+          ? [[e.expense_currency_2, e.expense_amount_2]]
+          : [[e.expense_currency_1, e.expense_amount_1]];
+        for (const part of parts as any[]) {
           if (!part[0] || !num(part[1])) continue;
           addEffect(d, part[0], isIncome ? part[1] : 0, isIncome ? 0 : part[1]);
           addRow(isIncome ? "in" : "out", d, tm, "مصرف", desc, part[0], part[1], e.user_name, "expense", e.uid);
