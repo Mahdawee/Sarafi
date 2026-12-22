@@ -1545,7 +1545,7 @@ html[data-theme="contrast-legacy"] th.sortable:hover { background: #242c37; }
 }
 
 @media print {
-  @page { size: A4 landscape; margin: 10mm; }
+  @page { size: A4 portrait; margin: 10mm 8mm 12mm; }
   html[data-theme] {
     color-scheme: light !important;
     --ink: #111 !important; --ink-2: #222 !important; --muted: #555 !important; --muted-2: #666 !important;
@@ -1691,7 +1691,9 @@ html[dir="ltr"] .date-chev { left: auto; right: 9px; }
   color: var(--ink-2); font-size: 11.5px; font-weight: 600; font-variant-numeric: tabular-nums;
 }
 .date-cell:hover { background: var(--accent-soft); color: var(--accent-ink); }
-.date-cell.empty { pointer-events: none; }
+/* «empty» نام رزروشدهٔ حالت خالی جدول‌هاست و padding ۵۰px آن باعث سطرهای
+   بلند و فاصله‌های خالی در تقویم می‌شد؛ خانه‌های خالی تقویم کلاس جدا دارند. */
+.date-cell.date-blank { pointer-events: none; padding: 0; border: 0; }
 .date-cell.today { border-color: var(--accent-2); color: var(--accent); }
 .date-cell.active { background: linear-gradient(180deg, var(--accent-2), var(--accent)); color: #fff; border-color: transparent; box-shadow: 0 6px 14px -8px rgba(79, 70, 229, .8); }
 .date-foot { display: flex; gap: 6px; margin-top: 9px; padding-top: 9px; border-top: 1px solid var(--line-2); }
@@ -2411,3 +2413,96 @@ table.tbl.roz-cash-tbl td.roz-cash-op { position: sticky; inset-inline-end: 0; z
   .task-dock { left: 10px; right: 10px; bottom: 76px; width: auto; transform: none; }
 }
 @media print { .task-dock { display: none !important; } }
+
+/* ------------------------------------------------------------------ */
+/* چاپ تمیز: فقط هدر برند، فیلترها و جدول‌های همان صفحه                */
+/* ------------------------------------------------------------------ */
+#print-root { display: none; }
+
+@media print {
+  body.has-print-root > #root,
+  body.has-print-root > .overlay,
+  body.has-print-root > .toasts,
+  body.has-print-root > .date-panel,
+  body.has-print-root > .quick-menu,
+  body.has-print-root > .mobile-scrim,
+  body.has-print-root > .scroll-jump { display: none !important; }
+  body.has-print-root > #print-root { display: block !important; }
+
+  #print-root {
+    color: #111 !important;
+    background: #fff !important;
+    font-size: 8pt;
+    line-height: 1.45;
+    padding: 0;
+    margin: 0;
+  }
+  #print-root .print-sheet-head {
+    display: flex; align-items: center; gap: 11px;
+    padding: 0 0 8px; margin: 0 0 8px;
+    border-bottom: 1.5pt solid #111;
+  }
+  #print-root .print-logo {
+    width: 42px; height: 42px; object-fit: contain; border-radius: 8px;
+    background: #fff; flex: 0 0 auto;
+  }
+  #print-root .print-copy { min-width: 0; line-height: 1.35; }
+  #print-root .print-copy b { display: block; font-size: 14pt; font-weight: 900; color: #111; }
+  #print-root .print-copy span { display: block; font-size: 8.5pt; color: #444; }
+  #print-root .print-copy small { display: block; font-size: 7.5pt; color: #555; margin-top: 1px; }
+  #print-root .print-meta { margin-inline-start: auto; text-align: end; line-height: 1.4; }
+  #print-root .print-meta b { display: block; font-size: 11pt; color: #111; }
+  #print-root .print-meta span { display: block; font-size: 7.5pt; color: #555; }
+  #print-root .print-filters {
+    padding: 5px 7px; margin: 0 0 8px;
+    border: 0.5pt solid #bbb; border-radius: 4px;
+    background: #f7f7f7; color: #333; font-size: 7.5pt;
+  }
+  #print-root .print-filters b { color: #111; }
+  #print-root .print-section-title {
+    margin: 0 0 4px; padding: 0; color: #111; font-size: 10pt; font-weight: 800;
+  }
+  #print-root .print-run-head {
+    display: flex; align-items: baseline; justify-content: space-between; gap: 10px;
+    margin: 0 0 5px; padding: 0 0 3px; border-bottom: 0.5pt solid #999;
+    color: #333; font-size: 7.5pt;
+  }
+  #print-root .print-run-head b { font-size: 8.5pt; color: #111; }
+  #print-root .print-table-page {
+    break-after: page; page-break-after: always; break-inside: auto;
+  }
+  #print-root .print-table-page:last-child {
+    break-after: auto; page-break-after: auto;
+  }
+  #print-root table.tbl {
+    width: 100% !important; min-width: 0 !important;
+    table-layout: auto !important; border-collapse: collapse !important;
+    font-size: 7.4pt !important; line-height: 1.35;
+  }
+  #print-root table.tbl.print-wide { table-layout: fixed !important; }
+  #print-root table.tbl th,
+  #print-root table.tbl td {
+    padding: 2.5px 3px !important;
+    vertical-align: top;
+    white-space: normal !important;
+    overflow: visible !important;
+    overflow-wrap: anywhere;
+    color: #111 !important;
+  }
+  #print-root table.tbl th { background: #ededed !important; font-size: 7.2pt !important; font-weight: 800; }
+  #print-root table.tbl td.ltr,
+  #print-root table.tbl td.money,
+  #print-root table.tbl td .chip,
+  #print-root table.tbl td .money-display { white-space: nowrap !important; }
+  #print-root table.tbl thead { display: table-header-group; }
+  #print-root table.tbl tfoot { display: table-row-group; }
+  #print-root table.tbl tr { break-inside: avoid; page-break-inside: avoid; }
+  #print-root table.tbl .row-hidden { display: none !important; }
+  #print-root .print-page-foot {
+    display: flex; justify-content: space-between; gap: 12px;
+    margin-top: 5px; padding-top: 4px; border-top: 0.5pt solid #bbb;
+    color: #666; font-size: 7pt;
+  }
+  #print-root .print-page-foot span:last-child { font-variant-numeric: tabular-nums; }
+  #print-root .chip { border: 0.5pt solid #aaa !important; background: #f3f3f3 !important; color: #111 !important; }
+}

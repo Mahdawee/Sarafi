@@ -10,6 +10,7 @@ import { currencies, toUsd } from "../db/accounting";
 import { DatePicker, DateText, Empty, Loading, PageHead, Tabs, useToast } from "../components/ui";
 import { fmt, num } from "../lib/format";
 import { exportCsv, exportExcel } from "../lib/csv";
+import { printPage } from "../lib/print";
 import { monthRange, todayJalali } from "../lib/jalali";
 
 export default function Reports() {
@@ -280,7 +281,7 @@ export default function Reports() {
   return (
     <>
       <PageHead title={head[0]} desc={head[1]}
-        actions={<><button className="btn" onClick={() => window.print()}><Printer size={15} /> چاپ</button><button className="btn" onClick={() => doExport("csv")} disabled={!data}><Download size={15} /> CSV</button><button className="btn" onClick={() => doExport("xls")} disabled={!data}><Download size={15} /> Excel</button></>} />
+        actions={<><button className="btn" onClick={() => printPage()}><Printer size={15} /> چاپ</button><button className="btn" onClick={() => doExport("csv")} disabled={!data}><Download size={15} /> CSV</button><button className="btn" onClick={() => doExport("xls")} disabled={!data}><Download size={15} /> Excel</button></>} />
 
       <div className="card" style={{ marginBottom: 16 }}>
         <div className="toolbar" style={{ borderRadius: 16 }}>

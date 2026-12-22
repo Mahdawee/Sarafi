@@ -18,6 +18,7 @@ import { LetterheadBlock } from "./Letterhead";
 import { useI18n } from "../i18n/runtime";
 import { AutoColumns } from "./AutoColumns";
 import { RouteMemory } from "./RouteMemory";
+import { cleanupPrint, preparePrint } from "../lib/print";
 
 function navItems(): any[] {
   return [
@@ -240,6 +241,29 @@ export function Layout({ children }: { children: React.ReactNode }) {
   }, [location.pathname]);
 
   const printTitle = location.pathname.startsWith("/customers/") ? "استیتمنت حساب" : info.title;
+
+  // همهٔ دکمه‌های چاپ (و Ctrl+P) پیش از باز شدن پنجرهٔ چاپ، سند تمیز جدول را می‌سازند.
+  // استیتمنت مشتری طرح چاپ اختصاصی خودش را دارد و دست‌نخورده می‌ماند.
+  useEffect(() => {
+    const before = () => {
+      if (location.pathname.startsWith("/customers/")) return;
+      if (document.getElementById("print-root")) return;
+      const page = document.querySelector<HTMLElement>(".page");
+      if (!page) return;
+      const pageTitle = page.querySelector<HTMLElement>(".page-head .title")?.textContent?.trim() || printTitle;
+      const pageDesc = page.querySelector<HTMLElement>(".page-head .desc")?.textContent?.trim() || info.crumb;
+      preparePrint({ title: pageTitle, subtitle: pageDesc, scope: page });
+    };
+    const after = () => cleanupPrint();
+    window.addEventListener("beforeprint", before);
+    window.addEventListener("afterprint", after);
+    return () => {
+      window.removeEventListener("beforeprint", before);
+      window.removeEventListener("afterprint", after);
+      cleanupPrint();
+    };
+  }, [location.pathname, info.crumb, printTitle]);
+
   const balanceTotal = -(balanceRows || []).reduce((s, r) => s + r.usd, 0);
   const money2 = (n: number) => `${Math.abs(n).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}${n < 0 ? "-" : ""}`;
 

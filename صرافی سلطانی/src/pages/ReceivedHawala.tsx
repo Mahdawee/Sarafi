@@ -19,6 +19,7 @@ import { preferredCurrency } from "../lib/prefs";
 import { hawalaRepCustomers } from "../lib/hawala";
 import { exportCsv, exportExcel } from "../lib/csv";
 import { todaySql } from "../db/util";
+import { printPage } from "../lib/print";
 
 /** فقط حوالهٔ در انتظار و لغو‌نشده قابل انتخاب/اجرای گروهی است. */
 function isPendingRec(h: any): boolean {
@@ -197,7 +198,7 @@ export default function ReceivedHawala() {
     <>
       <PageHead title="لیست حواله های دریافتی" desc="حواله‌های وارده از نمایندگی‌ها و اجرای آن‌ها"
         actions={<>
-          <button className="btn" onClick={() => window.print()}><Printer size={15} /> چاپ</button>
+          <button className="btn" onClick={() => printPage()}><Printer size={15} /> چاپ</button>
           <button className="btn" onClick={() => exportRows("csv")}><Download size={15} /> CSV</button>
           <button className="btn" onClick={() => exportRows("xls")}><Download size={15} /> Excel</button>
           <button className="btn btn-primary" onClick={() => setOpen(true)}><Plus size={16} /> حوالهٔ جدید</button>

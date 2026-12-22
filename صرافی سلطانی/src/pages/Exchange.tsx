@@ -16,6 +16,7 @@ import { EntryEditModal } from "../components/EntryEdit";
 import { fmt, num } from "../lib/format";
 import { preferredCurrency } from "../lib/prefs";
 import { todaySql } from "../db/util";
+import { printPage } from "../lib/print";
 
 function typeLabels(): Record<string, string> {
   return {
@@ -99,7 +100,7 @@ export default function Exchange() {
   return (
     <>
       <PageHead title="تبادله اسعار" desc="خرید و فروش اسعار — نقدی، از حساب یا مشتری به مشتری"
-        actions={<><button className="btn" onClick={() => window.print()}><Printer size={15} /> چاپ</button><button className="btn btn-primary" onClick={() => setOpen(true)}><Plus size={16} /> تبادلهٔ جدید</button></>} />
+        actions={<><button className="btn" onClick={() => printPage()}><Printer size={15} /> چاپ</button><button className="btn btn-primary" onClick={() => setOpen(true)}><Plus size={16} /> تبادلهٔ جدید</button></>} />
       <div className="card">
         <div className="toolbar">
           <SearchInput value={q} onChange={(v) => { setQ(v); setPage(1); }} placeholder="جستجو در شرح یا حساب‌ها…" style={{ flex: 1, minWidth: 200 }} />

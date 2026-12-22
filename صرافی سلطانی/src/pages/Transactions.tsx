@@ -16,6 +16,7 @@ import { EntryEditModal } from "../components/EntryEdit";
 import { fmt, num } from "../lib/format";
 import { preferredCurrency } from "../lib/prefs";
 import { todaySql } from "../db/util";
+import { printPage } from "../lib/print";
 
 export default function Transactions() {
   const { currencies, revision, refresh, company } = useApp();
@@ -90,7 +91,7 @@ export default function Transactions() {
   return (
     <>
       <PageHead title="لیست انتقالات" desc="انتقال وجه بین حساب‌ها با ثبت کمیشن"
-        actions={<><button className="btn" onClick={() => window.print()}><Printer size={15} /> چاپ</button><button className="btn btn-primary" onClick={() => setOpen(true)}><Plus size={16} /> انتقال جدید</button></>} />
+        actions={<><button className="btn" onClick={() => printPage()}><Printer size={15} /> چاپ</button><button className="btn btn-primary" onClick={() => setOpen(true)}><Plus size={16} /> انتقال جدید</button></>} />
       <div className="card">
         <div className="toolbar">
           <SearchInput value={q} onChange={(v) => { setQ(v); setPage(1); }} placeholder="حساب مبدأ، مقصد یا شرح…" style={{ flex: 1, minWidth: 200 }} />

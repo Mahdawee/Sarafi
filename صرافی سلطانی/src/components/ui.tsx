@@ -273,7 +273,7 @@ export function DatePicker({
           <div className="date-week">{WEEK_DAYS_SAT.map((d) => <span key={d}>{t(d)}</span>)}</div>
           <div className="date-grid">
             {cells.map((day, i) => {
-              if (!day) return <span key={`e${i}`} className="date-cell empty" />;
+              if (!day) return <span key={`e${i}`} className="date-cell date-blank" />;
               const isSel = selected && selected.y === view.y && selected.m === view.m && selected.d === day;
               const isToday = today.y === view.y && today.m === view.m && today.d === day;
               return (

@@ -354,3 +354,33 @@ it("تنظیمات قدیمی ستون‌های حواله پس از حذف ست
   localStorage.removeItem("soltani.columns.v2");
   await go("#/customers");
 });
+
+it("خانه‌های خالی تقویم کلاس مستقل دارند و از padding حالت خالی جدول‌ها ارث نمی‌برند", async () => {
+  await go("#/exchange");
+  await settle(300);
+  const input = container.querySelector<HTMLInputElement>(".date-wrap .date-input");
+  expect(input).toBeTruthy();
+  await act(async () => { input!.dispatchEvent(new MouseEvent("mousedown", { bubbles: true })); });
+  await settle(150);
+  const panel = document.querySelector<HTMLElement>(".date-panel");
+  expect(panel).toBeTruthy();
+  expect(panel!.querySelectorAll(".date-cell.date-blank").length).toBeGreaterThan(0);
+  expect(panel!.querySelectorAll(".date-cell.empty").length).toBe(0);
+  await act(async () => { document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" })); });
+  await settle(40);
+});
+
+it("beforeprint سند تمیز فقط از هدر و جدول همان صفحه می‌سازد", async () => {
+  await go("#/received");
+  await settle(300);
+  await act(async () => { window.dispatchEvent(new Event("beforeprint")); });
+  const root = document.getElementById("print-root");
+  expect(root).toBeTruthy();
+  expect(document.body.classList.contains("has-print-root")).toBe(true);
+  expect(root!.querySelector(".print-sheet-head")?.textContent).toContain("حواله");
+  expect(root!.querySelectorAll("table.tbl").length).toBeGreaterThan(0);
+  expect(root!.querySelectorAll(".print-table-page").length).toBeGreaterThan(0);
+  await act(async () => { window.dispatchEvent(new Event("afterprint")); });
+  expect(document.getElementById("print-root")).toBeNull();
+  expect(document.body.classList.contains("has-print-root")).toBe(false);
+});

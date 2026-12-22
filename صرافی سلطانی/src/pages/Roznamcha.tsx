@@ -12,6 +12,7 @@ import { isRecHawalaCash, isRecHawalaPassedToCustomer, receivedCashHawalas } fro
 import { Confirm, DatePicker, DateText, Empty, ErrorBox, Loading, PageHead, Pagination, SearchInput, useToast } from "../components/ui";
 import { fmt, num } from "../lib/format";
 import { todaySql } from "../db/util";
+import { printPage } from "../lib/print";
 import { deleteByUid } from "../db/accounting";
 import { addDays, formatCalendarTime, monthRange, toJalaliLong } from "../lib/jalali";
 import { getPrefs, isCurrencyHidden, savePrefs, type RoznamchaFilter } from "../lib/prefs";
@@ -566,7 +567,7 @@ export default function Roznamcha() {
     <>
       <PageHead title={title} desc={desc}
         actions={<>
-          <button className="btn" onClick={() => window.print()}><Printer size={15} /> چاپ</button>
+          <button className="btn" onClick={() => printPage()}><Printer size={15} /> چاپ</button>
           <button className="btn btn-primary" onClick={() => navigate("/journal?new=1")}><BookOpen size={15} /> ثبت سند</button>
         </>} />
 
