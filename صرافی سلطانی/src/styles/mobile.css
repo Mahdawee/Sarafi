@@ -137,6 +137,37 @@
     margin: 2px 0 0;
   }
 
+  /* تب‌های عمومی (پروفایل، گزارش‌ها، حساب‌ها) در عرض کم می‌شکنند
+     تا برچسب‌ها نصفه پنهان نشوند. */
+  .tabs { flex-wrap: wrap; overflow: visible; row-gap: 2px; }
+  .tabs button { flex: 0 1 auto; }
+
+  /* ---------- تب‌های تنظیمات ---------- */
+  /* پنج تب در یک ردیف از عرض گوشی بیرون می‌زدند و «سیستم» دیده نمی‌شد. */
+  .settings-tabs {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 4px;
+    border-bottom: 0;
+    margin-bottom: 12px;
+    overflow: visible;
+  }
+  .settings-tabs button {
+    justify-content: center;
+    padding: 8px 4px;
+    margin-bottom: 0;
+    font-size: 10.5px;
+    line-height: 1.5;
+    white-space: nowrap;
+    background: var(--paper-2);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+  }
+  .settings-tabs button.active {
+    background: var(--card);
+    border-color: var(--gold);
+  }
+
   /* ---------- داشبورد ---------- */
   .ms-dash-row4,
   .ms-dash-cash3 { grid-template-columns: 1fr !important; gap: 10px; }

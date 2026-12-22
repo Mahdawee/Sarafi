@@ -173,7 +173,9 @@ jobs:
           if [ -z "$SRC" ]; then SRC=$(find "$BASE" -type f -name '*.apk' | head -n 1); fi
           if [ -z "$SRC" ]; then echo "APK ساخته نشد"; exit 1; fi
           cp "$SRC" out/Sarafi-Soltani-Android.apk
+          (cd out && sha256sum Sarafi-Soltani-Android.apk > Sarafi-Soltani-Android.apk.sha256)
           ls -lh out/Sarafi-Soltani-Android.apk
+          cat out/Sarafi-Soltani-Android.apk.sha256
 
           AAPT=$(find "${ANDROID_HOME:-/usr/local/lib/android/sdk}/build-tools" -type f -name aapt 2>/dev/null | sort -V | tail -n 1)
           APKSIGNER=$(find "${ANDROID_HOME:-/usr/local/lib/android/sdk}/build-tools" -type f -name apksigner 2>/dev/null | sort -V | tail -n 1)
@@ -184,7 +186,9 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: Sarafi-Soltani-Android
-          path: out/Sarafi-Soltani-Android.apk
+          path: |
+            out/Sarafi-Soltani-Android.apk
+            out/Sarafi-Soltani-Android.apk.sha256
           if-no-files-found: error
           retention-days: 30
 
@@ -193,9 +197,17 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          NOTES="نسخهٔ آزمایشی اندروید — ساخته‌شده از کامیت ${GITHUB_SHA:0:7}. این APK با کلید debug امضا شده و برای تست روی گوشی است."
+          SIZE=$(du -h out/Sarafi-Soltani-Android.apk | cut -f1)
+          NOTES="نسخهٔ آزمایشی اندروید صرافی سلطانی — ساخته‌شده از کامیت ${GITHUB_SHA:0:7}.
+
+- حجم فایل: ${SIZE}
+- اندروید ۷ (API 24) و بالاتر
+- امضاشده با کلید آزمایشی پایدار (برای نصب نسخه‌های بعدی روی همین برنامه)
+- برای نصب: فایل APK را دانلود کنید، در صورت پرسش «نصب از منابع ناشناس» را برای مرورگر اجازه دهید و نصب کنید.
+
+فایل checksum در کنار APK قرار دارد."
           gh release view android-preview >/dev/null 2>&1 || \
             gh release create android-preview --prerelease --title "صرافی سلطانی — نسخهٔ آزمایشی اندروید" --notes "$NOTES"
           gh release edit android-preview --notes "$NOTES"
-          gh release upload android-preview out/Sarafi-Soltani-Android.apk --clobber
+          gh release upload android-preview out/Sarafi-Soltani-Android.apk out/Sarafi-Soltani-Android.apk.sha256 --clobber
           echo "دانلود: https://github.com/${{ github.repository }}/releases/download/android-preview/Sarafi-Soltani-Android.apk"

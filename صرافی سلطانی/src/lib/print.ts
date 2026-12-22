@@ -134,7 +134,7 @@ function appendHeader(root: HTMLElement, options: PrintOptions): void {
   const lh = getLetterhead();
   const header = make("header", "print-sheet-head");
   const logo = make("img", "print-logo");
-  logo.src = lh.logo || "/logo-mark.svg";
+  logo.src = lh.logo || `${import.meta.env.BASE_URL}logo-mark.svg`;
   logo.alt = "";
   header.append(logo);
 

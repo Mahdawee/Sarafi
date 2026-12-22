@@ -6,7 +6,7 @@ export function LetterheadBlock({ title, subtitle, className = "" }: { title?: s
   const lh = useLetterhead();
   return (
     <div className={`letterhead ${className}`}>
-      {lh.logo ? <img src={lh.logo} alt="" /> : <img src="/logo-mark.svg" alt="" />}
+      {lh.logo ? <img src={lh.logo} alt="" /> : <img src={`${import.meta.env.BASE_URL}logo-mark.svg`} alt="" />}
       <div className="letterhead-copy">
         <b>{lh.name || t("صرافی سلطانی")}</b>
         <span>{subtitle || lh.subtitle}</span>

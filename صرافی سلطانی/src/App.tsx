@@ -118,7 +118,13 @@ export default function App() {
     import("@tauri-apps/api/app")
       .then(async ({ onBackButtonPress, exit }) => {
         const stop = await onBackButtonPress(({ canGoBack }) => {
-          if (canGoBack) window.history.back();
+          // اول پنجرهٔ باز (مودال/تقویم/انتخاب) بسته شود، بعد صفحهٔ قبلی.
+          if (document.querySelector(".overlay")) {
+            document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
+            return;
+          }
+          const hash = window.location.hash.replace(/^#/, "") || "/";
+          if (canGoBack && hash !== "/" && !hash.startsWith("/login")) window.history.back();
           else void exit(0);
         });
         if (disposed) stop.unregister();

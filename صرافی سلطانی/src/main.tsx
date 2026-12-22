@@ -20,6 +20,7 @@ ReactDOM.createRoot(document.getElementById("root")!).render(
 // نصب PWA و کارکرد آفلاین در نسخهٔ وب (در Tauri لازم نیست)
 if ("serviceWorker" in navigator && import.meta.env.PROD && !("__TAURI_INTERNALS__" in window)) {
   window.addEventListener("load", () => {
-    navigator.serviceWorker.register("/sw.js", { scope: "/" }).catch((e) => console.warn("SW registration failed", e));
+    const base = import.meta.env.BASE_URL;
+    navigator.serviceWorker.register(`${base}sw.js`, { scope: base }).catch((e) => console.warn("SW registration failed", e));
   });
 }

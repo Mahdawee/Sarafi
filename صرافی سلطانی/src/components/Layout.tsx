@@ -281,7 +281,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
     <div className="app">
       <aside className={`sidebar ${open ? "open" : ""}`}>
         <div className="sidebar-head">
-          <img src="/logo-mark.svg" alt="صرافی سلطانی" className="logo-img" />
+          <img src={`${import.meta.env.BASE_URL}logo-mark.svg`} alt="صرافی سلطانی" className="logo-img" />
           <div className="brand-copy">
             <b>صرافی سلطانی</b>
             <span>سامانه مدیریت صرافی</span>
