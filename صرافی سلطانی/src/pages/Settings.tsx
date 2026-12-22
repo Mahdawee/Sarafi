@@ -1,9 +1,9 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import {
-  AlertTriangle, Check, CheckCircle2, Database, FileJson,
+  AlertTriangle, Check, CheckCircle2, Contrast, Database, FileJson,
   HardDriveDownload, Info, Loader2, LogOut, Moon, Palette, RefreshCw,
-  RotateCcw, SlidersHorizontal, Sun, Upload, Wallet,
+  RotateCcw, SlidersHorizontal, Sparkles, Sun, Upload, Wallet,
 } from "lucide-react";
 import { useApp } from "../state/app";
 import { useBackgroundTasks } from "../state/tasks";
@@ -19,7 +19,8 @@ import { fmt } from "../lib/format";
 import { clearSession, isAdmin } from "../state/session";
 import { TABLES } from "../db/schema.generated";
 import { LANGS, t, translationStats, useI18n } from "../i18n/runtime";
-import { applyPrefs, DEFAULT_PREFS, getPrefs, savePrefs, type Accent, type Density, type Prefs, type Theme } from "../lib/prefs";
+import { applyPrefs, DEFAULT_PREFS, getPrefs, savePrefs, type Accent, type Density, type Prefs } from "../lib/prefs";
+import { THEME_META, type ThemeId } from "../lib/themes";
 import { nowClock, TIMEZONE_IDS, todayIso, todayJalali } from "../lib/jalali";
 import { getLetterhead, resetLetterhead, saveLetterhead } from "../lib/letterhead";
 import { clearPageMemory, clearScrollMemory } from "../lib/pageMemory";
@@ -27,11 +28,12 @@ import { LetterheadBlock } from "../components/Letterhead";
 
 type TabId = "general" | "appearance" | "accounting" | "backup" | "system";
 
-const THEMES: Array<{ id: Theme; label: string; hint: string; icon: any }> = [
-  { id: "light", label: "روشن", hint: "روزانه و روشن", icon: Sun },
-  { id: "dark", label: "تاریک", hint: "ملایم و چشم‌نواز", icon: Moon },
-  { id: "contrast", label: "روشن پرکنتراست", hint: "پررنگ و شفاف زیر آفتاب", icon: Sun },
-];
+const THEME_ICON: Record<ThemeId, any> = {
+  light: Sun,
+  dark: Moon,
+  contrast: Contrast,
+  aurora: Sparkles,
+};
 
 const TZ_LABELS: Record<string, string> = {
   "Asia/Kabul": "کابل — افغانستان (AFT)",
@@ -235,6 +237,15 @@ function AppearanceTab() {
   const [prefs, setPrefs] = useState<Prefs>(getPrefs());
   const toast = useToast();
 
+  useEffect(() => {
+    const sync = (event: Event) => {
+      const detail = (event as CustomEvent<Prefs>).detail;
+      setPrefs(detail || getPrefs());
+    };
+    window.addEventListener("soltani:prefs", sync);
+    return () => window.removeEventListener("soltani:prefs", sync);
+  }, []);
+
   function update(patch: Partial<Prefs>) {
     const next = savePrefs(patch);
     setPrefs(next);
@@ -248,13 +259,16 @@ function AppearanceTab() {
         <div className="card-body">
           <div className="section-title" style={{ marginTop: 0 }}>تم نمایش</div>
           <div className="theme-grid">
-            {THEMES.map((th) => (
-              <button key={th.id} className={`theme-card ${prefs.theme === th.id ? "active" : ""}`} onClick={() => update({ theme: th.id })}>
-                <span className={`theme-swatch ${th.id}`}><i /><em /></span>
-                <b>{t(th.label)}</b>
-                <span><th.icon size={12} /> {t(th.hint)}</span>
-              </button>
-            ))}
+            {THEME_META.map((th) => {
+              const Icon = THEME_ICON[th.id];
+              return (
+                <button key={th.id} className={`theme-card ${prefs.theme === th.id ? "active" : ""}`} onClick={() => update({ theme: th.id })}>
+                  <span className={`theme-swatch ${th.id}`}><i /><em /></span>
+                  <b>{t(th.label)}</b>
+                  <span><Icon size={12} /> {t(th.hint)}</span>
+                </button>
+              );
+            })}
           </div>
           <div className="section-title" style={{ marginTop: 22 }}>رنگ تأکیدی</div>
           <div className="accent-grid">

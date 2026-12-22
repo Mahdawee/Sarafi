@@ -1,10 +1,11 @@
 import { setPersianDigits } from "./format";
 import { setDisplaySettings, type CalendarKind, type ClockKind } from "./jalali";
+import { THEME_IDS, type ThemeId } from "./themes";
 
 export type Accent = "indigo" | "emerald" | "blue" | "rose" | "amber";
 export type Density = "comfortable" | "compact";
 export type Digits = "latin" | "persian";
-export type Theme = "light" | "dark" | "contrast";
+export type Theme = ThemeId;
 
 export type RoznamchaFilter = "all" | "cash";
 export type CalendarPref = CalendarKind;
@@ -48,7 +49,7 @@ export function getPrefs(): Prefs {
     if (!raw) return { ...DEFAULT_PREFS };
     const p = JSON.parse(raw);
     const merged = { ...DEFAULT_PREFS, ...p } as Prefs;
-    if (!["light", "dark", "contrast"].includes(merged.theme)) merged.theme = "light";
+    if (!THEME_IDS.includes(merged.theme as ThemeId)) merged.theme = "light";
     if (!["jalali", "gregorian", "hijri"].includes(merged.calendar)) merged.calendar = "jalali";
     if (merged.clock !== "12" && merged.clock !== "24") merged.clock = "24";
     if (!merged.timezone) merged.timezone = "Asia/Kabul";
@@ -68,13 +69,19 @@ export function savePrefs(patch: Partial<Prefs>): Prefs {
   const next = { ...getPrefs(), ...patch };
   try { localStorage.setItem(KEY, JSON.stringify(next)); } catch { /* ignore */ }
   applyPrefs(next);
+  try { window.dispatchEvent(new CustomEvent("soltani:prefs", { detail: next })); } catch { /* ignore */ }
   return next;
 }
 
 export function applyPrefs(prefs: Prefs = getPrefs()): void {
   const root = document.documentElement;
   applyZoom(prefs.zoom);
-  root.dataset.theme = prefs.theme;
+  // «شفق نیمه‌شب» روی پایهٔ تیره سوار می‌شود تا همهٔ اصلاحات خوانایی تم تیره
+  // در تمام صفحه‌ها به ارث برسد و فقط پوسته/رنگ سطح‌ها تغییر کند.
+  const aurora = prefs.theme === "aurora";
+  root.dataset.theme = aurora ? "dark" : prefs.theme;
+  if (aurora) root.dataset.skin = "aurora";
+  else delete root.dataset.skin;
   root.dataset.accent = prefs.accent;
   root.dataset.density = prefs.density;
   root.dataset.digits = prefs.digits;
@@ -84,7 +91,7 @@ export function applyPrefs(prefs: Prefs = getPrefs()): void {
   setDisplaySettings({ calendar: prefs.calendar, clock: prefs.clock, timezone: prefs.timezone });
   try {
     document.querySelector('meta[name="theme-color"]')
-      ?.setAttribute("content", prefs.theme === "light" ? "#f5f5f2" : "#0f1217");
+      ?.setAttribute("content", prefs.theme === "light" ? "#f5f5f2" : prefs.theme === "aurora" ? "#06171c" : "#0f1217");
   } catch { /* ignore */ }
 }
 

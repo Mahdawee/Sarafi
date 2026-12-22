@@ -384,3 +384,63 @@ it("beforeprint سند تمیز فقط از هدر و جدول همان صفحه
   expect(document.getElementById("print-root")).toBeNull();
   expect(document.body.classList.contains("has-print-root")).toBe(false);
 });
+
+it("طرح ظاهری از نوار بالا در همهٔ صفحه‌ها قابل انتخاب است و طرح شفق نیمه‌شب را فعال می‌کند", async () => {
+  await go("#/customers");
+  await settle(220);
+  const openMenu = async () => {
+    const button = document.querySelector<HTMLButtonElement>(".theme-switch-btn");
+    expect(button).toBeTruthy();
+    await act(async () => { button!.click(); });
+    await settle(30);
+    return document.querySelector<HTMLElement>(".theme-menu");
+  };
+  let menu = await openMenu();
+  expect(menu).toBeTruthy();
+  const aurora = Array.from(menu!.querySelectorAll<HTMLButtonElement>("button"))
+    .find((button) => (button.textContent || "").includes("شفق"));
+  expect(aurora).toBeTruthy();
+  await act(async () => { aurora!.click(); });
+  await settle(60);
+  expect(document.documentElement.dataset.theme).toBe("dark");
+  expect(document.documentElement.dataset.skin).toBe("aurora");
+
+  menu = await openMenu();
+  const light = Array.from(menu!.querySelectorAll<HTMLButtonElement>("button"))
+    .find((button) => (button.textContent || "").includes("روشن"));
+  expect(light).toBeTruthy();
+  await act(async () => { light!.click(); });
+  await settle(50);
+  expect(document.documentElement.dataset.theme).toBe("light");
+  expect(document.documentElement.dataset.skin).toBeUndefined();
+  localStorage.removeItem("soltani.prefs.v1");
+});
+
+it("شمارندهٔ لیست ثبت چندگانهٔ جمع / بنام در مودال روزنامه دیده می‌شود", async () => {
+  await go("#/customers");
+  await go("#/journal?new=1");
+  await settle(300);
+  const meter = document.querySelector<HTMLElement>(".queue-meter");
+  expect(meter).toBeTruthy();
+  expect(meter!.querySelector(".queue-meter-num")?.textContent?.trim()).toMatch(/^[۰0]$/);
+  expect(meter!.querySelector(".queue-meter-chip.credit")?.textContent).toContain("جمع");
+  expect(meter!.querySelector(".queue-meter-chip.debit")?.textContent).toContain("بنام");
+  await act(async () => { document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" })); });
+  await settle(40);
+});
+
+it("شمارندهٔ صف ثبت معاملات بنام / جمع و دکمهٔ غیرفعال در حالت خالی", async () => {
+  await go("#/customers");
+  await go("#/transactions?new=1");
+  await settle(320);
+  const meter = document.querySelector<HTMLElement>(".queue-meter");
+  expect(meter).toBeTruthy();
+  expect(meter!.querySelector(".queue-meter-num")?.textContent?.trim()).toMatch(/^[۰0]$/);
+  expect(meter!.querySelector(".queue-meter-copy b")?.textContent).toContain("لیست خالی");
+  const submit = Array.from(document.querySelectorAll<HTMLButtonElement>(".modal-foot .entry-submit"))
+    .find((button) => (button.textContent || "").includes("ثبت"));
+  expect(submit).toBeTruthy();
+  expect(submit!.disabled).toBe(true);
+  await act(async () => { document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" })); });
+  await settle(40);
+});

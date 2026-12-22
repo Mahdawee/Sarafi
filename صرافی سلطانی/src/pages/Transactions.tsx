@@ -234,10 +234,12 @@ function TxModal({ open, onClose, currencies, customers, onSaved }: {
   const ccyName = (uid: string) => currencyNames.get(uid) || "—";
   const totalFrom = queue.reduce((s, r) => s + num(r.fromCommission), 0);
   const totalTo = queue.reduce((s, r) => s + num(r.toCommission), 0);
+  const fromAccountCount = new Set(queue.map((r) => r.fromAccount).filter(Boolean)).size;
+  const toAccountCount = new Set(queue.map((r) => r.toAccount).filter(Boolean)).size;
 
   return (
     <Modal open={open} onClose={onClose} size="lg" title="ورود معامله"
-      footer={<button className="entry-submit" disabled={busy} onClick={submit}>{busy ? <span className="spinner light" /> : "ثبت"}</button>}>
+      footer={<button className="entry-submit" disabled={busy || !queue.length} onClick={submit}>{busy ? <span className="spinner light" /> : `ثبت (${queue.length.toLocaleString("fa-AF")})`}</button>}>
       <div className="entry-modal">
         <div className="entry-grid" style={{ marginBottom: 12 }}>
           <div className="entry-balance-line"><span>موجودی حساب بنام</span></div>
@@ -274,7 +276,19 @@ function TxModal({ open, onClose, currencies, customers, onSaved }: {
           </div>
         </div>
 
-        <div className="entry-table-tools" style={{ marginTop: 12 }}>
+        <div className={`queue-meter ${queue.length ? "active" : ""}`} aria-live="polite">
+          <div className="queue-meter-main">
+            <span className="queue-meter-num">{queue.length.toLocaleString("fa-AF")}</span>
+            <div className="queue-meter-copy">
+              <b>{queue.length ? "در انتظار ثبت" : "لیست خالی است"}</b>
+              <small>معامله در ثبت چندگانهٔ بنام / جمع</small>
+            </div>
+          </div>
+          <span className="queue-meter-chip debit"><i /> حساب بنام <b>{fromAccountCount.toLocaleString("fa-AF")}</b></span>
+          <span className="queue-meter-chip credit"><i /> حساب جمع <b>{toAccountCount.toLocaleString("fa-AF")}</b></span>
+        </div>
+
+        <div className="entry-table-tools" style={{ marginTop: 10 }}>
           <button type="button" className="pill-add" style={{ margin: 0 }} onClick={addRow}>افزودن به لیست</button>
           <ColumnMenu labels={queueLabels} hidden={queueCols.hidden} onToggle={queueCols.toggle}
             onReset={queueCols.reset} widths={queueCols.widths} onWidth={queueCols.setWidth}

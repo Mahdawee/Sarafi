@@ -312,6 +312,8 @@ function NewJournalModal({ open, onClose, currencies, company, customers, onSave
 
   const totalCredit = queue.filter((r) => r.transType === "credit").reduce((s, r) => s + num(r.amount), 0);
   const totalDebit = queue.filter((r) => r.transType === "debit").reduce((s, r) => s + num(r.amount), 0);
+  const creditCount = queue.filter((r) => r.transType === "credit").length;
+  const debitCount = queue.filter((r) => r.transType === "debit").length;
 
   return (
     <Modal open={open} onClose={onClose} size="lg" title="مطلب ثبت شده در روزنامه، فلم روزنامه، دفتر روزنامه">
@@ -350,6 +352,18 @@ function NewJournalModal({ open, onClose, currencies, company, customers, onSave
           <label><input type="checkbox" checked={comm} onChange={(e) => setComm(e.target.checked)} /> همین معامله مربوط کمیشن است؟</label>
         </div>
 
+        <div className={`queue-meter ${queue.length ? "active" : ""}`} aria-live="polite">
+          <div className="queue-meter-main">
+            <span className="queue-meter-num">{queue.length.toLocaleString("fa-AF")}</span>
+            <div className="queue-meter-copy">
+              <b>{queue.length ? "در انتظار ثبت" : "لیست خالی است"}</b>
+              <small>معامله در ثبت چندگانهٔ جمع / بنام</small>
+            </div>
+          </div>
+          <span className="queue-meter-chip credit"><i /> جمع <b>{creditCount.toLocaleString("fa-AF")}</b></span>
+          <span className="queue-meter-chip debit"><i /> بنام <b>{debitCount.toLocaleString("fa-AF")}</b></span>
+        </div>
+
         <div className="entry-table-tools" style={{ marginTop: 10 }}>
           <button type="button" className="pill-add" style={{ margin: 0 }} onClick={addRow}>افزودن به لیست</button>
           <ColumnMenu labels={queueLabels} hidden={queueCols.hidden} onToggle={queueCols.toggle}
@@ -383,8 +397,8 @@ function NewJournalModal({ open, onClose, currencies, company, customers, onSave
             </tfoot>
           </table>
         </div>
-        <button type="button" className="entry-submit" style={{ marginTop: 10 }} disabled={busy} onClick={submit}>
-          {busy ? <span className="spinner light" /> : "ثبت"}
+        <button type="button" className="entry-submit" style={{ marginTop: 10 }} disabled={busy || !queue.length} onClick={submit}>
+          {busy ? <span className="spinner light" /> : <>ثبت{queue.length ? ` (${queue.length.toLocaleString("fa-AF")})` : ""}</>}
         </button>
       </div>
     </Modal>

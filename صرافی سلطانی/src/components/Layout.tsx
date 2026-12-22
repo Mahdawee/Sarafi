@@ -11,6 +11,7 @@ import { logout } from "../db/auth";
 import { balancesByCurrency, type CurrencyBalance } from "../db/queries";
 import { CustomerPicker, Logo, Modal } from "./ui";
 import { LanguageSwitch } from "./LanguageSwitch";
+import { ThemeSwitch } from "./ThemeSwitch";
 import { fmt, initials } from "../lib/format";
 import { todayDisplayTime } from "../lib/jalali";
 import { currentZoom, setZoom } from "../lib/prefs";
@@ -379,6 +380,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
         <div className="topbar-spacer" />
         <ZoomControl />
         <LanguageSwitch />
+        <ThemeSwitch />
         <button ref={quickBtnRef} className="icon-btn topbar-add" title="ثبت سریع" onClick={toggleQuick}><Plus /></button>
         <button className="topbar-user" title="تنظیمات" onClick={() => navigate("/settings")}>
           <span className="avatar">{initials(user?.name || "م")}</span>

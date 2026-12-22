@@ -75,6 +75,7 @@ export default function ReceivedHawala() {
   const sorted = useSortable<any>(data?.rows || []);
   const pendingRows = useMemo(() => sorted.rows.filter(isPendingRec), [sorted.rows]);
   const pickedRows = useMemo(() => sorted.rows.filter((h: any) => picked.has(h.uid)), [sorted.rows, picked]);
+  const pickedPending = useMemo(() => pickedRows.filter(isPendingRec), [pickedRows]);
   const allPendingPicked = pendingRows.length > 0 && pendingRows.every((h: any) => picked.has(h.uid));
   const somePendingPicked = pendingRows.some((h: any) => picked.has(h.uid));
   const batchTargets = useMemo(
@@ -153,6 +154,17 @@ export default function ReceivedHawala() {
     catch (e: any) { toast.push(String(e?.message || e), "error"); }
   }
 
+  function toggleRow(h: any) {
+    if (!isPendingRec(h)) return;
+    togglePick(h.uid, !picked.has(h.uid));
+  }
+  function onRowKey(event: React.KeyboardEvent<HTMLTableRowElement>, h: any) {
+    if (event.key !== " " && event.key !== "Enter") return;
+    const target = event.target as HTMLElement;
+    if (target.closest("button, input, select, textarea, a, label")) return;
+    event.preventDefault();
+    toggleRow(h);
+  }
   function togglePick(uid: string, checked: boolean) {
     setPicked((prev) => {
       const next = new Set(prev);
@@ -170,7 +182,7 @@ export default function ReceivedHawala() {
 
   async function runBatchPass(toAccount: string) {
     if (batchBusy) return;
-    const rows = pickedRows.filter(isPendingRec);
+    const rows = pickedPending;
     if (!rows.length) { toast.push("حوالهٔ در انتظاری انتخاب نشده است", "error"); setBatchConfirm(null); return; }
     if (!toAccount && !company?.uid) { toast.push("حساب شرکت پیدا نشد", "error"); setBatchConfirm(null); return; }
     setBatchBusy(true);
@@ -218,20 +230,26 @@ export default function ReceivedHawala() {
           {(q || status || from || to || currency || account) && <button className="btn btn-sm btn-ghost" onClick={() => { setQ(""); setStatus(""); setFrom(""); setTo(""); setCurrency(""); setAccount(""); setPage(1); }}><X size={13} /> پاک کردن</button>}
         </div>
         <div className="bulk-pass-bar">
-          <div className="bulk-pass-info">
-            {pickedRows.length
-              ? <><b>{pickedRows.length}</b> حوالهٔ در انتظار انتخاب شده است</>
-              : "برای اجرای گروهی، حواله‌های در انتظار را از ستون اول انتخاب کنید."}
+          <div className={`bulk-selection ${pickedPending.length ? "active" : ""}`} aria-live="polite">
+            <span className="bulk-selection-num">{pickedPending.length.toLocaleString("fa-AF")}</span>
+            <div className="bulk-selection-copy">
+              <b>{pickedPending.length ? "آمادهٔ اجرای گروهی" : "چیزی انتخاب نشده"}</b>
+              <small>
+                {pendingRows.length
+                  ? `از ${pendingRows.length.toLocaleString("fa-AF")} حوالهٔ در انتظار این صفحه`
+                  : "در این صفحه حوالهٔ در انتظاری نیست"}
+              </small>
+            </div>
           </div>
           <div className="bulk-pass-target">
             <CustomerPicker customers={batchTargets} value={batchAccount} onChange={setBatchAccount}
               placeholder="حساب مقصد (اختیاری)" />
           </div>
-          <button type="button" className="btn btn-success" disabled={!pickedRows.length || batchBusy}
+          <button type="button" className="btn btn-success" disabled={!pickedPending.length || batchBusy}
             onClick={() => setBatchConfirm({ to: "" })}>
             {batchBusy ? <span className="spinner light" /> : <CheckCircle2 size={15} />} پاس/اجرا
           </button>
-          <button type="button" className="btn btn-primary" disabled={!pickedRows.length || !batchAccount || batchBusy}
+          <button type="button" className="btn btn-primary" disabled={!pickedPending.length || !batchAccount || batchBusy}
             onClick={() => setBatchConfirm({ to: batchAccount })}>
             {batchBusy ? <span className="spinner light" /> : <Landmark size={15} />} پاس به حساب
           </button>
@@ -246,10 +264,12 @@ export default function ReceivedHawala() {
                   <thead>
                     <tr>
                       <th className="rec-pick-cell">
-                        <input ref={selectAllRef} type="checkbox" className="rec-pick" checked={allPendingPicked}
-                          disabled={!pendingRows.length} onChange={(e) => toggleAllPending(e.target.checked)}
-                          aria-label="انتخاب همه حواله‌های در انتظار" title="انتخاب همه حواله‌های در انتظار" />
-                        #
+                        <span className="rec-pick-wrap">
+                          <input ref={selectAllRef} type="checkbox" className="rec-pick" checked={allPendingPicked}
+                            disabled={!pendingRows.length} onChange={(e) => toggleAllPending(e.target.checked)}
+                            aria-label="انتخاب همه حواله‌های در انتظار" title="انتخاب همه حواله‌های در انتظار" />
+                          <span className="rec-pick-index" title="شمارهٔ ردیف">#</span>
+                        </span>
                       </th>
                       <SortTh label="تاریخ" col="rec_hawala_date" sort={sorted.sort} onSort={sorted.toggle} />
                       <SortTh label="تاریخ پاس" col="status_date" sort={sorted.sort} onSort={sorted.toggle} />
@@ -274,14 +294,26 @@ export default function ReceivedHawala() {
                   <tbody>
                     {sorted.rows.map((h, i) => (
                       <tr key={h.uid}
-                        className={`${isPendingRec(h) ? "row-pending" : h.cancelled === "yes" || h.status === "cancelled" ? "row-cancelled" : "row-passed"}${picked.has(h.uid) ? " row-selected" : ""}`}>
+                        role="row"
+                        tabIndex={isPendingRec(h) ? 0 : undefined}
+                        aria-selected={isPendingRec(h) ? picked.has(h.uid) : undefined}
+                        onClick={(event) => {
+                          const target = event.target as HTMLElement;
+                          if (target.closest("button, input, select, textarea, a, label")) return;
+                          toggleRow(h);
+                        }}
+                        onKeyDown={(event) => onRowKey(event, h)}
+                        className={`${isPendingRec(h) ? "row-pending row-pickable" : h.cancelled === "yes" || h.status === "cancelled" ? "row-cancelled" : "row-passed"}${picked.has(h.uid) ? " row-selected" : ""}`}>
                         <td className="rec-pick-cell">
-                          {isPendingRec(h) && (
-                            <input type="checkbox" className="rec-pick" checked={picked.has(h.uid)}
-                              onChange={(e) => togglePick(h.uid, e.target.checked)}
-                              aria-label={`انتخاب حوالهٔ ${h.rec_hawala_num ?? h.uid}`} />
-                          )}
-                          <span className="rec-pick-index">{(page - 1) * 25 + i + 1}</span>
+                          <span className="rec-pick-wrap">
+                            {isPendingRec(h) && (
+                              <input type="checkbox" className="rec-pick" checked={picked.has(h.uid)}
+                                onClick={(event) => event.stopPropagation()}
+                                onChange={(e) => togglePick(h.uid, e.target.checked)}
+                                aria-label={`انتخاب حوالهٔ ${h.rec_hawala_num ?? h.uid}`} />
+                            )}
+                            <span className="rec-pick-index" title="شمارهٔ ردیف">{(page - 1) * pageSize + i + 1}</span>
+                          </span>
                         </td>
                         <td><DateText value={h.rec_hawala_date} /></td>
                         <td><DateText value={h.status_date} /></td>
@@ -378,8 +410,8 @@ export default function ReceivedHawala() {
         title="اجرای گروهی حواله‌های دریافتی"
         confirmText={batchConfirm?.to ? "پاس به حساب" : "پاس/اجرا"}
         text={batchConfirm?.to
-          ? <>{pickedRows.length} حوالهٔ در انتظار به حساب <b>{batchTargetName}</b> جمع شود؟ مبلغ هر حواله با ارز خودش قید می‌شود.</>
-          : <>{pickedRows.length} حوالهٔ در انتظار به صورت نقد اجرا شود؟ این حواله‌ها در روزنامچهٔ نقدی حساب شرکت ثبت می‌شوند.</>} />
+          ? <>{pickedPending.length} حوالهٔ در انتظار به حساب <b>{batchTargetName}</b> جمع شود؟ مبلغ هر حواله با ارز خودش قید می‌شود.</>
+          : <>{pickedPending.length} حوالهٔ در انتظار به صورت نقد اجرا شود؟ این حواله‌ها در روزنامچهٔ نقدی حساب شرکت ثبت می‌شوند.</>} />
       <Confirm open={!!deleting} onClose={() => setDeleting(null)} onConfirm={remove}
         text={<>حوالهٔ نمبر <b>{deleting?.rec_hawala_num}</b> و همهٔ قیدهای استیتمنت آن حذف شود؟</>} />
       <Confirm open={!!cancelling} onClose={() => setCancelling(null)} onConfirm={cancel} confirmText="لغو حواله"
