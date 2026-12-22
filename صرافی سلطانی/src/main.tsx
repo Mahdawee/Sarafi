@@ -5,6 +5,7 @@ import { initI18n } from "./i18n/runtime";
 import { applyPrefs, bindZoomGestures } from "./lib/prefs";
 import "./styles/app.css";
 import "./styles/theme.css";
+import "./styles/mobile.css";
 
 initI18n();
 applyPrefs();

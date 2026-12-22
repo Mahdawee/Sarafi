@@ -246,7 +246,15 @@ export async function saveBlob(blob: Blob, filename: string): Promise<string | n
     ]);
     const path = await save({ defaultPath: filename });
     if (!path) return null;
-    await writeFile(path, new Uint8Array(await blob.arrayBuffer()));
+    const bytes = new Uint8Array(await blob.arrayBuffer());
+    if (path.includes("://")) {
+      // در اندروید دیالوگ ذخیره یک content:// URI می‌دهد که باید با دستور
+      // بومی و از طریق FileDescriptor نوشته شود.
+      const { invoke } = await import("@tauri-apps/api/core");
+      await invoke("save_file_bytes", { path, bytes: Array.from(bytes) });
+    } else {
+      await writeFile(path, bytes);
+    }
     return path;
   }
   const url = URL.createObjectURL(blob);

@@ -108,6 +108,26 @@ export default function App() {
   const [error, setError] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
 
+  // دکمهٔ بازگشت اندروید باید مثل مرورگر در تاریخچهٔ صفحه‌ها عقب برود؛
+  // در صفحهٔ اول برنامه بسته می‌شود. بدون این شنونده، Tauri هنگام بازگشت
+  // از هر صفحه برنامه را یک‌باره می‌بست.
+  useEffect(() => {
+    if (!("__TAURI_INTERNALS__" in window)) return;
+    let disposed = false;
+    let unlisten: (() => void) | undefined;
+    import("@tauri-apps/api/app")
+      .then(async ({ onBackButtonPress, exit }) => {
+        const stop = await onBackButtonPress(({ canGoBack }) => {
+          if (canGoBack) window.history.back();
+          else void exit(0);
+        });
+        if (disposed) stop.unregister();
+        else unlisten = () => { void stop.unregister(); };
+      })
+      .catch((e) => console.warn("back button handler", e));
+    return () => { disposed = true; unlisten?.(); };
+  }, []);
+
   useEffect(() => {
     let cancelled = false;
     setError(null);

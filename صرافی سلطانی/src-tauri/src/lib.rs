@@ -8,6 +8,7 @@ use std::path::PathBuf;
 use std::sync::Mutex;
 use std::time::{SystemTime, UNIX_EPOCH};
 use tauri::State;
+use tauri_plugin_fs::{FsExt, OpenOptions};
 
 struct BackupSession {
     path: PathBuf,
@@ -21,8 +22,17 @@ struct BackupSessions(Mutex<HashMap<String, BackupSession>>);
 /// باز کردن فایل مقصد بکاپ؛ نوشتن به‌صورت تکه‌تکه انجام می‌شود تا فایل
 /// چندگیگابایتی هرگز در حافظهٔ وب‌ویو ساخته نشود.
 #[tauri::command]
-fn backup_begin(path: String, state: State<'_, BackupSessions>) -> Result<String, String> {
-    let file = File::create(&path).map_err(|e| format!("ایجاد فایل بکاپ ممکن نشد: {e}"))?;
+fn backup_begin(app: tauri::AppHandle, path: String, state: State<'_, BackupSessions>) -> Result<String, String> {
+    // در اندروید دیالوگ ذخیره یک content:// URI برمی‌گرداند که std::fs نمی‌تواند
+    // آن را باز کند؛ برای همین از API افزونهٔ fs استفاده می‌شود که FileDescriptor
+    // اندروید را می‌گیرد. مسیرهای معمولی دسکتاپ مثل قبل با std باز می‌شوند.
+    let file = if path.contains("://") {
+        let mut options = OpenOptions::new();
+        options.write(true).create(true).truncate(true);
+        app.fs().open(PathBuf::from(&path), options).map_err(|e| format!("ایجاد فایل بکاپ ممکن نشد: {e}"))?
+    } else {
+        File::create(&path).map_err(|e| format!("ایجاد فایل بکاپ ممکن نشد: {e}"))?
+    };
     let mut map = state.0.lock().map_err(|_| "قفل داخلی بکاپ خراب است".to_string())?;
     let nanos = SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_nanos()).unwrap_or(0);
     let id = format!("bk-{nanos}-{}", map.len());
@@ -62,6 +72,24 @@ fn backup_abort(id: String, state: State<'_, BackupSessions>) -> Result<(), Stri
     Ok(())
 }
 
+/// نوشتن یک فایل خروجی (CSV/Excel) در مسیری که دیالوگ ذخیره برگردانده است.
+/// در اندروید این مسیر یک content:// URI است و باید از طریق FileDescriptor
+/// افزونهٔ fs نوشته شود؛ مسیرهای معمولی دسکتاپ با std نوشته می‌شوند.
+#[tauri::command]
+fn save_file_bytes(app: tauri::AppHandle, path: String, bytes: Vec<u8>) -> Result<(), String> {
+    let mut file = if path.contains("://") {
+        let mut options = OpenOptions::new();
+        options.write(true).create(true).truncate(true);
+        app.fs().open(PathBuf::from(&path), options)
+            .map_err(|e| format!("ایجاد فایل خروجی ممکن نشد: {e}"))?
+    } else {
+        File::create(&path).map_err(|e| format!("ایجاد فایل خروجی ممکن نشد: {e}"))?
+    };
+    file.write_all(&bytes).map_err(|e| format!("نوشتن فایل خروجی ناموفق شد: {e}"))?;
+    file.sync_all().map_err(|e| format!("ذخیرهٔ نهایی فایل خروجی ناموفق شد: {e}"))?;
+    Ok(())
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let builder = tauri::Builder::default();
@@ -80,7 +108,7 @@ pub fn run() {
 
     builder
         .manage(BackupSessions::default())
-        .invoke_handler(tauri::generate_handler![backup_begin, backup_chunk, backup_finish, backup_abort])
+        .invoke_handler(tauri::generate_handler![backup_begin, backup_chunk, backup_finish, backup_abort, save_file_bytes])
         .plugin(tauri_plugin_sql::Builder::default().build())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_fs::init())

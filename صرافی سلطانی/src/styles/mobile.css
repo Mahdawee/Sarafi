@@ -1,0 +1,256 @@
+/* ==================================================================
+   نسخهٔ موبایل — چیدمان یکدست برای گوشی و تبلت کوچک
+   ------------------------------------------------------------------
+   • جدول‌های داده در موبایل به‌جای فشرده‌شدن، اندازهٔ طبیعی می‌گیرند و
+     داخل کارت خودشان به‌صورت افقی اسکرول می‌شوند.
+   • نوارهای بالایی/پایینی و مودال‌ها فضای امن نمایشگر (نوچ/نوار وضعیت)
+     را رعایت می‌کنند.
+   • داشبورد، پروفایل مشتری و نوار صفحه‌بندی در عرض‌های کم بازچینش می‌شوند.
+   ================================================================== */
+
+/* اعداد منفی در متن راست‌به‌چپ نباید جابه‌جا شوند (۰- به‌جای -۰). */
+.ms-dash-line span,
+.stat .value,
+.ms-sheet-profit b { direction: ltr; unicode-bidi: isolate; }
+
+@media (max-width: 760px) {
+  #root,
+  .app,
+  .main,
+  .page,
+  .page > * { min-width: 0; }
+
+  /* ---------- نوار بالا و فضای امن ---------- */
+  .topbar {
+    height: calc(60px + env(safe-area-inset-top, 0px));
+    padding-top: env(safe-area-inset-top, 0px);
+    padding-inline: 10px;
+    gap: 6px;
+  }
+  .topbar h2 {
+    font-size: 14px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .topbar .crumb { display: none; }
+  .topbar-title { flex: 1 1 auto; min-width: 0; }
+  .topbar-spacer { display: none; }
+  .topbar-search { display: none; }
+  .zoom-ctrl { display: none; }
+  .topbar .icon-btn { width: 36px; height: 36px; }
+  .topbar .topbar-add { width: 36px; height: 36px; }
+
+  .sidebar {
+    width: min(310px, 88vw);
+    max-width: 88vw;
+    padding-top: env(safe-area-inset-top, 0px);
+  }
+  .sidebar-nav { padding-bottom: calc(20px + env(safe-area-inset-bottom, 0px)); }
+
+  /* ---------- بدنهٔ صفحه و نوار پایین ---------- */
+  .page { padding: 12px 10px calc(86px + env(safe-area-inset-bottom, 0px)); }
+  .page-head { gap: 10px; margin-bottom: 14px; }
+  .page-head .title { font-size: 20px; }
+  .page-head .actions { width: 100%; margin-inline-start: 0; gap: 6px; }
+  .page-head .actions > .btn,
+  .page-head .actions > .ms-teal-btn { flex: 1 1 auto; justify-content: center; min-height: 40px; }
+
+  .bottom-nav {
+    height: auto !important;
+    min-height: 62px;
+    padding: 5px 5px calc(7px + env(safe-area-inset-bottom, 0px));
+  }
+  .bottom-nav a { font-size: 9.5px; gap: 3px; }
+  .bottom-nav svg { width: 20px; height: 20px; }
+
+  .toasts { bottom: calc(78px + env(safe-area-inset-bottom, 0px)); }
+  /* در گوشی، پیمایش لمسی کافی است؛ دکمهٔ شناور روی محتوای جدول می‌افتاد. */
+  .scroll-jump { display: none !important; }
+
+  /* ---------- فرم‌ها و ابزارها ---------- */
+  .toolbar { gap: 6px; padding: 9px; }
+  .toolbar .input,
+  .toolbar .select,
+  .toolbar .search-field input { height: 38px; }
+  .toolbar > .date-wrap { flex: 1 1 136px; width: auto; }
+  .search-field { flex: 1 1 100% !important; width: 100%; min-width: 0 !important; }
+  .toolbar > .select-wrap,
+  .ms-filter-grid > .select-wrap { flex: 1 1 145px; width: auto; }
+  .export-tools { flex: 1 1 100%; gap: 6px; }
+  .export-tools .btn { flex: 1; justify-content: center; }
+  .card-head { padding: 11px 12px; }
+  .card-body { padding: 12px; }
+  .card-foot { padding: 10px 12px; }
+
+  /* ---------- جدول‌های داده ---------- */
+  .table-wrap {
+    overflow-x: auto;
+    overflow-y: hidden;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior-x: contain;
+    scrollbar-width: thin;
+  }
+  .table-wrap > table.tbl {
+    width: 100%;
+    min-width: max-content;
+  }
+  /* سلول‌های عددی/تاریخ/نام در یک خط می‌مانند؛ توضیحات بلند می‌شکنند. */
+  .table-wrap > table.tbl td { white-space: nowrap; }
+  .table-wrap > table.tbl td[style*="max-width"],
+  .table-wrap > table.tbl td[title],
+  .table-wrap > table.tbl td.stmt-desc {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .table-wrap > table.tbl td.stmt-desc { min-width: 130px; max-width: 190px; }
+  .table-wrap > table.tbl td.stmt-date { white-space: nowrap; }
+  .table-wrap > table.tbl .tbl-act { flex-wrap: nowrap; }
+  .table-wrap > table.tbl .tbl-act .act { width: 32px; height: 32px; }
+  table.tbl { font-size: 11px; }
+  table.tbl th, table.tbl td { padding: 8px 8px; }
+  table.tbl th { white-space: nowrap; overflow-wrap: normal; word-break: normal; }
+  /* سرستون‌های جدول حواله در موبایل نباید حرف‌به‌حرف عمودی شوند. */
+  table.tbl.tbl-hawala th { white-space: nowrap !important; overflow-wrap: normal !important; word-break: normal !important; }
+
+  /* ---------- صفحه‌بندی ---------- */
+  .pagination {
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 4px;
+    padding: 9px 10px;
+  }
+  .pagination .grow { display: none; }
+  .pagination .pager-info {
+    flex: 1 1 100%;
+    order: 0;
+    text-align: center;
+    white-space: normal;
+    line-height: 1.8;
+  }
+  .pagination button { min-width: 30px; height: 30px; padding: 0 6px; }
+  .pagination .page-step { display: none; }
+  .pagination .page-size {
+    flex: 1 1 100%;
+    order: 5;
+    justify-content: center;
+    margin: 2px 0 0;
+  }
+
+  /* ---------- داشبورد ---------- */
+  .ms-dash-row4,
+  .ms-dash-cash3 { grid-template-columns: 1fr !important; gap: 10px; }
+  .ms-dash-row4 .ms-dash-card:nth-child(4) { grid-column: auto !important; }
+  .ms-dash-card .card-body { padding: 12px 14px; }
+  .ms-dash-title { grid-column: 1 / -1; margin-bottom: 3px; font-size: 9.5px; }
+  .ms-dash-stack {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    column-gap: 12px;
+    row-gap: 0;
+  }
+  .ms-dash-line { padding: 3px 0; gap: 4px; }
+  .ms-dash-line span {
+    font-size: 12.5px;
+    direction: ltr;
+    unicode-bidi: isolate;
+    text-align: start;
+  }
+  .ms-dash-line small { font-size: 8.5px; }
+  .ms-dash-line.is-zero { display: none; }
+  .ms-dash-branch { flex-wrap: wrap; }
+  .ms-sheet-tbl { font-size: 10px; }
+
+  /* ---------- پروفایل مشتری ---------- */
+  .customer-hero { padding: 14px; }
+  .customer-hero .top { flex-wrap: wrap; gap: 8px 10px; align-items: flex-start; }
+  .customer-hero h2 { font-size: 17px; line-height: 1.45; }
+  .customer-hero .meta { font-size: 9.5px; }
+  .customer-hero .close {
+    flex: 1 1 100%;
+    margin: 4px 0 0 !important;
+    gap: 6px !important;
+  }
+  .customer-hero .close .btn { flex: 1; justify-content: center; }
+  .customer-hero .balances { gap: 12px 18px; margin-top: 12px; }
+  .customer-hero .balances div { min-width: calc(50% - 10px); }
+  .customer-hero .balances div b { font-size: 15px; direction: ltr; unicode-bidi: isolate; }
+
+  .stmt-compact-bar { gap: 6px; padding: 7px 10px; }
+  .stmt-compact-meta { flex: 1 1 100%; order: 3; font-size: 9.5px; }
+  .stmt-ccy-tabs {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+    padding: 0 10px 8px;
+  }
+  .stmt-ccy-tabs button {
+    flex: none;
+    width: auto;
+    min-width: 0;
+    justify-content: space-between;
+    padding: 7px 9px;
+  }
+  .stmt-ccy-tabs button b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .stmt-summary { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; }
+  .stmt-summary > div { padding: 8px 8px; border-top: 0; border-inline-start: 1px solid var(--line-2); }
+  .stmt-summary > div:first-child { border-inline-start: 0; }
+  .stmt-summary span { font-size: 8px; }
+  .stmt-summary b { font-size: 14px; }
+  .stmt-toolbar { gap: 6px; padding: 8px 10px; }
+  .stmt-filter { flex: 1 1 100%; min-width: 0 !important; }
+
+  /* ---------- مودال‌ها و کارت‌های بلند ---------- */
+  .modal { max-height: 94vh; max-height: 94dvh; }
+  .modal-body { padding: 14px; }
+  .modal-head { padding: 13px 14px; }
+  .modal-head .close { width: 36px; height: 36px; }
+  .modal-foot { padding: 11px 14px; flex-wrap: wrap; }
+  .modal-foot .btn { min-height: 40px; }
+  .modal-foot .entry-submit { flex: 1 1 100%; width: 100%; }
+  .bal-popup-tbl { font-size: 10.5px; }
+  .date-panel { width: min(306px, calc(100vw - 16px)); }
+}
+
+@media (max-width: 560px) {
+  /* مودال به‌صورت برگهٔ پایین نمایشگر باز می‌شود تا فضای بیشتری داشته باشد. */
+  .overlay {
+    padding: 0;
+    align-items: end;
+    place-items: end stretch;
+  }
+  .modal,
+  .modal.lg,
+  .modal.xl,
+  .modal.balance {
+    width: 100% !important;
+    max-width: 100% !important;
+    max-height: 94vh;
+    max-height: 94dvh;
+    border-radius: 18px 18px 0 0;
+    border-bottom: 0;
+  }
+  .modal-body { padding: 14px 14px calc(14px + env(safe-area-inset-bottom, 0px)); }
+  .modal-foot {
+    padding-bottom: calc(11px + env(safe-area-inset-bottom, 0px));
+  }
+  .modal-foot .btn { flex: 1 1 auto; justify-content: center; }
+
+  .page-head .actions > .btn { flex-basis: calc(50% - 3px); }
+  .page-head .actions > .btn:only-child { flex-basis: 100%; }
+  .stat .value { font-size: 19px; }
+  .ms-quick-grid { grid-template-columns: 1fr 1fr; }
+}
+
+@media (max-width: 380px) {
+  .topbar h2 { font-size: 13px; }
+  .topbar .icon-btn,
+  .topbar .topbar-add { width: 33px; height: 33px; }
+  .page { padding-inline: 8px; }
+  .ms-dash-stack { grid-template-columns: 1fr; }
+  .ms-dash-line span { font-size: 12px; }
+  .stmt-ccy-tabs { grid-template-columns: 1fr; }
+  .stmt-summary { grid-template-columns: 1fr !important; }
+  .stmt-summary > div { border-inline-start: 0; border-top: 1px solid var(--line-2); }
+  .stmt-summary > div:first-child { border-top: 0; }
+}

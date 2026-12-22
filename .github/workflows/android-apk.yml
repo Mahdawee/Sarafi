@@ -1,0 +1,162 @@
+name: Build Android APK
+
+# نسخهٔ اندروید برای تست روی گوشی — APK آزمایشی (debug) و قابل نصب.
+# هر تغییر در برنامه یا این گردش‌کار، فایل APK را می‌سازد و در Releases
+# با برچسب android-preview قرار می‌دهد.
+
+on:
+  push:
+    branches:
+      - arena/0ffe69f1-sarafi
+    paths:
+      - "صرافی سلطانی/**"
+      - ".github/workflows/android-apk.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: android-apk-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: ساخت APK اندروید
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+
+    steps:
+      - name: دریافت کد
+        uses: actions/checkout@v4
+
+      - name: نصب Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: "صرافی سلطانی/package-lock.json"
+
+      - name: نصب Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: نصب Rust و هدف‌های اندروید
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android,armv7-linux-androideabi,i686-linux-android,x86_64-linux-android
+
+      - name: کش Cargo
+        uses: swatinem/rust-cache@v2
+        with:
+          workspaces: "صرافی سلطانی/src-tauri -> target"
+
+      - name: آماده‌سازی Android SDK و NDK
+        shell: bash
+        run: |
+          if [ -z "${ANDROID_HOME:-}" ] && [ -d /usr/local/lib/android/sdk ]; then
+            echo "ANDROID_HOME=/usr/local/lib/android/sdk" >> "$GITHUB_ENV"
+            export ANDROID_HOME=/usr/local/lib/android/sdk
+          fi
+          echo "ANDROID_HOME=${ANDROID_HOME:-/usr/local/lib/android/sdk}" >> "$GITHUB_ENV"
+          NDK=$(ls -d "${ANDROID_HOME:-/usr/local/lib/android/sdk}"/ndk/* 2>/dev/null | sort -V | tail -n 1)
+          if [ -z "$NDK" ]; then
+            echo "NDK پیدا نشد" >&2
+            exit 1
+          fi
+          echo "NDK_HOME=$NDK" >> "$GITHUB_ENV"
+          echo "ANDROID_NDK_HOME=$NDK" >> "$GITHUB_ENV"
+          echo "NDK=$NDK"
+
+      - name: نصب وابستگی‌ها
+        shell: bash
+        run: |
+          cd "صرافی سلطانی"
+          npm ci --no-audit --no-fund
+
+      - name: بررسی نوع‌ها و آزمون‌ها
+        shell: bash
+        run: |
+          cd "صرافی سلطانی"
+          npm run typecheck
+          npm test
+
+      - name: ساخت پروژهٔ اندروید
+        shell: bash
+        env:
+          CI: "true"
+        run: |
+          cd "صرافی سلطانی"
+          npx tauri android init --ci
+
+      - name: اصلاح تنظیمات پنجرهٔ اندروید
+        shell: bash
+        run: |
+          # MainActivity تولیدشده در نسخهٔ اندروید نوار وضعیت را در نظر نمی‌گیرد؛
+          # نسخهٔ خودمان فاصلهٔ امن بالا/پایین و کیبورد را اعمال می‌کند.
+          TARGET=$(find "صرافی سلطانی/src-tauri/gen/android/app/src/main/java" -name MainActivity.kt | head -n 1)
+          if [ -n "$TARGET" ]; then
+            cp "صرافی سلطانی/src-tauri/android/MainActivity.kt" "$TARGET"
+            head -n 8 "$TARGET"
+          fi
+
+          MANIFEST="صرافی سلطانی/src-tauri/gen/android/app/src/main/AndroidManifest.xml"
+          if [ -f "$MANIFEST" ]; then
+            # کیبورد نباید محتوای فرم را بپوشاند و صفحه باید با پنجره تغییر اندازه بدهد.
+            if ! grep -q 'windowSoftInputMode' "$MANIFEST"; then
+              sed -i 's/<activity/<activity android:windowSoftInputMode="adjustResize"/' "$MANIFEST"
+            fi
+            echo "--- AndroidManifest ---"
+            sed -n '1,120p' "$MANIFEST"
+          fi
+
+      - name: ساخت APK آزمایشی
+        shell: bash
+        env:
+          CI: "true"
+        run: |
+          cd "صرافی سلطانی"
+          npx tauri android build --apk --debug --ci
+
+      - name: آماده‌سازی APK
+        shell: bash
+        run: |
+          set -e
+          mkdir -p out
+          BASE="صرافی سلطانی/src-tauri/gen/android/app/build/outputs/apk"
+          echo "--- فایل‌های APK ---"
+          find "$BASE" -type f -name '*.apk' -print || true
+          SRC=$(find "$BASE" -type f -path '*universal*/*.apk' | head -n 1)
+          if [ -z "$SRC" ]; then SRC=$(find "$BASE" -type f -name '*arm64*debug*.apk' | head -n 1); fi
+          if [ -z "$SRC" ]; then SRC=$(find "$BASE" -type f -name '*debug*.apk' | head -n 1); fi
+          if [ -z "$SRC" ]; then SRC=$(find "$BASE" -type f -name '*.apk' | head -n 1); fi
+          if [ -z "$SRC" ]; then echo "APK ساخته نشد"; exit 1; fi
+          cp "$SRC" out/Sarafi-Soltani-Android.apk
+          ls -lh out/Sarafi-Soltani-Android.apk
+
+          AAPT=$(find "${ANDROID_HOME:-/usr/local/lib/android/sdk}/build-tools" -type f -name aapt 2>/dev/null | sort -V | tail -n 1)
+          APKSIGNER=$(find "${ANDROID_HOME:-/usr/local/lib/android/sdk}/build-tools" -type f -name apksigner 2>/dev/null | sort -V | tail -n 1)
+          if [ -n "$AAPT" ]; then "$AAPT" dump badging out/Sarafi-Soltani-Android.apk | head -n 12; fi
+          if [ -n "$APKSIGNER" ]; then "$APKSIGNER" verify --print-certs out/Sarafi-Soltani-Android.apk | head -n 20; fi
+
+      - name: بارگذاری آرتیفکت
+        uses: actions/upload-artifact@v4
+        with:
+          name: Sarafi-Soltani-Android
+          path: out/Sarafi-Soltani-Android.apk
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: انتشار در Releases
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          NOTES="نسخهٔ آزمایشی اندروید — ساخته‌شده از کامیت ${GITHUB_SHA:0:7}. این APK با کلید debug امضا شده و برای تست روی گوشی است."
+          gh release view android-preview >/dev/null 2>&1 || \
+            gh release create android-preview --prerelease --title "صرافی سلطانی — نسخهٔ آزمایشی اندروید" --notes "$NOTES"
+          gh release edit android-preview --notes "$NOTES"
+          gh release upload android-preview out/Sarafi-Soltani-Android.apk --clobber
+          echo "دانلود: https://github.com/${{ github.repository }}/releases/download/android-preview/Sarafi-Soltani-Android.apk"

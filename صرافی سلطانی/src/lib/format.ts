@@ -34,7 +34,9 @@ function numberFormat(min: number, max: number): Intl.NumberFormat {
 }
 
 export function fmt(n: any, decimals = 0): string {
-  const v = num(n);
+  const raw = num(n);
+  // Intl برای مقادیر منفیِ بسیار کوچک «-0» می‌سازد؛ در رابط کاربری فقط ۰ نشان داده شود.
+  const v = Object.is(raw, -0) || Math.abs(raw) < 1e-9 ? 0 : raw;
   const d = Math.abs(v) >= 1 || v === 0 ? decimals : Math.min(2, decimals || 2);
   const out = numberFormat(d, Math.max(d, 2)).format(v);
   return PERSIAN_DIGITS ? faDigits(out) : out;

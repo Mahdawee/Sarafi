@@ -1,0 +1,38 @@
+{
+  "$schema": "../gen/schemas/mobile-schema.json",
+  "identifier": "mobile",
+  "description": "دسترسی‌های نسخهٔ اندروید/iOS: پایگاه‌دادهٔ SQLite، دکمهٔ بازگشت و فایل‌های برنامه",
+  "platforms": ["android", "iOS"],
+  "permissions": [
+    "core:default",
+    "core:app:allow-exit",
+    "core:webview:allow-set-webview-zoom",
+    "sql:default",
+    "sql:allow-load",
+    "sql:allow-execute",
+    "sql:allow-select",
+    "sql:allow-close",
+    "dialog:default",
+    "dialog:allow-open",
+    "dialog:allow-save",
+    "dialog:allow-message",
+    "dialog:allow-confirm",
+    "fs:default",
+    "fs:allow-read-file",
+    "fs:allow-write-file",
+    "fs:allow-read-text-file",
+    "fs:allow-write-text-file",
+    "fs:allow-exists",
+    "fs:allow-mkdir",
+    {
+      "identifier": "fs:scope",
+      "allow": [
+        { "path": "$APPDATA/**" },
+        { "path": "$CACHE/**" },
+        { "path": "$TEMP/**" },
+        { "path": "$DOCUMENT/**" },
+        { "path": "$DOWNLOAD/**" }
+      ]
+    }
+  ]
+}

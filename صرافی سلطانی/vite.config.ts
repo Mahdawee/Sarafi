@@ -26,5 +26,4 @@ export default defineConfig({
     sourcemap: false,
     chunkSizeWarningLimit: 3000,
   },
-  optimizeDeps: { exclude: ["sql.js"] },
 });

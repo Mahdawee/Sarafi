@@ -41,13 +41,20 @@ export default function Dashboard() {
     return m;
   }, [cashToday, cashYesterday]);
 
-  function lines(pick: (r: any) => number, symbol = true) {
-    return rows.map((r: any) => (
-      <div className="ms-dash-line" key={r.uid}>
-        <span>{fmt(pick(r), 0)}</span>
-        {symbol && <small>{ccy.get(r.uid)?.symbol || r.symbol || ""}</small>}
-      </div>
-    ));
+  function lines(pick: (r: any) => number, symbol = true, skipUsd = false) {
+    return rows.map((r: any) => {
+      const c: any = ccy.get(r.uid);
+      if (skipUsd && (c?.name === "دالر" || c?.symbol === "$" || String(c?.code || "").toUpperCase() === "USD")) return null;
+      const raw = pick(r);
+      // منفی‌صفر و باقی‌مانده‌های ممیز شناور در موبایل «-۰» نشان داده می‌شدند.
+      const v = Object.is(raw, -0) || Math.abs(raw) < 0.005 ? 0 : raw;
+      return (
+        <div className={`ms-dash-line${v === 0 ? " is-zero" : ""}`} key={r.uid}>
+          <span>{fmt(v, 0)}</span>
+          {symbol && <small>{ccy.get(r.uid)?.symbol || r.symbol || ""}</small>}
+        </div>
+      );
+    });
   }
 
   function cashLines(vals: Map<string, number>) {
@@ -74,7 +81,7 @@ export default function Dashboard() {
                 <div className="ms-dash-stack">
                   <a className="ms-dash-title">توتل قرض بر مردم</a>
                   <div className="ms-dash-line red"><span>{fmt(debt, 0)}</span><small>دالر</small></div>
-                  {lines((r) => Math.max(0, r.net))}
+                  {lines((r) => Math.max(0, r.net), true, true)}
                 </div>
               </div>
             </div>
@@ -83,7 +90,7 @@ export default function Dashboard() {
                 <div className="ms-dash-stack">
                   <a className="ms-dash-title">توتل طلب مردم</a>
                   <div className="ms-dash-line green"><span>{fmt(credit, 0)}</span><small>دالر</small></div>
-                  {lines((r) => Math.max(0, -r.net))}
+                  {lines((r) => Math.max(0, -r.net), true, true)}
                 </div>
               </div>
             </div>
