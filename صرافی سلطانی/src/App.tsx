@@ -143,7 +143,7 @@ export default function App() {
         if (cancelled) return;
         // ترمیم یک‌بارهٔ قیدهای افتتاحیه‌ای که در بکاپ قدیمی در استیتمنت نیامده‌اند.
         try { await ensureOpeningBalanceStatements(); } catch (e) { console.warn("opening balance repair", e); }
-        if (!cancelled) setProgress("۲۰ — بازسازی قیدهای استیتمنت انتقالات و تبادله…");
+        if (!cancelled) setProgress("۲۰ — بازسازی قیدهای استیتمنت حواله‌ها، انتقالات، تبادله و چک…");
         try { await ensureTradeStatements(); } catch (e) { console.warn("trade statements repair", e); }
         if (cancelled) return;
         setProgress("۲۵ — آماده‌سازی داده‌های اولیه…");

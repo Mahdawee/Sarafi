@@ -5819,5 +5819,9 @@
 "۲۰ — بازسازی قیدهای استیتمنت انتقالات و تبادله…": {
 "en": "20 — Repairing transaction and exchange statement entries…",
 "ps": "۲۰ — د انتقالاتو او تبادلې د بیان قیدونو بیا رغونه…"
+},
+"۲۰ — بازسازی قیدهای استیتمنت حواله‌ها، انتقالات، تبادله و چک…": {
+"en": "20 — Repairing hawala, transaction, exchange and cheque statement entries…",
+"ps": "۲۰ — د حوالو، انتقالاتو، تبادلې او چک د بیان قیدونو بیا رغونه…"
 }
 }

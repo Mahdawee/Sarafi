@@ -639,9 +639,12 @@ export async function createReceivedHawala(rows: ReceivedHawalaInput[]): Promise
         province: r.province,
       };
       const entries: StatementInput[] = [];
-      // نمایندگی (از حساب) همیشه بنام/بدهکار
+      // نمایندگی (از حساب) همیشه بنام/بدهکار است؛ مطابق Mastersoft این
+      // قید در ارز/مبلغ «دریافتی» ثبت می‌شود، نه ارز/مبلغ «ارسالی».
+      // در حواله‌های تبادله‌ای این دو ارز یکی نیستند و اشتباه قبلی باعث
+      // می‌شد ماندهٔ نمایندگی در ارز مقصد با بکاپ Mastersoft نخواند.
       entries.push({
-        ...base, customer: r.fromAccount, currency: r.sendCurrency, debit: r.sendAmount,
+        ...base, customer: r.fromAccount, currency: recCur, debit: recAmt,
         crossCheck: `rec_hawala_from_debit_${hUid}`,
       });
       // طرف مقصد فقط وقتی پاس/اجرا شده، جمع می‌شود
@@ -728,6 +731,18 @@ async function passReceivedHawalaCore(
     sender_name: extra.sender ?? row.sender_name,
     reciever_name: extra.receiver ?? row.reciever_name,
   });
+  // اگر مبلغ/ارز دریافتی هنگام پاس عوض شود، قید بدهکارِ نمایندگی مبدأ هم
+  // باید همان ارز/مبلغ را نشان دهد؛ وگرنه استیتمنت نمایندگی با ماندهٔ
+  // Mastersoft اختلاف پیدا می‌کند.
+  await run(
+    `UPDATE statement SET currency=?, currency_name=?, currency_symbol=?, debit=?,
+            rec_currency=?, rec_currency_symbol=?, rec_amount=?, rate=?
+     WHERE module_uid=? AND cross_check_id=?`,
+    [recCur, cmap.get(recCur)?.name || recCur, cmap.get(recCur)?.symbol || recCur,
+      String(round2(recAmt)), recCur, cmap.get(recCur)?.symbol || recCur,
+      String(round2(recAmt)), String(toNum(extra.rate) || toNum(row.rate) || 1),
+      hawalaUid, `rec_hawala_from_debit_${hawalaUid}`]
+  );
   const entries: StatementInput[] = [{
     date: date || row.rec_hawala_date || todaySql(),
     customer: toAccount || company.uid,
@@ -1182,75 +1197,380 @@ export async function approvePendingTransactions(uids?: string[]): Promise<numbe
 }
 
 /**
- * بازسازی قیدهای استیتمنت برای انتقالات و تبادله‌های موجود که در بکاپ
- * Mastersoft جدول شان هست ولی سطر استیتمنت ندارند. فقط قیدهای گم‌شده
- * درج می‌شوند؛ قیدهای موجود (حتی با نام‌گذاری قدیمی Mastersoft) دست‌نخورده
- * می‌مانند. این کار در شروع برنامه یک‌بار و پس از هر بازیابی اجرا می‌شود.
+ * ترمیم یکپارچگی استیتمنت: برای حواله‌های ارسالی/دریافتی، انتقالات،
+ * تبادله‌ها و چک‌های پاس‌شده‌ای که در جدول ماژول هستند ولی قید مشتری‌شان
+ * در استیتمنت گم شده یا پنهان مانده، قید لازم را بازمی‌سازد/آشکار می‌کند.
+ * قیدهای موجود — حتی با نام‌گذاری قدیمی Mastersoft — دست‌نخورده می‌مانند؛
+ * فقط قید گم‌شده درج می‌شود و شناسه‌های حسابی/ارزی قدیمی یکدست می‌شوند.
+ * این کار در شروع برنامه یک‌بار و پس از هر بازیابی اجرا می‌شود.
  */
 export async function ensureTradeStatements(force = false): Promise<number> {
-  const key = "trade_statements_v1";
+  // نسخهٔ v2 علاوه بر انتقال/تبادله، حواله‌های ارسالی/دریافتی و چک‌های پاس‌شده
+  // را هم بازسازی می‌کند. نسخه عوض شده تا پایگاه‌های موجود که v1 را دارند،
+  // یک بار این ترمیم را اجرا کنند.
+  const key = "trade_statements_v2";
   if (!force && (await getMeta(key)) === "1") return 0;
   const company = await getCompany();
   const cmap = await currencyMap();
-  const customerRows = await all<any>(`SELECT uid, account FROM customers`);
+  const customerRows = await all<any>(
+    `SELECT uid, account, COALESCE(built_in,'no') AS built_in,
+            COALESCE(is_safe_equalance,'no') AS is_safe_equalance,
+            TRIM(COALESCE(firstname,'')||' '||COALESCE(lastname,'')) AS name
+     FROM customers`
+  );
   const knownCustomer = new Set<string>(customerRows.map((r) => String(r.uid)));
   knownCustomer.add(company.uid);
-  const byAccount = new Map<string, string>();
+  const knownCustomerLower = new Map<string, string>();
+  for (const uidv of knownCustomer) {
+    const lower = uidv.toLowerCase();
+    if (!knownCustomerLower.has(lower)) knownCustomerLower.set(lower, uidv);
+  }
+  const nameByUid = new Map<string, string>();
+  const accountUids = new Map<string, string[]>();
   for (const c of customerRows) {
+    const uidv = String(c.uid);
     const account = String(c.account || "").trim();
-    if (account && !byAccount.has(account)) byAccount.set(account, String(c.uid));
+    nameByUid.set(uidv, String(c.name || ""));
+    if (account) {
+      const list = accountUids.get(account) || [];
+      list.push(uidv);
+      accountUids.set(account, list);
+    }
+  }
+  // فقط حساب‌هایی که دقیقاً یک مشتری دارند به uid تبدیل می‌شوند؛ اگر یک
+  // شمارهٔ حساب تکراری باشد، حدس‌زدن می‌تواند قید را به حساب اشتباه ببرد.
+  const byAccount = new Map<string, string>();
+  for (const [account, uids] of accountUids) {
+    if (uids.length === 1) byAccount.set(account, uids[0]);
   }
   const resolveCustomer = (v: any) => {
     const raw = String(v || "").trim();
-    return knownCustomer.has(raw) ? raw : byAccount.get(raw) || raw;
+    return knownCustomer.has(raw) ? raw : byAccount.get(raw) || knownCustomerLower.get(raw.toLowerCase()) || raw;
   };
 
+  // نام/سمبل ارز در بعضی بکاپ‌ها به‌جای uid در ستون currency ذخیره شده و
+  // همین باعث می‌شود قید در تب ارزِ استیتمنت دیده نشود. فقط تبدیل قطعی
+  // (نام یا سمبلِ یکتا) انجام می‌شود.
+  const currencyAlias = new Map<string, string>();
+  for (const [alias, cur] of cmap) {
+    const uidv = String((cur as any)?.uid || "");
+    if (!uidv) continue;
+    if (!currencyAlias.has(alias)) currencyAlias.set(alias, uidv);
+    const lower = alias.toLowerCase();
+    if (!currencyAlias.has(lower)) currencyAlias.set(lower, uidv);
+  }
+  const resolveCurrency = (v: any) => {
+    const raw = String(v || "").trim();
+    if (!raw) return "";
+    const found = currencyAlias.get(raw) || currencyAlias.get(raw.toLowerCase());
+    return found || raw;
+  };
+
+  let repaired = 0;
+  // فاصلهٔ اضافی در شناسه‌ها باعث می‌شود مقایسهٔ customer/currency با uid
+  // شکست بخورد و قید در استیتمنت همان مشتری/ارز دیده نشود.
+  for (const [col, table] of [["customer", "statement"], ["currency", "statement"], ["module_uid", "statement"]] as const) {
+    const fixed = await run(
+      `UPDATE ${table} SET ${col}=TRIM(${col}) WHERE ${col} IS NOT NULL AND ${col}<>TRIM(${col})`
+    );
+    repaired += Number(fixed.changes || 0);
+  }
+  // قیدهایی که customer شان شمارهٔ حساب است (نه uid) در صفحهٔ مشتری پیدا
+  // نمی‌شوند. تبدیل فقط وقتی انجام می‌شود که شمارهٔ حساب یکتا باشد.
+  const unknownCustomers = await all<any>(
+    `SELECT id, customer FROM statement
+     WHERE COALESCE(customer,'')<>''
+       AND customer NOT IN (SELECT uid FROM customers)`
+  );
+  for (const row of unknownCustomers) {
+    const uidv = resolveCustomer(row.customer);
+    if (!uidv || !knownCustomer.has(uidv)) continue;
+    await run(`UPDATE statement SET customer=?, customer_name=? WHERE id=?`,
+      [uidv, nameByUid.get(uidv) || uidv, row.id]);
+    repaired++;
+  }
+
+  // قیدهایی که ارزشان نام/سمبل است، به uid ارز تبدیل می‌شوند تا در تب و
+  // جمع همان ارز دیده شوند.
+  const unknownCurrencies = await all<any>(
+    `SELECT id, currency FROM statement
+     WHERE COALESCE(currency,'')<>''
+       AND currency NOT IN (SELECT uid FROM currencies)`
+  );
+  for (const row of unknownCurrencies) {
+    const raw = String(row.currency || "").trim();
+    const uidv = resolveCurrency(raw);
+    if (!uidv || uidv === raw || !cmap.has(uidv)) continue;
+    const cur: any = cmap.get(uidv);
+    await run(`UPDATE statement SET currency=?, currency_name=?, currency_symbol=? WHERE id=?`,
+      [uidv, cur?.name || raw, cur?.symbol || raw, row.id]);
+    repaired++;
+  }
+
   // قیدهای مشتری در بکاپ Mastersoft گاهی hide=yes دارند و در استیتمنت دیده
-  // نمی‌شوند؛ فقط قیدهای انتقال/تبادلهٔ مشتری (نه کمیشن شرکت) آشکار می‌شوند.
+  // نمی‌شوند. حساب شرکت (built_in و حساب صرافی) همچنان مخفی می‌ماند.
   const unhide = await run(
     `UPDATE statement SET hide='no'
-     WHERE LOWER(COALESCE(module_name,'')) IN ('transaction','exchange')
-       AND COALESCE(hide,'no')='yes'
-       AND customer<>?
-       AND customer NOT IN (SELECT uid FROM customers WHERE COALESCE(built_in,'no')='yes')
-       AND (COALESCE(CAST(debit AS REAL),0)<>0 OR COALESCE(CAST(credit AS REAL),0)<>0)`,
-    [company.uid]
+     WHERE COALESCE(hide,'no')='yes'
+       AND LOWER(COALESCE(module_name,'')) IN
+         ('sent hawala','rec hawala','transaction','exchange','cheque','journal')
+       AND (COALESCE(CAST(debit AS REAL),0)<>0 OR COALESCE(CAST(credit AS REAL),0)<>0)
+       AND customer IN (
+         SELECT uid FROM customers
+         WHERE COALESCE(built_in,'no')<>'yes'
+           AND COALESCE(is_safe_equalance,'no')<>'yes'
+       )`
   );
-  const repaired = Number(unhide.changes || 0);
+  repaired += Number(unhide.changes || 0);
 
   const existing = await all<any>(
-    `SELECT module_uid, customer, currency, debit, credit, COALESCE(is_commission,'no') AS is_commission
-     FROM statement WHERE module_uid IS NOT NULL AND module_uid<>''`
+    `SELECT id, module_uid, customer, currency, debit, credit,
+            COALESCE(is_commission,'no') AS is_commission, cross_check_id
+     FROM statement`
   );
+  // بعضی ردیف‌های قدیمی module_uid خالی دارند ولی شناسهٔ سند در انتهای
+  // cross_check_id هست؛ همان شناسه را استخراج می‌کنیم تا قید موجود دوباره
+  // ساخته نشود.
+  const trailingUid = (value: any): string => {
+    const m = String(value || "").match(/((?:SHWL|RHWL|TRC|EXC|CHQ|JRL|EXP|OB)[A-Z0-9]{6,})$/);
+    return m ? m[1] : "";
+  };
   const byModule = new Map<string, any[]>();
   for (const row of existing) {
-    const k = String(row.module_uid);
-    const list = byModule.get(k);
-    if (list) list.push(row); else byModule.set(k, [row]);
+    let moduleUid = String(row.module_uid || "");
+    if (!moduleUid) moduleUid = trailingUid(row.cross_check_id);
+    if (!moduleUid) continue;
+    const list = byModule.get(moduleUid);
+    if (list) list.push(row); else byModule.set(moduleUid, [row]);
   }
 
   const missing: StatementInput[] = [];
   const queueIfMissing = (entry: StatementInput) => {
     if (!entry.moduleUid || !entry.customer || !entry.currency) return;
     if (!knownCustomer.has(String(entry.customer)) || !cmap.has(String(entry.currency))) return;
+    const entryDebit = toNum(entry.debit) > 0;
+    const entryCredit = toNum(entry.credit) > 0;
+    if (!entryDebit && !entryCredit) return;
     const list = byModule.get(entry.moduleUid) || [];
+    const entryCross = String(entry.crossCheck || "");
+    // کمیشن شرکت با is_commission=yes شناخته می‌شود، ولی کمیشن طرف مشتری
+    // در ثبت عادی عمداً is_commission=no است تا در گزارش عواید کمیشن با
+    // طرف شرکت خنثی نشود. برای همین هر دو را از cross_check_id هم می‌شناسیم.
+    const entryIsCommission = !!entry.isCommission || entryCross.includes("_commission_");
     const has = list.some((s) => {
-      if (String(s.customer) !== String(entry.customer) || String(s.currency) !== String(entry.currency)) return false;
-      if (entry.isCommission) {
-        return String(s.is_commission) === "yes"
-          && (toNum(entry.debit) > 0 ? toNum(s.debit) > 0 : toNum(s.credit) > 0);
-      }
-      return String(s.is_commission) !== "yes";
+      if (String(s.customer) !== String(entry.customer)) return false;
+      if (String(s.currency) !== String(entry.currency)) return false;
+      const rowCross = String(s.cross_check_id || "");
+      const rowIsCommission = String(s.is_commission) === "yes" || rowCross.includes("_commission_");
+      const sameDirection = entryDebit ? toNum(s.debit) > 0 : toNum(s.credit) > 0;
+      if (entryCross && rowCross === entryCross) return sameDirection;
+      if (entryIsCommission) return rowIsCommission && sameDirection;
+      // جهت (بدهکار/بستانکار) هم باید یکی باشد؛ نسخهٔ قبلی فقط وجود
+      // هر قید غیرکمیشن را کافی می‌دانست و اگر یک طرفِ انتقال گم می‌شد،
+      // طرف دیگر را «موجود» حساب می‌کرد و قید گم‌شده هیچ‌وقت ساخته نمی‌شد.
+      return !rowIsCommission && sameDirection;
     });
     if (has) return;
     missing.push(entry);
     list.push({
       module_uid: entry.moduleUid, customer: entry.customer, currency: entry.currency,
-      debit: entry.debit ? 1 : 0, credit: entry.credit ? 1 : 0, is_commission: entry.isCommission ? "yes" : "no",
+      debit: entryDebit ? 1 : 0, credit: entryCredit ? 1 : 0,
+      is_commission: entry.isCommission ? "yes" : "no", cross_check_id: entry.crossCheck,
     });
     byModule.set(entry.moduleUid, list);
   };
 
+  /* ------------------------- حواله‌های ارسالی ------------------------- */
+  const sentHawalas = await all<any>(
+    `SELECT * FROM sent_hawala
+     WHERE LOWER(COALESCE(status,'passed')) NOT IN ('cancelled','canceled','deleted')`
+  );
+  for (const h of sentHawalas) {
+    const hUid = String(h.uid || "");
+    if (!hUid) continue;
+    const from = resolveCustomer(h.from_account);
+    const to = resolveCustomer(h.to_account);
+    const sendCur = resolveCurrency(h.send_currency);
+    const recCur = resolveCurrency(h.recieved_currency || h.rec_currency || h.send_currency);
+    const sendAmt = toNum(h.send_amount);
+    const recAmt = toNum(h.recieved_amount || h.rec_amount || h.send_amount);
+    const date = String(h.hawala_date || h.date || todaySql());
+    const base = {
+      date, moduleUid: hUid, moduleName: "Sent Hawala" as const,
+      link: `sent_hawala/edit/${hUid}`, description: h.description || "",
+      sender: h.sender_name || null, receiver: h.reciever_name || null,
+      hawala: h.hawala_num != null ? Number(h.hawala_num) : null,
+      sendCurrency: sendCur || null, sendAmount: sendAmt || null,
+      recCurrency: recCur || null, recAmount: recAmt || null, rate: toNum(h.rate) || 1,
+      province: h.province || null,
+    };
+    if (from && from !== company.uid && sendCur && sendAmt > 0) {
+      queueIfMissing({
+        ...base, customer: from, currency: sendCur, debit: sendAmt,
+        crossCheck: `sent_hawala_from_debit_${hUid}`,
+      });
+    }
+    if (to && to !== company.uid && recCur && recAmt > 0) {
+      queueIfMissing({
+        ...base, customer: to, currency: recCur, credit: recAmt,
+        crossCheck: `sent_hawala_to_credit_${hUid}`,
+      });
+    }
+    // کمیشن‌های طرف مشتری (کمیشن شرکت عمداً بازسازی نمی‌شود).
+    if (from && from !== company.uid) {
+      const coms = [
+        { key: "credit", amount: toNum(h.credit_commission), currency: h.credit_commission_currency },
+        { key: "debit", amount: toNum(h.debit_commission), currency: h.debit_commission_currency },
+      ];
+      for (const com of coms) {
+        const comCur = resolveCurrency(com.currency || h.send_currency);
+        if (!(com.amount > 0) || !comCur) continue;
+        queueIfMissing({
+          ...base, customer: from, currency: comCur, debit: com.amount,
+          crossCheck: `sent_hawala_commission_${com.key}_from_${hUid}`,
+        });
+      }
+    }
+  }
+
+  /* ------------------------- حواله‌های دریافتی ------------------------ */
+  const recHawalas = await all<any>(
+    `SELECT * FROM recieved_hawala
+     WHERE LOWER(COALESCE(cancelled,'no'))<>'yes'
+       AND LOWER(COALESCE(status,'pending')) NOT IN ('cancelled','canceled','deleted')`
+  );
+  for (const h of recHawalas) {
+    const hUid = String(h.uid || "");
+    if (!hUid) continue;
+    const from = resolveCustomer(h.from_account);
+    const to = resolveCustomer(h.to_account);
+    const recCur = resolveCurrency(h.rec_currency || h.send_currency);
+    const recAmt = toNum(h.rec_amount) || toNum(h.send_amount);
+    const date = String(h.rec_hawala_date || h.date || todaySql());
+    const base = {
+      date, moduleUid: hUid, moduleName: "Rec Hawala" as const,
+      link: `recieved_hawala/edit/${hUid}`, description: h.description || "",
+      sender: h.sender_name || null, receiver: h.reciever_name || null,
+      hawala: h.rec_hawala_num != null ? Number(h.rec_hawala_num) : null,
+      sendCurrency: resolveCurrency(h.send_currency) || null, sendAmount: toNum(h.send_amount) || null,
+      recCurrency: recCur || null, recAmount: recAmt || null, rate: toNum(h.rate) || 1,
+      province: h.province || null,
+    };
+    // مطابق Mastersoft، حساب نمایندگی مبدأ در ارز و مبلغ «دریافتی» بدهکار
+    // می‌شود. نسخه‌های قبلی برنامه این قید را در ارز «ارسالی» می‌ساختند؛
+    // ردیف‌های قدیمیِ خودِ برنامه (که با cross_check جدید شناخته می‌شوند)
+    // یک‌بار به ارز/مبلغ درست تبدیل می‌شوند، ولی ردیف‌های واردشدهٔ
+    // Mastersoft با نام‌گذاری قدیمی دست‌نخورده می‌مانند.
+    if (from && from !== company.uid && recCur && recAmt > 0) {
+      const list = byModule.get(hUid) || [];
+      const oldDebit = list.find((s) =>
+        String(s.customer) === from && toNum(s.debit) > 0
+        && String(s.is_commission) !== "yes"
+        && String(s.cross_check_id) === `rec_hawala_from_debit_${hUid}`
+      );
+      if (oldDebit && (String(oldDebit.currency) !== recCur || toNum(oldDebit.debit) !== recAmt)) {
+        const cur: any = cmap.get(recCur);
+        await run(
+          `UPDATE statement SET currency=?, currency_name=?, currency_symbol=?, debit=?,
+                  rec_currency=?, rec_currency_symbol=?, rec_amount=?, rate=? WHERE id=?`,
+          [recCur, cur?.name || recCur, cur?.symbol || recCur, String(round2(recAmt)),
+            recCur, cur?.symbol || recCur, String(round2(recAmt)), String(toNum(h.rate) || 1), oldDebit.id]
+        );
+        oldDebit.currency = recCur;
+        oldDebit.debit = String(round2(recAmt));
+        repaired++;
+      }
+      queueIfMissing({
+        ...base, customer: from, currency: recCur, debit: recAmt,
+        crossCheck: `rec_hawala_from_debit_${hUid}`,
+      });
+    }
+    const passed = String(h.status || "").toLowerCase() === "passed"
+      || String(h.status || "").toLowerCase() === "done";
+    if (passed && to && to !== company.uid && recCur && recAmt > 0) {
+      queueIfMissing({
+        ...base, customer: to, currency: recCur, credit: recAmt,
+        crossCheck: `rec_hawala_to_credit_${hUid}`,
+      });
+    }
+  }
+
+  /* ------------------------------ چک‌ها ------------------------------ */
+  const cheques = await all<any>(
+    `SELECT * FROM cheques WHERE LOWER(COALESCE(status,''))='passed'`
+  );
+  for (const q of cheques) {
+    const qUid = String(q.uid || "");
+    if (!qUid) continue;
+    const account = resolveCustomer(q.cheque_account);
+    const cur = resolveCurrency(q.cheque_currency);
+    const amount = toNum(q.cheque_amount);
+    if (!account || !cur || !(amount > 0)) continue;
+    const date = String(q.cheque_date || todaySql());
+    const base = {
+      date, moduleUid: qUid, moduleName: "Cheque" as const,
+      link: `cheques/edit/${qUid}`, description: q.description || "",
+    };
+    queueIfMissing({
+      ...base, customer: account, currency: cur, debit: amount,
+      hide: account === company.uid,
+      entryType: account === company.uid ? "company" : undefined,
+      crossCheck: `cheque_debit_${qUid}`,
+    });
+    queueIfMissing({
+      ...base, customer: company.uid, currency: cur, credit: amount, hide: true,
+      entryType: "company", crossCheck: `cheque_company_${qUid}`,
+    });
+  }
+
+  /* ----------------------- قیدهای روزنامچه ------------------------- */
+  // ژورنال‌های ساده و تبادله‌ای هم مثل بقیهٔ اسناد باید یک قید مشتری در
+  // استیتمنت داشته باشند؛ در بکاپ‌های قدیمی/ویرایش‌شده ممکن است این قید
+  // گم شده باشد. فقط طرف مشتری بازسازی می‌شود (طرف شرکت مخفی است).
+  const journals = await all<any>(`SELECT * FROM journal`);
+  for (const j of journals) {
+    const jUid = String(j.uid || "");
+    if (!jUid) continue;
+    const account = resolveCustomer(j.account);
+    if (!account || account === company.uid || !knownCustomer.has(account)) continue;
+    const date = String(j.journal_date || todaySql());
+    const base = {
+      date, moduleUid: jUid, moduleName: "Journal" as const,
+      link: `journal/edit/${jUid}`, description: j.description || "",
+    };
+    if (String(j.journal_type || "simple") === "exchange") {
+      const paidCur = resolveCurrency(j.paid_currency);
+      const recCur = resolveCurrency(j.recieved_currency);
+      const paidAmt = toNum(j.paid_amount);
+      const recAmt = toNum(j.recieved_amount);
+      if (paidCur && paidAmt > 0) {
+        queueIfMissing({
+          ...base, customer: account, currency: paidCur, debit: paidAmt,
+          crossCheck: `journal_account_debit_exchange${jUid}`,
+        });
+      }
+      if (recCur && recAmt > 0) {
+        queueIfMissing({
+          ...base, customer: account, currency: recCur, credit: recAmt,
+          crossCheck: `journal_account_credit_exchange${jUid}`,
+        });
+      }
+    } else {
+      const type = String(j.transaction_type || "").toLowerCase();
+      if (type !== "debit" && type !== "credit") continue;
+      const cur = resolveCurrency(type === "debit" ? j.paid_currency : j.recieved_currency);
+      const amount = toNum(type === "debit" ? j.paid_amount : j.recieved_amount);
+      if (!cur || !(amount > 0)) continue;
+      queueIfMissing({
+        ...base, customer: account, currency: cur,
+        debit: type === "debit" ? amount : 0,
+        credit: type === "credit" ? amount : 0,
+        crossCheck: `journal_account_${type}_simple_type_${type}${jUid}`,
+      });
+    }
+  }
+
+  /* ------------------- انتقالات و تبادله‌های موجود ------------------- */
   const txs = await all<any>(
     `SELECT * FROM transactions WHERE LOWER(COALESCE(status,'pending'))<>'cancelled'`
   );
@@ -1265,8 +1585,8 @@ export async function ensureTradeStatements(force = false): Promise<number> {
 
   const exchanges = await all<any>(`SELECT * FROM exchange`);
   for (const row of exchanges) {
-    const pc = String(row.purchase_currency || "");
-    const sc = String(row.sale_currency || "");
+    const pc = resolveCurrency(row.purchase_currency);
+    const sc = resolveCurrency(row.sale_currency);
     const pa = toNum(row.purchase_amount);
     const sa = toNum(row.sale_amount);
     if (!pc || !sc || !pa || !sa) continue;
@@ -1288,7 +1608,9 @@ export async function ensureTradeStatements(force = false): Promise<number> {
   }
   await setMeta(key, "1");
   if (missing.length || repaired) {
-    await logActivity("System", "Repair", "", `${missing.length + repaired} قید استیتمنت انتقال/تبادله بازسازی/آشکار شد`, getSession() || {});
+    await logActivity("System", "Repair", "",
+      `${missing.length + repaired} قید استیتمنت (حواله/انتقال/تبادله/چک/روزنامچه) بازسازی یا آشکار شد`,
+      getSession() || {});
   }
   return missing.length + repaired;
 }

@@ -348,21 +348,40 @@ async function ensureSchema(a: SqlAdapter, onProgress?: (m: string) => void) {
  * هر پایگاه‌داده اجرا می‌شود؛ پنهان‌کردن دستی بعدی کاربر دست‌نخورده می‌ماند.
  */
 async function applyStatementVisibility(a: SqlAdapter, force = false): Promise<void> {
-  const key = "statement_visibility_v2";
+  // دو نسخهٔ اصلاح داریم: v2 قیدهای قدیمی Mastersoft را که entry_type شان
+  // «customer» است آشکار می‌کند. در بکاپ‌های واقعی دیده شده که بعضی قیدهای
+  // مشتری entry_type خالی یا نامعتبر دارند و با v2 پنهان می‌مانند؛ v3 همهٔ
+  // قیدهای مشتریِ دارای مبلغ را — مستقل از entry_type — آشکار می‌کند.
+  // ردیف‌های حساب شرکت (built_in/is_safe_equalance) همچنان مخفی می‌مانند.
+  const keyV2 = "statement_visibility_v2";
+  const keyV3 = "statement_visibility_v3";
   try {
-    const done = await a.all<{ v: string }>(`SELECT v FROM ${META_TABLE} WHERE k=?`, [key]);
-    if (!force && done[0]?.v === "1") return;
-    await a.run(`UPDATE statement SET hide='yes'
-      WHERE module_name='Opening Balance'
-        AND COALESCE(CAST(debit AS REAL),0)=0 AND COALESCE(CAST(credit AS REAL),0)=0`);
-    await a.run(`UPDATE statement SET hide='no'
-      WHERE module_name='Opening Balance'
-        AND (COALESCE(CAST(debit AS REAL),0)<>0 OR COALESCE(CAST(credit AS REAL),0)<>0)`);
-    await a.run(`UPDATE statement SET hide='no'
-      WHERE COALESCE(hide,'no')='yes' AND COALESCE(entry_type,'')='customer'
-        AND (COALESCE(CAST(debit AS REAL),0)<>0 OR COALESCE(CAST(credit AS REAL),0)<>0)
-        AND customer NOT IN (SELECT uid FROM customers WHERE COALESCE(built_in,'no')='yes')`);
-    await a.run(`INSERT OR REPLACE INTO ${META_TABLE} (k,v) VALUES (?,?)`, [key, "1"]);
+    const doneV2 = await a.all<{ v: string }>(`SELECT v FROM ${META_TABLE} WHERE k=?`, [keyV2]);
+    if (force || doneV2[0]?.v !== "1") {
+      await a.run(`UPDATE statement SET hide='yes'
+        WHERE module_name='Opening Balance'
+          AND COALESCE(CAST(debit AS REAL),0)=0 AND COALESCE(CAST(credit AS REAL),0)=0`);
+      await a.run(`UPDATE statement SET hide='no'
+        WHERE module_name='Opening Balance'
+          AND (COALESCE(CAST(debit AS REAL),0)<>0 OR COALESCE(CAST(credit AS REAL),0)<>0)`);
+      await a.run(`UPDATE statement SET hide='no'
+        WHERE COALESCE(hide,'no')='yes' AND COALESCE(entry_type,'')='customer'
+          AND (COALESCE(CAST(debit AS REAL),0)<>0 OR COALESCE(CAST(credit AS REAL),0)<>0)
+          AND customer NOT IN (SELECT uid FROM customers WHERE COALESCE(built_in,'no')='yes')`);
+      await a.run(`INSERT OR REPLACE INTO ${META_TABLE} (k,v) VALUES (?,?)`, [keyV2, "1"]);
+    }
+    const doneV3 = await a.all<{ v: string }>(`SELECT v FROM ${META_TABLE} WHERE k=?`, [keyV3]);
+    if (force || doneV3[0]?.v !== "1") {
+      await a.run(`UPDATE statement SET hide='no'
+        WHERE COALESCE(hide,'no')='yes'
+          AND (COALESCE(CAST(debit AS REAL),0)<>0 OR COALESCE(CAST(credit AS REAL),0)<>0)
+          AND customer IN (
+            SELECT uid FROM customers
+            WHERE COALESCE(built_in,'no')<>'yes'
+              AND COALESCE(is_safe_equalance,'no')<>'yes'
+          )`);
+      await a.run(`INSERT OR REPLACE INTO ${META_TABLE} (k,v) VALUES (?,?)`, [keyV3, "1"]);
+    }
     await a.persist();
   } catch (e) {
     console.warn("applyStatementVisibility", e);
