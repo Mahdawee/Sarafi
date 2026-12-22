@@ -7,7 +7,7 @@ import initSqlJs from "sql.js";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import App from "../src/App";
-import { first, installAdapter, type RunResult, type SqlAdapter, type SqlValue } from "../src/db/database";
+import { first, installAdapter, run, type RunResult, type SqlAdapter, type SqlValue } from "../src/db/database";
 import { importSqlDump } from "../src/db/sql-import";
 import { ensureDefaultAdmin } from "../src/db/auth";
 import { setSession } from "../src/state/session";
@@ -106,11 +106,28 @@ it("ردیف‌های حواله رنگ وضعیت و نوار اجرای گرو
   expect(container.querySelector(".bulk-pass-bar")).toBeTruthy();
   expect(container.querySelectorAll("tbody tr.row-passed").length).toBeGreaterThan(0);
   expect(container.querySelector("thead .rec-pick")).toBeTruthy();
-  // در دادهٔ نمونه همهٔ حواله‌های دریافتی پاس شده‌اند؛ بنابراین چک‌باکس ردیف نداریم.
+  expect(container.querySelector("thead .rec-pick-control .rec-pick-mark")).toBeTruthy();
+  // در دادهٔ نمونه همهٔ حواله‌های دریافتی پاس شده‌اند؛ بنابراین چک‌باکس ردیف نداریم
+  // ولی جای خالی هم‌اندازهٔ چک‌باکس می‌ماند تا شماره‌های ردیف هم‌تراز بمانند.
   expect(container.querySelectorAll("tbody .rec-pick").length).toBe(0);
+  expect(container.querySelectorAll("tbody .rec-pick-gap").length).toBeGreaterThan(0);
 
   await go("#/sent");
   expect(container.querySelectorAll("tbody tr.row-passed, tbody tr.row-pending, tbody tr.row-cancelled").length).toBeGreaterThan(0);
+});
+
+it("چک‌باکس حوالهٔ در انتظار با کلیک پر می‌شود و جای خالی شماره‌ها هم‌تراز است", async () => {
+  await run(`UPDATE recieved_hawala SET status='pending', cancelled='no' WHERE id=(SELECT id FROM recieved_hawala LIMIT 1)`);
+  await go("#/received");
+  const cb = container.querySelector("tbody .rec-pick") as HTMLInputElement;
+  expect(cb).toBeTruthy();
+  expect(cb.nextElementSibling?.classList.contains("rec-pick-mark")).toBe(true);
+  await act(async () => { cb.click(); });
+  await settle(60);
+  expect(cb.checked).toBe(true);
+  expect(cb.closest(".rec-pick-control")?.querySelector(".rec-pick-mark")).toBeTruthy();
+  expect(container.querySelectorAll("tbody .rec-pick-gap").length).toBeGreaterThan(0);
+  await run(`UPDATE recieved_hawala SET status='passed' WHERE id=(SELECT id FROM recieved_hawala WHERE status='pending' LIMIT 1)`);
 });
 
 it("پاپ‌آپ‌های پنج بخش ورودی بدون خطا باز می‌شوند", async () => {

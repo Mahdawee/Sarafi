@@ -265,9 +265,14 @@ export default function ReceivedHawala() {
                     <tr>
                       <th className="rec-pick-cell">
                         <span className="rec-pick-wrap">
-                          <input ref={selectAllRef} type="checkbox" className="rec-pick" checked={allPendingPicked}
-                            disabled={!pendingRows.length} onChange={(e) => toggleAllPending(e.target.checked)}
-                            aria-label="انتخاب همه حواله‌های در انتظار" title="انتخاب همه حواله‌های در انتظار" />
+                          <span className="rec-pick-control">
+                            <input ref={selectAllRef} type="checkbox" className="rec-pick" checked={allPendingPicked}
+                              disabled={!pendingRows.length} onChange={(e) => toggleAllPending(e.target.checked)}
+                              aria-label="انتخاب همه حواله‌های در انتظار" title="انتخاب همه حواله‌های در انتظار" />
+                            <span className="rec-pick-mark" aria-hidden="true">
+                              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
+                            </span>
+                          </span>
                           <span className="rec-pick-index" title="شمارهٔ ردیف">#</span>
                         </span>
                       </th>
@@ -306,12 +311,17 @@ export default function ReceivedHawala() {
                         className={`${isPendingRec(h) ? "row-pending row-pickable" : h.cancelled === "yes" || h.status === "cancelled" ? "row-cancelled" : "row-passed"}${picked.has(h.uid) ? " row-selected" : ""}`}>
                         <td className="rec-pick-cell">
                           <span className="rec-pick-wrap">
-                            {isPendingRec(h) && (
-                              <input type="checkbox" className="rec-pick" checked={picked.has(h.uid)}
-                                onClick={(event) => event.stopPropagation()}
-                                onChange={(e) => togglePick(h.uid, e.target.checked)}
-                                aria-label={`انتخاب حوالهٔ ${h.rec_hawala_num ?? h.uid}`} />
-                            )}
+                            {isPendingRec(h) ? (
+                              <span className="rec-pick-control">
+                                <input type="checkbox" className="rec-pick" checked={picked.has(h.uid)}
+                                  onClick={(event) => event.stopPropagation()}
+                                  onChange={(e) => togglePick(h.uid, e.target.checked)}
+                                  aria-label={`انتخاب حوالهٔ ${h.rec_hawala_num ?? h.uid}`} />
+                                <span className="rec-pick-mark" aria-hidden="true">
+                                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
+                                </span>
+                              </span>
+                            ) : <span className="rec-pick-gap" aria-hidden="true" />}
                             <span className="rec-pick-index" title="شمارهٔ ردیف">{(page - 1) * pageSize + i + 1}</span>
                           </span>
                         </td>

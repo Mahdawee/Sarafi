@@ -4,7 +4,8 @@
  * قاعدهٔ علامت‌ها (مطابق Mastersoft):
  *   debit  = برد / بنام  → حساب مشتری بدهکار می‌شود (از صرافی گرفت)
  *   credit = رسید / جمع  → حساب مشتری بستانکار می‌شود (به صرافی داد)
- * مانده هر حساب = Σ debit − Σ credit  (مثبت = بنام / مشتری مقروض)
+ * «net» در queries.ts = Σ debit − Σ credit  (مثبت = بنام / مشتری مقروض)؛
+ * «مانده حساب» در استیتمنت مطابق Mastersoft = Σ credit − Σ debit است.
  * هر سند تجاری علاوه بر حساب مشتری، طرف حساب شرکت را هم (در صورت لزوم، مخفی)
  * ثبت می‌کند تا مجموع دفتر در هر ارز متوازن بماند.
  */
@@ -826,6 +827,92 @@ export interface ExchangeInput {
   customerInfo?: Record<string, string>;
 }
 
+/** نرمال‌سازی حساب‌های تبادله مطابق Mastersoft؛ برای بازسازی قیدهای قدیمی هم استفاده می‌شود. */
+function normalizeExchangeAccounts(
+  input: { exchangeType: string; salePurchase?: string | null; purchaseAccount?: string | null; saleAccount?: string | null },
+  companyUid: string
+): { pacc: string; sacc: string } {
+  let pacc = input.exchangeType === "cash_exchange" ? companyUid : String(input.purchaseAccount || "");
+  let sacc = input.exchangeType === "cash_exchange" ? companyUid : String(input.saleAccount || "");
+  if (input.exchangeType === "account_exchange") {
+    const preferred = input.salePurchase === "sale" ? pacc : sacc;
+    const fallback = input.salePurchase === "sale" ? sacc : pacc;
+    const active = preferred !== companyUid ? preferred : fallback;
+    if (active && active !== companyUid) {
+      if (input.salePurchase === "sale") { pacc = active; sacc = companyUid; }
+      else { pacc = companyUid; sacc = active; }
+    } else {
+      pacc = companyUid; sacc = companyUid;
+    }
+  }
+  return { pacc, sacc };
+}
+
+/** قیدهای استیتمنت یک تبادله؛ مشترک بین ثبت تازه و بازسازی دادهٔ وارد‌شده. */
+function exchangeStatementEntries(
+  r: {
+    uid: string; date: string; exchangeType: string;
+    pc: string; sc: string; pa: number; sa: number; rate: number; description?: string | null;
+  },
+  pacc: string, sacc: string, cmap: Map<string, any>, companyUid: string
+): StatementInput[] {
+  const entries: StatementInput[] = [];
+  const pcName = cmap.get(r.pc)?.name || r.pc;
+  const scName = cmap.get(r.sc)?.name || r.sc;
+  const rateText = String(Number(r.rate.toFixed(4)));
+  const userNote = String(r.description || "").trim();
+  const note = (text: string) => userNote ? `${text} — ${userNote}` : text;
+  const base = {
+    date: r.date, moduleUid: r.uid, moduleName: "Exchange",
+    link: `exchange/edit/${r.uid}`,
+    sendCurrency: r.pc, sendAmount: r.pa, recCurrency: r.sc, recAmount: r.sa, rate: r.rate,
+  };
+  const suffixOf = (side: string) => side === "same" ? "" : `_${side}`;
+  const addCompanySide = (account: string, side: string) => {
+    const suffix = suffixOf(side);
+    entries.push({
+      ...base, customer: account, currency: r.pc, credit: r.pa,
+      description: note(`رسیدگی خرید ${pcName} به ${scName} — نرخ ${rateText}`),
+      crossCheck: `exchange_company_purchase_credit${suffix}_${r.uid}`,
+    });
+    entries.push({
+      ...base, customer: account, currency: r.sc, debit: r.sa,
+      description: note(`بردگی فروش ${scName} به ${pcName} — نرخ ${rateText}`),
+      crossCheck: `exchange_company_sale_debit${suffix}_${r.uid}`,
+    });
+  };
+  const addCustomerSide = (account: string, side: string, seller: boolean) => {
+    const suffix = suffixOf(side);
+    const debitCurrency = seller ? r.pc : r.sc;
+    const creditCurrency = seller ? r.sc : r.pc;
+    const debitAmount = seller ? r.pa : r.sa;
+    const creditAmount = seller ? r.sa : r.pa;
+    entries.push({
+      ...base, customer: account, currency: debitCurrency, debit: debitAmount,
+      description: note(`${seller ? "بردگی خرید" : "بردگی فروش"} ${seller ? pcName + " به " + scName : scName + " به " + pcName} — نرخ ${rateText}`),
+      crossCheck: `exchange_customer_${seller ? "seller_debit" : "buyer_debit"}${suffix}_${r.uid}`,
+    });
+    entries.push({
+      ...base, customer: account, currency: creditCurrency, credit: creditAmount,
+      description: note(`${seller ? "رسیدگی فروش" : "رسیدگی خرید"} ${seller ? scName + " به " + pcName : pcName + " به " + scName} — نرخ ${rateText}`),
+      crossCheck: `exchange_customer_${seller ? "seller_credit" : "buyer_credit"}${suffix}_${r.uid}`,
+    });
+  };
+  if (pacc === sacc) {
+    if (pacc === companyUid) addCompanySide(pacc, "same");
+    else addCustomerSide(pacc, "same", true);
+  } else if (r.exchangeType === "client_to_client") {
+    addCustomerSide(pacc, "purchase", true);
+    addCustomerSide(sacc, "sale", false);
+  } else {
+    if (pacc === companyUid) addCompanySide(pacc, "purchase");
+    else addCustomerSide(pacc, "purchase", true);
+    if (sacc === companyUid) addCompanySide(sacc, "sale");
+    else addCustomerSide(sacc, "sale", true);
+  }
+  return entries;
+}
+
 export async function createExchange(rows: ExchangeInput[]): Promise<number> {
   const sess = getSession();
   const company = await getCompany();
@@ -860,23 +947,8 @@ export async function createExchange(rows: ExchangeInput[]): Promise<number> {
       const profitLoss = Math.abs(rawProfit);
       const calculationInput = r.calculationInput
         || (hadSale && !hadPurchase ? "sale_amount" : "purchase_amount");
-      let pacc = r.exchangeType === "cash_exchange" ? company.uid : (r.purchaseAccount || "");
-      let sacc = r.exchangeType === "cash_exchange" ? company.uid : (r.saleAccount || "");
+      const { pacc, sacc } = normalizeExchangeAccounts(r, company.uid);
       if (!pacc || !sacc) throw new Error("حساب خرید و فروش را انتخاب کنید");
-      // در Mastersoft تبادلهٔ از حساب فقط یک حساب مشتری دارد؛ بر اساس نوعیت
-      // معامله، یک طرف غیرفعال و طرف دیگر حساب شرکت است. همان قاعده را اینجا
-      // نرمال می‌کنیم تا قید در حساب اشتباه یا دوباره درج نشود.
-      if (r.exchangeType === "account_exchange") {
-        const preferred = r.salePurchase === "sale" ? pacc : sacc;
-        const fallback = r.salePurchase === "sale" ? sacc : pacc;
-        const active = preferred !== company.uid ? preferred : fallback;
-        if (active && active !== company.uid) {
-          if (r.salePurchase === "sale") { pacc = active; sacc = company.uid; }
-          else { pacc = company.uid; sacc = active; }
-        } else {
-          pacc = company.uid; sacc = company.uid;
-        }
-      }
       const exUid = uid("EXC");
       await insertRow("exchange", {
         uid: exUid,
@@ -915,66 +987,10 @@ export async function createExchange(rows: ExchangeInput[]): Promise<number> {
         import_query: "no",
       });
 
-      const entries: StatementInput[] = [];
-      const pcName = cmap.get(pc)?.name || pc;
-      const scName = cmap.get(sc)?.name || sc;
-      const rateText = String(Number(rate.toFixed(4)));
-      const userNote = String(r.description || "").trim();
-      const note = (text: string) => userNote ? `${text} — ${userNote}` : text;
-      const base = {
-        date: r.date, moduleUid: exUid, moduleName: "Exchange",
-        link: `exchange/edit/${exUid}`,
-        sendCurrency: pc, sendAmount: pa, recCurrency: sc, recAmount: sa, rate,
-      };
-      // شرکت طرف مقابل مشتری است: ارز خریداری‌شده را می‌گیرد («جمع») و ارز
-      // فروخته‌شده را می‌دهد («بنام»). مشتری برعکس است: ارز خریداری‌شده را
-      // می‌دهد (بنام) و ارز فروخته‌شده را می‌گیرد (جمع). در تبادلهٔ
-      // مشتری‌به‌مشتری، طرف فروشنده همان نشان مشتری و طرف خریدار برعکس است.
-      // نرخ تبادله در تفصیل هر قید می‌آید.
-      const suffixOf = (side: string) => side === "same" ? "" : `_${side}`;
-      const addCompanySide = (account: string, side: string) => {
-        const suffix = suffixOf(side);
-        entries.push({
-          ...base, customer: account, currency: pc, credit: pa,
-          description: note(`رسیدگی خرید ${pcName} به ${scName} — نرخ ${rateText}`),
-          crossCheck: `exchange_company_purchase_credit${suffix}_${exUid}`,
-        });
-        entries.push({
-          ...base, customer: account, currency: sc, debit: sa,
-          description: note(`بردگی فروش ${scName} به ${pcName} — نرخ ${rateText}`),
-          crossCheck: `exchange_company_sale_debit${suffix}_${exUid}`,
-        });
-      };
-      const addCustomerSide = (account: string, side: string, seller: boolean) => {
-        const suffix = suffixOf(side);
-        const debitCurrency = seller ? pc : sc;
-        const creditCurrency = seller ? sc : pc;
-        const debitAmount = seller ? pa : sa;
-        const creditAmount = seller ? sa : pa;
-        entries.push({
-          ...base, customer: account, currency: debitCurrency, debit: debitAmount,
-          description: note(`${seller ? "بردگی خرید" : "بردگی فروش"} ${seller ? pcName + " به " + scName : scName + " به " + pcName} — نرخ ${rateText}`),
-          crossCheck: `exchange_customer_${seller ? "seller_debit" : "buyer_debit"}${suffix}_${exUid}`,
-        });
-        entries.push({
-          ...base, customer: account, currency: creditCurrency, credit: creditAmount,
-          description: note(`${seller ? "رسیدگی فروش" : "رسیدگی خرید"} ${seller ? scName + " به " + pcName : pcName + " به " + scName} — نرخ ${rateText}`),
-          crossCheck: `exchange_customer_${seller ? "seller_credit" : "buyer_credit"}${suffix}_${exUid}`,
-        });
-      };
-      if (pacc === sacc) {
-        if (pacc === company.uid) addCompanySide(pacc, "same");
-        else addCustomerSide(pacc, "same", true);
-      } else if (r.exchangeType === "client_to_client") {
-        // مشتری اول ارز خریداری‌شده را می‌دهد، مشتری دوم ارز فروخته‌شده را می‌دهد.
-        addCustomerSide(pacc, "purchase", true);
-        addCustomerSide(sacc, "sale", false);
-      } else {
-        if (pacc === company.uid) addCompanySide(pacc, "purchase");
-        else addCustomerSide(pacc, "purchase", true);
-        if (sacc === company.uid) addCompanySide(sacc, "sale");
-        else addCustomerSide(sacc, "sale", true);
-      }
+      const entries = exchangeStatementEntries({
+        uid: exUid, date: r.date, exchangeType: r.exchangeType,
+        pc, sc, pa, sa, rate, description: r.description || "",
+      }, pacc, sacc, cmap, company.uid);
       await postStatements(entries);
       count++;
     }
@@ -1003,19 +1019,28 @@ export interface TransactionInput {
 
 /** قیدهای استیتمنت انتقال؛ کمیشن برد به بدهی حساب مبدأ و کمیشن رسید به بستانکاری حساب مقصد اضافه می‌شود. */
 function transactionStatementEntries(row: any, company: { uid: string }): StatementInput[] {
-  const amount = toNum(row.transaction_amount);
-  const fromCommission = toNum(row.transaction_from_commission);
-  const toCommission = toNum(row.transaction_to_commission);
+  const rawDebit = toNum(row.transaction_debit_amount);
+  const rawCredit = toNum(row.transaction_credit_amount);
+  const amount = toNum(row.transaction_amount) || rawDebit || rawCredit;
+  // در برخی ردیف‌های قدیمی ستون کمیشن خالی است ولی مبلغ بنام/جمع شامل آن است.
+  let fromCommission = toNum(row.transaction_from_commission);
+  let toCommission = toNum(row.transaction_to_commission);
+  if (!fromCommission && rawDebit > amount) fromCommission = round2(rawDebit - amount);
+  if (!toCommission && rawCredit > amount) toCommission = round2(rawCredit - amount);
+  const from = row.transaction_from_account || row.transaction_debit_account || "";
+  const to = row.transaction_to_account || row.transaction_credit_account || "";
+  const currency = row.transaction_currency || row.transaction_debit_currency || row.transaction_credit_currency || "";
+  if (!amount && !fromCommission && !toCommission) return [];
   const base = row.description || "";
   const note = (text: string) => base ? `${base} — ${text}` : text;
   const entries: StatementInput[] = [{
-    date: row.transaction_date, customer: row.transaction_from_account, currency: row.transaction_currency,
+    date: row.transaction_date, customer: from, currency,
     debit: amount + fromCommission, moduleUid: row.uid,
     moduleName: "Transaction", link: `transactions/edit/${row.uid}`,
     description: fromCommission > 0 ? note(`شامل کمیشن برد ${round2(fromCommission)}`) : base,
     crossCheck: `transaction_from_debit_${row.uid}`,
   }, {
-    date: row.transaction_date, customer: row.transaction_to_account, currency: row.transaction_currency,
+    date: row.transaction_date, customer: to, currency,
     credit: amount + toCommission, moduleUid: row.uid,
     moduleName: "Transaction", link: `transactions/edit/${row.uid}`,
     description: toCommission > 0 ? note(`شامل کمیشن رسید ${round2(toCommission)}`) : base,
@@ -1023,7 +1048,7 @@ function transactionStatementEntries(row: any, company: { uid: string }): Statem
   }];
   if (fromCommission > 0) {
     entries.push({
-      date: row.transaction_date, customer: company.uid, currency: row.transaction_currency, credit: fromCommission,
+      date: row.transaction_date, customer: company.uid, currency, credit: fromCommission,
       moduleUid: row.uid, moduleName: "Transaction", isCommission: true, hide: true,
       description: note(`کمیشن برد ${round2(fromCommission)}`),
       link: `transactions/edit/${row.uid}`, crossCheck: `transaction_company_from_comm_${row.uid}`,
@@ -1031,7 +1056,7 @@ function transactionStatementEntries(row: any, company: { uid: string }): Statem
   }
   if (toCommission > 0) {
     entries.push({
-      date: row.transaction_date, customer: company.uid, currency: row.transaction_currency, debit: toCommission,
+      date: row.transaction_date, customer: company.uid, currency, debit: toCommission,
       moduleUid: row.uid, moduleName: "Transaction", isCommission: true, hide: true,
       description: note(`کمیشن رسید ${round2(toCommission)}`),
       link: `transactions/edit/${row.uid}`, crossCheck: `transaction_company_to_comm_${row.uid}`,
@@ -1154,6 +1179,118 @@ export async function approvePendingTransactions(uids?: string[]): Promise<numbe
   });
   await logActivity("Transaction", "Approve", "", `${count} انتقال تأیید شد`, sess || {});
   return count;
+}
+
+/**
+ * بازسازی قیدهای استیتمنت برای انتقالات و تبادله‌های موجود که در بکاپ
+ * Mastersoft جدول شان هست ولی سطر استیتمنت ندارند. فقط قیدهای گم‌شده
+ * درج می‌شوند؛ قیدهای موجود (حتی با نام‌گذاری قدیمی Mastersoft) دست‌نخورده
+ * می‌مانند. این کار در شروع برنامه یک‌بار و پس از هر بازیابی اجرا می‌شود.
+ */
+export async function ensureTradeStatements(force = false): Promise<number> {
+  const key = "trade_statements_v1";
+  if (!force && (await getMeta(key)) === "1") return 0;
+  const company = await getCompany();
+  const cmap = await currencyMap();
+  const customerRows = await all<any>(`SELECT uid, account FROM customers`);
+  const knownCustomer = new Set<string>(customerRows.map((r) => String(r.uid)));
+  knownCustomer.add(company.uid);
+  const byAccount = new Map<string, string>();
+  for (const c of customerRows) {
+    const account = String(c.account || "").trim();
+    if (account && !byAccount.has(account)) byAccount.set(account, String(c.uid));
+  }
+  const resolveCustomer = (v: any) => {
+    const raw = String(v || "").trim();
+    return knownCustomer.has(raw) ? raw : byAccount.get(raw) || raw;
+  };
+
+  // قیدهای مشتری در بکاپ Mastersoft گاهی hide=yes دارند و در استیتمنت دیده
+  // نمی‌شوند؛ فقط قیدهای انتقال/تبادلهٔ مشتری (نه کمیشن شرکت) آشکار می‌شوند.
+  const unhide = await run(
+    `UPDATE statement SET hide='no'
+     WHERE LOWER(COALESCE(module_name,'')) IN ('transaction','exchange')
+       AND COALESCE(hide,'no')='yes'
+       AND customer<>?
+       AND customer NOT IN (SELECT uid FROM customers WHERE COALESCE(built_in,'no')='yes')
+       AND (COALESCE(CAST(debit AS REAL),0)<>0 OR COALESCE(CAST(credit AS REAL),0)<>0)`,
+    [company.uid]
+  );
+  const repaired = Number(unhide.changes || 0);
+
+  const existing = await all<any>(
+    `SELECT module_uid, customer, currency, debit, credit, COALESCE(is_commission,'no') AS is_commission
+     FROM statement WHERE module_uid IS NOT NULL AND module_uid<>''`
+  );
+  const byModule = new Map<string, any[]>();
+  for (const row of existing) {
+    const k = String(row.module_uid);
+    const list = byModule.get(k);
+    if (list) list.push(row); else byModule.set(k, [row]);
+  }
+
+  const missing: StatementInput[] = [];
+  const queueIfMissing = (entry: StatementInput) => {
+    if (!entry.moduleUid || !entry.customer || !entry.currency) return;
+    if (!knownCustomer.has(String(entry.customer)) || !cmap.has(String(entry.currency))) return;
+    const list = byModule.get(entry.moduleUid) || [];
+    const has = list.some((s) => {
+      if (String(s.customer) !== String(entry.customer) || String(s.currency) !== String(entry.currency)) return false;
+      if (entry.isCommission) {
+        return String(s.is_commission) === "yes"
+          && (toNum(entry.debit) > 0 ? toNum(s.debit) > 0 : toNum(s.credit) > 0);
+      }
+      return String(s.is_commission) !== "yes";
+    });
+    if (has) return;
+    missing.push(entry);
+    list.push({
+      module_uid: entry.moduleUid, customer: entry.customer, currency: entry.currency,
+      debit: entry.debit ? 1 : 0, credit: entry.credit ? 1 : 0, is_commission: entry.isCommission ? "yes" : "no",
+    });
+    byModule.set(entry.moduleUid, list);
+  };
+
+  const txs = await all<any>(
+    `SELECT * FROM transactions WHERE LOWER(COALESCE(status,'pending'))<>'cancelled'`
+  );
+  for (const row of txs) {
+    const resolved = {
+      ...row,
+      transaction_from_account: resolveCustomer(row.transaction_from_account || row.transaction_debit_account),
+      transaction_to_account: resolveCustomer(row.transaction_to_account || row.transaction_credit_account),
+    };
+    for (const entry of transactionStatementEntries(resolved, company)) queueIfMissing(entry);
+  }
+
+  const exchanges = await all<any>(`SELECT * FROM exchange`);
+  for (const row of exchanges) {
+    const pc = String(row.purchase_currency || "");
+    const sc = String(row.sale_currency || "");
+    const pa = toNum(row.purchase_amount);
+    const sa = toNum(row.sale_amount);
+    if (!pc || !sc || !pa || !sa) continue;
+    const { pacc, sacc } = normalizeExchangeAccounts({
+      exchangeType: String(row.exchange_type || "cash_exchange"),
+      salePurchase: row.sale_purchase_ex,
+      purchaseAccount: resolveCustomer(row.purchase_account),
+      saleAccount: resolveCustomer(row.sale_account),
+    }, company.uid);
+    const entries = exchangeStatementEntries({
+      uid: String(row.uid), date: String(row.exchange_date || ""), exchangeType: String(row.exchange_type || "cash_exchange"),
+      pc, sc, pa, sa, rate: toNum(row.rate), description: row.description,
+    }, pacc, sacc, cmap, company.uid);
+    for (const entry of entries) queueIfMissing(entry);
+  }
+
+  if (missing.length) {
+    await transaction(async () => { await postStatements(missing); });
+  }
+  await setMeta(key, "1");
+  if (missing.length || repaired) {
+    await logActivity("System", "Repair", "", `${missing.length + repaired} قید استیتمنت انتقال/تبادله بازسازی/آشکار شد`, getSession() || {});
+  }
+  return missing.length + repaired;
 }
 
 /* ------------------------------------------------------------------ */

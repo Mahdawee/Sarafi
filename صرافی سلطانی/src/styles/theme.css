@@ -2002,6 +2002,18 @@ table.tbl.tbl-hawala tbody tr.row-selected > td { box-shadow: inset 0 1px 0 var(
 table.tbl.tbl-hawala tbody tr.row-selected > td:first-child { box-shadow: inset 3px 0 0 var(--accent), inset 0 1px 0 var(--accent), inset 0 -1px 0 var(--accent); }
 .rec-pick-cell { width: 84px; white-space: nowrap; vertical-align: middle; }
 .rec-pick-wrap { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-width: 62px; }
+.rec-pick-control { position: relative; display: inline-grid; place-items: center; width: 22px; height: 22px; flex: 0 0 22px; }
+.rec-pick-mark {
+  position: absolute; inset: 0; display: grid; place-items: center;
+  color: #fff; pointer-events: none; opacity: 0; transform: scale(.55);
+  transition: opacity .12s, transform .12s;
+}
+.rec-pick-mark svg { display: block; filter: drop-shadow(0 1px 1px rgb(0 0 0 / .25)); }
+.rec-pick:checked + .rec-pick-mark,
+.rec-pick:indeterminate + .rec-pick-mark { opacity: 1; transform: scale(1); }
+.rec-pick:indeterminate + .rec-pick-mark svg { display: none; }
+.rec-pick:indeterminate + .rec-pick-mark::after { content: ""; width: 10px; height: 2.4px; border-radius: 2px; background: #fff; }
+.rec-pick-gap { display: inline-block; width: 22px; height: 22px; flex: 0 0 22px; }
 input.rec-pick[type="checkbox"] {
   appearance: none; -webkit-appearance: none;
   width: 22px; height: 22px; min-width: 22px; margin: 0; padding: 0;
@@ -2031,7 +2043,7 @@ input.rec-pick[type="checkbox"] {
 .rec-pick:focus-visible { outline: 0; box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 25%, transparent); }
 .rec-pick:disabled { opacity: .3; cursor: default; box-shadow: none; }
 .rec-pick-index {
-  display: inline-grid; place-items: center; min-width: 24px; height: 22px; padding: 0 5px;
+  display: inline-grid; place-items: center; width: 36px; min-width: 36px; height: 22px; padding: 0 5px;
   border: 1px solid var(--line-2); border-radius: 7px; background: var(--paper-2);
   color: var(--muted); font-size: 10px; font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums;
 }

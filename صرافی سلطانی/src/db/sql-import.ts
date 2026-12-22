@@ -8,7 +8,7 @@
  */
 import { acquireTxLock, db, normalizeImportedDates, normalizeStatementVisibility, run, tableColumns, type SqlValue } from "./database";
 import { TABLES } from "./schema.generated";
-import { ensureOpeningBalanceStatements } from "./accounting";
+import { clearCompanyCache, clearCurrencyCache, clearCustomerNameCache, ensureOpeningBalanceStatements, ensureTradeStatements } from "./accounting";
 
 export interface ImportProgress {
   phase: "parse" | "schema" | "data" | "finalize";
@@ -541,8 +541,14 @@ export async function importSqlDump(
   // بازیابی، همین قیدها باید در استیتمنت مشتری دیده شوند.
   await normalizeStatementVisibility();
   await normalizeImportedDates();
+  // کش‌های حساب شرکت/ارز مربوط به پایگاه‌دادهٔ قبلی‌اند؛ پیش از بازسازی قیدها
+  // پاک می‌شوند تا قیدهای تازه به حساب/ارز درست بکاپ واردشده وصل شوند.
+  clearCompanyCache();
+  clearCurrencyCache();
+  clearCustomerNameCache();
   // مانده‌های افتتاحیه‌ای که در بکاپ جدول دارند ولی قید استیتمنت نداشتند.
   try { await ensureOpeningBalanceStatements(true); } catch (e) { console.warn("opening balance repair", e); }
+  try { await ensureTradeStatements(true); } catch (e) { console.warn("trade statements repair", e); }
   } catch (e) {
     try { await db().rollback(); } catch { /* noop */ }
     try { await db().persist(); } catch { /* noop */ }
@@ -821,7 +827,11 @@ export async function importSqlStream(
     releaseTx();
     await normalizeStatementVisibility();
     await normalizeImportedDates();
+    clearCompanyCache();
+    clearCurrencyCache();
+    clearCustomerNameCache();
     try { await ensureOpeningBalanceStatements(true); } catch (e) { console.warn("opening balance repair", e); }
+    try { await ensureTradeStatements(true); } catch (e) { console.warn("trade statements repair", e); }
   } catch (e) {
     try { await db().rollback(); } catch { /* noop */ }
     try { await db().persist(); } catch { /* noop */ }

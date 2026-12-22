@@ -8,7 +8,7 @@ import { importSqlDump } from "../src/db/sql-import";
 import { hawalaList } from "../src/db/queries";
 import {
   createExchange, createReceivedHawala, createSentHawala, createTransactions, createExpense,
-  approvePendingTransactions,
+  approvePendingTransactions, ensureTradeStatements,
   currencies, deleteByUid, getCompany, passReceivedHawala, cancelReceivedHawala, cancelSentHawala, setTransactionStatus,
 } from "../src/db/accounting";
 
@@ -295,6 +295,56 @@ describe("عملیات تجاری", () => {
     const debitRow = st.find((r) => String(r.customer) === accounts[3].uid);
     expect(debitRow).toBeTruthy();
     expect(Number(debitRow.debit)).toBe(7200);
+  });
+
+  it("قیدهای گم‌شدهٔ استیتمنت انتقال و تبادله بازسازی می‌شوند و تکراری نمی‌شوند", async () => {
+    const n = await createTransactions([{
+      date: "2024-05-15", currency: afn, amount: 200000,
+      fromAccount: accounts[0].uid, toAccount: accounts[1].uid,
+      fromCommission: 1000, toCommission: 2000,
+      description: "آزمون بازسازی قید انتقال", status: "pending",
+    }]);
+    expect(n).toBe(1);
+    const tx = await first<any>(`SELECT * FROM transactions WHERE description='آزمون بازسازی قید انتقال'`);
+    await run(`DELETE FROM statement WHERE module_uid=?`, [tx.uid]);
+    expect(Number(await scalar(`SELECT COUNT(*) FROM statement WHERE module_uid=?`, [tx.uid]))).toBe(0);
+
+    const exN = await createExchange([{
+      date: "2024-05-15", exchangeType: "client_to_client",
+      purchaseCurrency: usd, saleCurrency: afn, rate: 64,
+      purchaseAmount: 1000, saleAmount: 64000,
+      purchaseAccount: accounts[1].uid, saleAccount: accounts[2].uid,
+      description: "آزمون بازسازی قید تبادله",
+    }]);
+    expect(exN).toBe(1);
+    const ex = await first<any>(`SELECT * FROM exchange WHERE description='آزمون بازسازی قید تبادله'`);
+    await run(`DELETE FROM statement WHERE module_uid=?`, [ex.uid]);
+    expect(Number(await scalar(`SELECT COUNT(*) FROM statement WHERE module_uid=?`, [ex.uid]))).toBe(0);
+
+    const restored = await ensureTradeStatements(true);
+    expect(restored).toBeGreaterThanOrEqual(8);
+    // انتقال: بنام + جمع + دو کمیشن شرکت
+    expect(Number(await scalar(`SELECT COUNT(*) FROM statement WHERE module_uid=?`, [tx.uid]))).toBe(4);
+    // تبادلهٔ مشتری‌به‌مشتری: چهار قید (دو ارز برای هر طرف)
+    expect(Number(await scalar(`SELECT COUNT(*) FROM statement WHERE module_uid=?`, [ex.uid]))).toBe(4);
+    const txFrom = await first<any>(`SELECT * FROM statement WHERE module_uid=? AND customer=? AND debit>0`, [tx.uid, accounts[0].uid]);
+    expect(Number(txFrom.debit)).toBe(201000);
+    const exCustomer = await first<any>(`SELECT * FROM statement WHERE module_uid=? AND customer=? AND currency=?`, [ex.uid, accounts[1].uid, usd]);
+    expect(Number(exCustomer.debit)).toBe(1000);
+
+    // قید مشتری که در بکاپ hide=yes مانده باشد، باید آشکار شود (کمیشن شرکت نه)
+    await run(`UPDATE statement SET hide='yes' WHERE module_uid=? AND customer IN (?,?)`,
+      [tx.uid, accounts[0].uid, accounts[1].uid]);
+    expect(Number(await scalar(`SELECT COUNT(*) FROM statement WHERE module_uid=? AND hide='yes' AND customer IN (?,?)`,
+      [tx.uid, accounts[0].uid, accounts[1].uid]))).toBe(2);
+    expect(await ensureTradeStatements(true)).toBeGreaterThanOrEqual(2);
+    expect(Number(await scalar(`SELECT COUNT(*) FROM statement WHERE module_uid=? AND hide='yes' AND customer IN (?,?)`,
+      [tx.uid, accounts[0].uid, accounts[1].uid]))).toBe(0);
+
+    // اجرای دوباره نباید هیچ قید تکراری بسازد
+    const before = Number(await scalar(`SELECT COUNT(*) FROM statement`));
+    expect(await ensureTradeStatements(true)).toBe(0);
+    expect(Number(await scalar(`SELECT COUNT(*) FROM statement`))).toBe(before);
   });
 
   it("تأیید بدون آرگومان همهٔ انتقالات در انتظار پایگاه داده را تأیید می‌کند", async () => {
