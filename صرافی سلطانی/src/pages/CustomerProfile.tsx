@@ -110,6 +110,10 @@ export default function CustomerProfile() {
   }, [id, currency, module, from, to, kw, direction, revision]);
 
   // مانده پیش از «از تاریخ» تا ستون مانده حساب در بازه‌های فیلترشده هم درست باشد.
+  // قرارداد این صفحه مانند Mastersoft: credit (جمع) − debit (بنام) یعنی ماندهٔ
+  // مالی مشتری نزد صرافی؛ منفی = مشتری مقروض. ستون‌های «جمع» و «بنام» هم همین
+  // جهت را نشان می‌دهند. (queries.ts عمداً «net» را به معنای قرض مشتری برمی‌گرداند
+  // و برای همین در داشبورد و پاپ‌آپ بیلانس با -net نمایش داده می‌شود.)
   const { data: priorBalance } = useAsync(async () => {
     if (!from) return 0;
     const where = ["customer=?", "statement_date < ?", "COALESCE(hide,'no')<>'yes'"];

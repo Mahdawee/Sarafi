@@ -91,6 +91,16 @@ it("همهٔ صفحات بدون خطا باز می‌شوند", async () => {
   expect(profile).not.toContain("undefined");
 }, 60000);
 
+it("دکمهٔ تأیید گروهی انتقالات در لیست و تنظیمات حسابداری دیده می‌شود", async () => {
+  await go("#/transactions");
+  expect(document.body.textContent || "").toContain("تأیید انتقالات");
+  await go("#/settings?tab=accounting");
+  const txt = document.body.textContent || "";
+  expect(txt).toContain("تأیید تمام انتقالات پایگاه داده");
+  expect(txt).toContain("در انتظار تأیید");
+  expect(txt).not.toContain("undefined");
+});
+
 it("ردیف‌های حواله رنگ وضعیت و نوار اجرای گروهی دارند", async () => {
   await go("#/received");
   expect(container.querySelector(".bulk-pass-bar")).toBeTruthy();

@@ -5775,5 +5775,45 @@
 "انتخاب سریع طرح ظاهری": {
 "en": "Quick appearance switch",
 "ps": "د ښکارېدنې چټکه ټاکنه"
+},
+"انتقال در انتظار در کل پایگاه داده تأیید شود؟ قیدهای استیتمنت موجود دست‌نخورده می‌مانند و اگر قیدی برای انتقالی موجود نباشد، همان لحظه درج می‌شود.": {
+"en": "Approve all pending transactions in the database? Existing statement entries stay intact; a missing entry is posted immediately.",
+"ps": "په ټول ډیټابیس کې ټولې په تمه انتقالات ومنئ؟ شته بیان قیدونه نه بدلیږي؛ که قید نه وي، سمدلاسه ثبت شي."
+},
+"انتقال در انتظار در کل پایگاه داده تأیید شود؟ این عملیات قیدهای استیتمنت را حذف یا تکرار نمی‌کند و فقط وضعیت کاری انتقالات را به «تأییدشده» تغییر می‌دهد.": {
+"en": "Approve all pending transactions in the database? This does not delete or duplicate statement entries; it only changes their work status to approved.",
+"ps": "په ټول ډیټابیس کې ټولې په تمه انتقالات ومنئ؟ دا د بیان قیدونه نه حذفوي او نه تکراروي؛ یوازې کاري حالت یې «تایید شوی» ته بدلوي."
+},
+"انتقالی در انتظار نبود": {
+"en": "No pending transactions",
+"ps": "په تمه کې انتقال نه دی"
+},
+"با تأیید گروهی، وضعیت همهٔ انتقالات در انتظار «تأییدشده» می‌شود. قیدهای استیتمنت مشتریان (شامل اصل انتقال و کمیشن برد/رسید) حفظ می‌شوند و برای انتقالی که قید ندارد، همان قید استاندارد یک‌بار درج می‌گردد.": {
+"en": "Bulk approval sets all pending transactions to approved. Customer statement entries (principal and from/to commission) are preserved; a missing entry is posted once.",
+"ps": "د ډله ایز تایید سره، ټولې په تمه انتقالات «تایید شوي» کیږي. د مراجعینو بیان قیدونه (اصل او د بنام/جمع کمیشن) ساتل کیږي؛ د هغه انتقال لپاره چې قید نه لري، معیاري قید یو ځل ثبت شي."
+},
+"تأیید انتقالات": {
+"en": "Approve transactions",
+"ps": "انتقالات تایید کړئ"
+},
+"تأیید تمام انتقالات": {
+"en": "Approve all transactions",
+"ps": "ټول انتقالات تایید کړئ"
+},
+"تأیید تمام انتقالات پایگاه داده": {
+"en": "Approve all database transactions",
+"ps": "د ډیټابیس ټول انتقالات تایید کړئ"
+},
+"تأیید همهٔ انتقالات در انتظار": {
+"en": "Approve all pending transactions",
+"ps": "ټولې په تمه انتقالات تایید کړئ"
+},
+"تأیید گروهی انتقالات در انتظار، برای سرعت کار روزانه": {
+"en": "Bulk approval of pending transactions for faster daily work",
+"ps": "د ورځني کار د چټکتیا لپاره د په تمه انتقالاتو ډله ایز تایید"
+},
+"در انتظار تأیید": {
+"en": "Pending approval",
+"ps": "د تایید په تمه"
 }
 }

@@ -3,11 +3,12 @@ import { beforeAll, describe, expect, it } from "vitest";
 import initSqlJs from "sql.js";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { all, first, installAdapter, scalar, setMeta, type RunResult, type SqlAdapter, type SqlValue } from "../src/db/database";
+import { all, first, installAdapter, run, scalar, setMeta, type RunResult, type SqlAdapter, type SqlValue } from "../src/db/database";
 import { importSqlDump } from "../src/db/sql-import";
 import { hawalaList } from "../src/db/queries";
 import {
   createExchange, createReceivedHawala, createSentHawala, createTransactions, createExpense,
+  approvePendingTransactions,
   currencies, deleteByUid, getCompany, passReceivedHawala, cancelReceivedHawala, cancelSentHawala, setTransactionStatus,
 } from "../src/db/accounting";
 
@@ -114,8 +115,93 @@ describe("عملیات تجاری", () => {
     expect(Number(ex.purchase_amount)).toBe(100);
     const st = await all<any>(`SELECT * FROM statement WHERE module_uid=?`, [ex.uid]);
     expect(st.length).toBe(2);
+    // شرکت ارز خریداری‌شده را «جمع» و ارز فروخته‌شده را «بنام» می‌کند (مانند Mastersoft)
+    const usdRow = st.find((r) => String(r.currency) === usd)!;
+    const afnRow = st.find((r) => String(r.currency) === afn)!;
+    expect(Number(usdRow.credit)).toBe(100);
+    expect(Number(usdRow.debit)).toBe(0);
+    expect(Number(afnRow.debit)).toBe(7250);
+    expect(Number(afnRow.credit)).toBe(0);
+    expect(Number(usdRow.rate)).toBe(72.5);
+    expect(String(usdRow.description)).toContain("نرخ 72.5");
     const net = st.reduce((s, r) => s + Number(r.debit) - Number(r.credit), 0);
     expect(Math.abs(net)).toBeLessThan(10000);
+  });
+
+  it("تبادلهٔ از حساب، فقط حساب فعال مشتری را با طرف شرکت قید می‌کند", async () => {
+    const company = await getCompany();
+    const n = await createExchange([{
+      date: "2026-12-20", exchangeType: "account_exchange", salePurchase: "purchase",
+      purchaseCurrency: usd, saleCurrency: afn, rate: 70,
+      purchaseAmount: 10, saleAmount: 700,
+      purchaseAccount: accounts[0].uid, saleAccount: accounts[1].uid,
+      description: "آزمون تبادله از حساب",
+    }]);
+    expect(n).toBe(1);
+    const ex = await first<any>(`SELECT * FROM exchange WHERE description='آزمون تبادله از حساب'`);
+    // در حالت خرید، حساب فروش فعال است و حساب خرید همان حساب شرکت می‌شود.
+    expect(ex.purchase_account).toBe(company.uid);
+    expect(ex.sale_account).toBe(accounts[1].uid);
+    const st = await all<any>(`SELECT * FROM statement WHERE module_uid=?`, [ex.uid]);
+    expect(st.length).toBe(4);
+    const companyUsd = st.find((r) => r.customer === company.uid && String(r.currency) === usd)!;
+    const companyAfn = st.find((r) => r.customer === company.uid && String(r.currency) === afn)!;
+    const customerUsd = st.find((r) => r.customer === accounts[1].uid && String(r.currency) === usd)!;
+    const customerAfn = st.find((r) => r.customer === accounts[1].uid && String(r.currency) === afn)!;
+    expect(Number(companyUsd.credit)).toBe(10);
+    expect(Number(companyAfn.debit)).toBe(700);
+    expect(Number(customerUsd.debit)).toBe(10);
+    expect(Number(customerAfn.credit)).toBe(700);
+    expect(String(customerUsd.description)).toContain("نرخ 70");
+
+    // در حالت فروش، حساب خرید فعال است و حساب فروش همان حساب شرکت می‌شود.
+    const n2 = await createExchange([{
+      date: "2026-12-20", exchangeType: "account_exchange", salePurchase: "sale",
+      purchaseCurrency: usd, saleCurrency: afn, rate: 70,
+      purchaseAmount: 10, saleAmount: 700,
+      purchaseAccount: accounts[0].uid, saleAccount: accounts[1].uid,
+      description: "آزمون تبادله از حساب فروش",
+    }]);
+    expect(n2).toBe(1);
+    const ex2 = await first<any>(`SELECT * FROM exchange WHERE description='آزمون تبادله از حساب فروش'`);
+    expect(ex2.purchase_account).toBe(accounts[0].uid);
+    expect(ex2.sale_account).toBe(company.uid);
+    const st2 = await all<any>(`SELECT * FROM statement WHERE module_uid=?`, [ex2.uid]);
+    expect(st2.length).toBe(4);
+    const cust2Usd = st2.find((r) => r.customer === accounts[0].uid && String(r.currency) === usd)!;
+    const cust2Afn = st2.find((r) => r.customer === accounts[0].uid && String(r.currency) === afn)!;
+    expect(Number(cust2Usd.debit)).toBe(10);
+    expect(Number(cust2Afn.credit)).toBe(700);
+  });
+
+  it("تبادله با حساب دو مشتری، هر ارز را در جمع/بنام درست طرفین قید می‌کند", async () => {
+    const n = await createExchange([{
+      date: "2026-12-20", exchangeType: "client_to_client",
+      purchaseCurrency: usd, saleCurrency: afn, rate: 70,
+      purchaseAmount: 10, saleAmount: 700,
+      purchaseAccount: accounts[0].uid, saleAccount: accounts[1].uid,
+      description: "آزمون تبادله حساب به حساب",
+    }]);
+    expect(n).toBe(1);
+    const ex = await first<any>(`SELECT * FROM exchange WHERE description='آزمون تبادله حساب به حساب'`);
+    const st = await all<any>(`SELECT * FROM statement WHERE module_uid=?`, [ex.uid]);
+    expect(st.length).toBe(4);
+    const pUsd = st.find((r) => r.customer === accounts[0].uid && String(r.currency) === usd)!;
+    const pAfn = st.find((r) => r.customer === accounts[0].uid && String(r.currency) === afn)!;
+    const sUsd = st.find((r) => r.customer === accounts[1].uid && String(r.currency) === usd)!;
+    const sAfn = st.find((r) => r.customer === accounts[1].uid && String(r.currency) === afn)!;
+    // خریدار دالر: دالر می‌گیرد (جمع) و افغانی می‌دهد (بنام)
+    expect(Number(pUsd.debit)).toBe(10);
+    expect(Number(pUsd.credit)).toBe(0);
+    expect(Number(pAfn.credit)).toBe(700);
+    expect(Number(pAfn.debit)).toBe(0);
+    // خریدار دوم: افغانی می‌دهد (بنام) و دالر می‌گیرد (جمع)
+    expect(Number(sUsd.credit)).toBe(10);
+    expect(Number(sUsd.debit)).toBe(0);
+    expect(Number(sAfn.debit)).toBe(700);
+    expect(Number(sAfn.credit)).toBe(0);
+    expect(Number(pUsd.rate)).toBe(70);
+    expect(String(sAfn.description)).toContain("نرخ 70");
   });
 
   it("انتقال بین دو حساب انجام و حذف می‌شود", async () => {
@@ -137,6 +223,44 @@ describe("عملیات تجاری", () => {
     expect(Number(await scalar(`SELECT COUNT(*) FROM statement WHERE module_uid=?`, [tx.uid]))).toBe(before);
     await deleteByUid("Transaction", tx.uid);
     expect(Number(await scalar(`SELECT COUNT(*) FROM statement WHERE module_uid=?`, [tx.uid]))).toBe(0);
+  });
+
+  it("تأیید گروهی انتقالات قیدها را تکرار نمی‌کند و قید گم‌شده را بازمی‌سازد", async () => {
+    const n = await createTransactions([
+      { date, currency: usd, amount: 100, fromAccount: accounts[0].uid, toAccount: accounts[1].uid,
+        fromCommission: 5, toCommission: 2, description: "تأیید گروهی الف", status: "pending" },
+      { date, currency: usd, amount: 50, fromAccount: accounts[1].uid, toAccount: accounts[2].uid,
+        description: "تأیید گروهی ب", status: "pending" },
+    ]);
+    expect(n).toBe(2);
+    const txs = await all<any>(`SELECT * FROM transactions WHERE description IN ('تأیید گروهی الف','تأیید گروهی ب') ORDER BY id`);
+    expect(txs.length).toBe(2);
+    const before = new Map<string, number>();
+    for (const t of txs) before.set(t.uid, Number(await scalar(`SELECT COUNT(*) FROM statement WHERE module_uid=?`, [t.uid])));
+    expect(before.get(txs[0].uid)).toBe(4); // بنام + جمع + دو کمیشن شرکت
+    expect(before.get(txs[1].uid)).toBe(2);
+
+    expect(await approvePendingTransactions(txs.map((t) => t.uid))).toBe(2);
+    const approved = await all<any>(`SELECT uid, status FROM transactions WHERE uid IN (?,?)`, txs.map((t) => t.uid));
+    expect(approved.every((t) => t.status === "approved")).toBe(true);
+    for (const t of txs) {
+      expect(Number(await scalar(`SELECT COUNT(*) FROM statement WHERE module_uid=?`, [t.uid]))).toBe(before.get(t.uid));
+    }
+    const dup = await first<any>(`SELECT COUNT(*) AS n, COUNT(DISTINCT cross_check_id) AS d FROM statement WHERE module_uid=?`, [txs[0].uid]);
+    expect(Number(dup.n)).toBe(Number(dup.d));
+    expect(String((await first<any>(`SELECT description FROM statement WHERE module_uid=? AND customer=? AND debit>0`, [txs[0].uid, accounts[0].uid])).description))
+      .toContain("شامل کمیشن برد 5");
+
+    // فراخوانی دوم روی همان‌ها نباید چیزی تغییر دهد یا قید تکراری بسازد
+    expect(await approvePendingTransactions(txs.map((t) => t.uid))).toBe(0);
+
+    // اگر قید یک انتقال (مثلاً از دادهٔ قدیمی) گم شده باشد، تأیید آن را بازمی‌سازد
+    const repair = await first<any>(`SELECT * FROM transactions WHERE uid=?`, [txs[0].uid]);
+    await run(`DELETE FROM statement WHERE module_uid=?`, [repair.uid]);
+    await run(`UPDATE transactions SET status='pending' WHERE id=?`, [repair.id]);
+    expect(await approvePendingTransactions([repair.uid])).toBe(1);
+    expect(Number(await scalar(`SELECT COUNT(*) FROM statement WHERE module_uid=?`, [repair.uid]))).toBe(4);
+    expect(String((await first<any>(`SELECT status FROM transactions WHERE uid=?`, [repair.uid])).status)).toBe("approved");
   });
 
   it("گزارش روزانه مفاد و ضرر تبادله علامت درست دارد", async () => {
@@ -171,5 +295,13 @@ describe("عملیات تجاری", () => {
     const debitRow = st.find((r) => String(r.customer) === accounts[3].uid);
     expect(debitRow).toBeTruthy();
     expect(Number(debitRow.debit)).toBe(7200);
+  });
+
+  it("تأیید بدون آرگومان همهٔ انتقالات در انتظار پایگاه داده را تأیید می‌کند", async () => {
+    const pendingBefore = Number(await scalar(`SELECT COUNT(*) FROM transactions WHERE LOWER(COALESCE(status,'pending'))='pending'`));
+    expect(pendingBefore).toBeGreaterThan(0); // first.sql دو انتقال در انتظار دارد
+    const approved = await approvePendingTransactions();
+    expect(approved).toBe(pendingBefore);
+    expect(Number(await scalar(`SELECT COUNT(*) FROM transactions WHERE LOWER(COALESCE(status,'pending'))='pending'`))).toBe(0);
   });
 });

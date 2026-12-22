@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import {
-  AlertTriangle, Check, CheckCircle2, Contrast, Database, FileJson,
+  AlertTriangle, Check, CheckCheck, CheckCircle2, Contrast, Database, FileJson,
   HardDriveDownload, Info, Loader2, LogOut, Moon, Palette, RefreshCw,
   RotateCcw, SlidersHorizontal, Sparkles, Sun, Upload, Wallet,
 } from "lucide-react";
@@ -14,7 +14,8 @@ import {
 import { importSqlFile, type ImportProgress, type ImportResult } from "../db/sql-import";
 import { databaseStats, exportJsonBackup, exportSqlBackup } from "../db/export";
 import { ensureDefaultAdmin } from "../db/auth";
-import { CustomerPicker, DatePicker, Logo, Notice, PageHead, SearchSelect, useToast } from "../components/ui";
+import { approvePendingTransactions } from "../db/accounting";
+import { Confirm, CustomerPicker, DatePicker, Logo, Notice, PageHead, SearchSelect, useToast } from "../components/ui";
 import { fmt } from "../lib/format";
 import { clearSession, isAdmin } from "../state/session";
 import { TABLES } from "../db/schema.generated";
@@ -329,11 +330,15 @@ function AppearanceTab() {
 /* حسابداری                                                             */
 /* ------------------------------------------------------------------ */
 function AccountingTab() {
-  const { currencies, company, branchName } = useApp();
+  const { currencies, company, branchName, revision, refresh } = useApp();
   const toast = useToast();
   const [prefs, setPrefs] = useState<Prefs>(getPrefs());
   const [account, setAccount] = useState("");
   const [saving, setSaving] = useState(false);
+  const [approveOpen, setApproveOpen] = useState(false);
+  const { data: pendingTransactions, reload: reloadPendingTransactions } = useAsync(async () => {
+    return Number(await scalar<number>(`SELECT COUNT(*) FROM transactions WHERE LOWER(COALESCE(status,'pending'))='pending'`) ?? 0);
+  }, [revision]);
   const { data: customers } = useAsync(async () => {
     const [rows, saved] = await Promise.all([
       (await import("../db/database")).all<any>(
@@ -359,7 +364,17 @@ function AccountingTab() {
     finally { setSaving(false); }
   }
 
+  async function approveAllTransactions() {
+    try {
+      const n = await approvePendingTransactions();
+      toast.push(n ? `${n} انتقال تأیید شد` : "انتقالی در انتظار نبود");
+      reloadPendingTransactions();
+      refresh();
+    } catch (e: any) { toast.push(String(e?.message || e), "error"); }
+  }
+
   return (
+    <>
     <div className="grid grid-2">
       <div className="card">
         <div className="card-head"><div><h3>ارز پیش‌فرض فرم‌ها</h3><div className="sub">برای حواله، ژورنال، تبادله و انتقالات</div></div></div>
@@ -394,7 +409,32 @@ function AccountingTab() {
           <Notice kind="info">مصرف‌های جدید به‌صورت خودکار از این حساب پرداخت می‌شوند. اگر خالی باشد، اولین حساب از نوع مصرف استفاده می‌شود.</Notice>
         </div>
       </div>
+
+      <div className="card" style={{ gridColumn: "1 / -1" }}>
+        <div className="card-head"><div><h3>انتقالات</h3><div className="sub">تأیید گروهی انتقالات در انتظار، برای سرعت کار روزانه</div></div></div>
+        <div className="card-body">
+          <div className="kv">
+            <dt>در انتظار تأیید</dt><dd>{fmt(pendingTransactions || 0)} انتقال</dd>
+          </div>
+          <Notice kind="info">
+            با تأیید گروهی، وضعیت همهٔ انتقالات در انتظار «تأییدشده» می‌شود. قیدهای استیتمنت مشتریان
+            (شامل اصل انتقال و کمیشن برد/رسید) حفظ می‌شوند و برای انتقالی که قید ندارد، همان قید استاندارد یک‌بار درج می‌گردد.
+          </Notice>
+          <div className="card-actions">
+            <button className="btn btn-primary" disabled={!pendingTransactions} onClick={() => setApproveOpen(true)}>
+              <CheckCheck size={15} /> تأیید تمام انتقالات پایگاه داده{pendingTransactions ? ` (${fmt(pendingTransactions)})` : ""}
+            </button>
+          </div>
+        </div>
+      </div>
     </div>
+    <Confirm open={approveOpen} onClose={() => setApproveOpen(false)} onConfirm={approveAllTransactions}
+      title="تأیید تمام انتقالات" danger={false} confirmText="تأیید همه"
+      text={<>
+        {fmt(pendingTransactions || 0)} انتقال در انتظار در کل پایگاه داده تأیید شود؟
+        این عملیات قیدهای استیتمنت را حذف یا تکرار نمی‌کند و فقط وضعیت کاری انتقالات را به «تأییدشده» تغییر می‌دهد.
+      </>} />
+    </>
   );
 }
 

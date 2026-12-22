@@ -176,6 +176,7 @@ export const INDEXES: string[] = [
   `CREATE INDEX IF NOT EXISTS idx_tx_from ON transactions(transaction_from_account)`,
   `CREATE INDEX IF NOT EXISTS idx_tx_to ON transactions(transaction_to_account)`,
   `CREATE INDEX IF NOT EXISTS idx_tx_date ON transactions(transaction_date)`,
+  `CREATE INDEX IF NOT EXISTS idx_tx_status ON transactions(status)`,
   `CREATE INDEX IF NOT EXISTS idx_expenses_date ON expenses(expense_date)`,
   `CREATE INDEX IF NOT EXISTS idx_cheques_account ON cheques(cheque_account)`,
   `CREATE INDEX IF NOT EXISTS idx_capital_date ON capital(event_date)`,

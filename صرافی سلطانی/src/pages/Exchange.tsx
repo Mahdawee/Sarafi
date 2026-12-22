@@ -243,6 +243,12 @@ function ExchangeModal({ open, onClose, currencies, customers, company, onSaved 
   }, [f]);
 
   const nameOf = (uid: string) => customerNames.get(uid) || company.name;
+  // مطابق Mastersoft: در تبادلهٔ از حساب، فقط یک طرف (خرید یا فروش) حساب مشتری
+  // است و طرف دیگر حساب شرکت؛ در تبادلهٔ نقدی هر دو طرف شرکت هستند.
+  const purchaseLocked = f.exchangeType === "cash_exchange"
+    || (f.exchangeType === "account_exchange" && f.salePurchase === "purchase");
+  const saleLocked = f.exchangeType === "cash_exchange"
+    || (f.exchangeType === "account_exchange" && f.salePurchase === "sale");
 
   async function submit() {
     setBusy(true);
@@ -300,6 +306,10 @@ function ExchangeModal({ open, onClose, currencies, customers, company, onSaved 
             <select className="select" value={f.exchangeType} onChange={(e) => {
               const t = e.target.value; set("exchangeType", t);
               if (t === "cash_exchange") { set("purchaseAccount", company.uid); set("saleAccount", company.uid); }
+              else if (t === "account_exchange") {
+                if (f.salePurchase === "purchase") set("purchaseAccount", company.uid);
+                else set("saleAccount", company.uid);
+              }
             }}>
               <option value="account_exchange">تبادله ازحساب</option>
               <option value="cash_exchange">نقده</option>
@@ -307,7 +317,14 @@ function ExchangeModal({ open, onClose, currencies, customers, company, onSaved 
             </select>
           </Field>
           <Field label="نوعیت معامله">
-            <select className="select" value={f.salePurchase} onChange={(e) => set("salePurchase", e.target.value)}>
+            <select className="select" value={f.salePurchase} onChange={(e) => {
+              const v = e.target.value;
+              set("salePurchase", v);
+              if (f.exchangeType === "account_exchange") {
+                if (v === "purchase") set("purchaseAccount", company.uid);
+                else set("saleAccount", company.uid);
+              }
+            }}>
               <option value="purchase">خرید</option><option value="sale">فروش</option>
             </select>
           </Field>
@@ -340,14 +357,14 @@ function ExchangeModal({ open, onClose, currencies, customers, company, onSaved 
 
         <div className="entry-grid entry-grid-3" style={{ marginTop: 8 }}>
           <Field label="خرید حساب">
-            {f.exchangeType === "cash_exchange"
+            {purchaseLocked
               ? <input className="input" readOnly value={nameOf(company.uid)} />
               : <CustomerPicker customers={customers} value={f.purchaseAccount} onChange={(v) => set("purchaseAccount", v)} />}
           </Field>
           {/* سود/ضرر تبادلهٔ نقدی هم باید ثبت شود؛ قبلاً فیلد پنهان می‌شد و مفاد از گزارش می‌افتاد. */}
           <Field label="Profit Loss"><input className="input ltr" inputMode="decimal" value={f.profitLoss} onChange={(e) => set("profitLoss", e.target.value)} placeholder="0.00" /></Field>
           <Field label="فروش حساب">
-            {f.exchangeType === "cash_exchange"
+            {saleLocked
               ? <input className="input" readOnly value={nameOf(company.uid)} />
               : <CustomerPicker customers={customers} value={f.saleAccount} onChange={(v) => set("saleAccount", v)} />}
           </Field>

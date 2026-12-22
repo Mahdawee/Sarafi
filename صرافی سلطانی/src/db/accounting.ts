@@ -863,6 +863,20 @@ export async function createExchange(rows: ExchangeInput[]): Promise<number> {
       let pacc = r.exchangeType === "cash_exchange" ? company.uid : (r.purchaseAccount || "");
       let sacc = r.exchangeType === "cash_exchange" ? company.uid : (r.saleAccount || "");
       if (!pacc || !sacc) throw new Error("حساب خرید و فروش را انتخاب کنید");
+      // در Mastersoft تبادلهٔ از حساب فقط یک حساب مشتری دارد؛ بر اساس نوعیت
+      // معامله، یک طرف غیرفعال و طرف دیگر حساب شرکت است. همان قاعده را اینجا
+      // نرمال می‌کنیم تا قید در حساب اشتباه یا دوباره درج نشود.
+      if (r.exchangeType === "account_exchange") {
+        const preferred = r.salePurchase === "sale" ? pacc : sacc;
+        const fallback = r.salePurchase === "sale" ? sacc : pacc;
+        const active = preferred !== company.uid ? preferred : fallback;
+        if (active && active !== company.uid) {
+          if (r.salePurchase === "sale") { pacc = active; sacc = company.uid; }
+          else { pacc = company.uid; sacc = active; }
+        } else {
+          pacc = company.uid; sacc = company.uid;
+        }
+      }
       const exUid = uid("EXC");
       await insertRow("exchange", {
         uid: exUid,
@@ -902,19 +916,64 @@ export async function createExchange(rows: ExchangeInput[]): Promise<number> {
       });
 
       const entries: StatementInput[] = [];
+      const pcName = cmap.get(pc)?.name || pc;
+      const scName = cmap.get(sc)?.name || sc;
+      const rateText = String(Number(rate.toFixed(4)));
+      const userNote = String(r.description || "").trim();
+      const note = (text: string) => userNote ? `${text} — ${userNote}` : text;
       const base = {
         date: r.date, moduleUid: exUid, moduleName: "Exchange",
-        link: `exchange/edit/${exUid}`, description: r.description || "",
+        link: `exchange/edit/${exUid}`,
         sendCurrency: pc, sendAmount: pa, recCurrency: sc, recAmount: sa, rate,
       };
+      // شرکت طرف مقابل مشتری است: ارز خریداری‌شده را می‌گیرد («جمع») و ارز
+      // فروخته‌شده را می‌دهد («بنام»). مشتری برعکس است: ارز خریداری‌شده را
+      // می‌دهد (بنام) و ارز فروخته‌شده را می‌گیرد (جمع). در تبادلهٔ
+      // مشتری‌به‌مشتری، طرف فروشنده همان نشان مشتری و طرف خریدار برعکس است.
+      // نرخ تبادله در تفصیل هر قید می‌آید.
+      const suffixOf = (side: string) => side === "same" ? "" : `_${side}`;
+      const addCompanySide = (account: string, side: string) => {
+        const suffix = suffixOf(side);
+        entries.push({
+          ...base, customer: account, currency: pc, credit: pa,
+          description: note(`رسیدگی خرید ${pcName} به ${scName} — نرخ ${rateText}`),
+          crossCheck: `exchange_company_purchase_credit${suffix}_${exUid}`,
+        });
+        entries.push({
+          ...base, customer: account, currency: sc, debit: sa,
+          description: note(`بردگی فروش ${scName} به ${pcName} — نرخ ${rateText}`),
+          crossCheck: `exchange_company_sale_debit${suffix}_${exUid}`,
+        });
+      };
+      const addCustomerSide = (account: string, side: string, seller: boolean) => {
+        const suffix = suffixOf(side);
+        const debitCurrency = seller ? pc : sc;
+        const creditCurrency = seller ? sc : pc;
+        const debitAmount = seller ? pa : sa;
+        const creditAmount = seller ? sa : pa;
+        entries.push({
+          ...base, customer: account, currency: debitCurrency, debit: debitAmount,
+          description: note(`${seller ? "بردگی خرید" : "بردگی فروش"} ${seller ? pcName + " به " + scName : scName + " به " + pcName} — نرخ ${rateText}`),
+          crossCheck: `exchange_customer_${seller ? "seller_debit" : "buyer_debit"}${suffix}_${exUid}`,
+        });
+        entries.push({
+          ...base, customer: account, currency: creditCurrency, credit: creditAmount,
+          description: note(`${seller ? "رسیدگی فروش" : "رسیدگی خرید"} ${seller ? scName + " به " + pcName : pcName + " به " + scName} — نرخ ${rateText}`),
+          crossCheck: `exchange_customer_${seller ? "seller_credit" : "buyer_credit"}${suffix}_${exUid}`,
+        });
+      };
       if (pacc === sacc) {
-        entries.push({ ...base, customer: pacc, currency: pc, credit: pa, crossCheck: `exchange_purchase_credit_${exUid}` });
-        entries.push({ ...base, customer: sacc, currency: sc, debit: sa, crossCheck: `exchange_sale_debit_${exUid}` });
+        if (pacc === company.uid) addCompanySide(pacc, "same");
+        else addCustomerSide(pacc, "same", true);
+      } else if (r.exchangeType === "client_to_client") {
+        // مشتری اول ارز خریداری‌شده را می‌دهد، مشتری دوم ارز فروخته‌شده را می‌دهد.
+        addCustomerSide(pacc, "purchase", true);
+        addCustomerSide(sacc, "sale", false);
       } else {
-        entries.push({ ...base, customer: pacc, currency: pc, credit: pa, crossCheck: `exchange_purchase_credit_${exUid}` });
-        entries.push({ ...base, customer: pacc, currency: sc, debit: sa, crossCheck: `exchange_sale_debit_purchase_side_${exUid}` });
-        entries.push({ ...base, customer: sacc, currency: pc, debit: pa, crossCheck: `exchange_purchase_debit_sale_side_${exUid}` });
-        entries.push({ ...base, customer: sacc, currency: sc, credit: sa, crossCheck: `exchange_sale_credit_${exUid}` });
+        if (pacc === company.uid) addCompanySide(pacc, "purchase");
+        else addCustomerSide(pacc, "purchase", true);
+        if (sacc === company.uid) addCompanySide(sacc, "sale");
+        else addCustomerSide(sacc, "sale", true);
       }
       await postStatements(entries);
       count++;
@@ -940,6 +999,45 @@ export interface TransactionInput {
   toCommission?: number;
   description?: string;
   status?: "pending" | "approved" | "done" | "cancelled";
+}
+
+/** قیدهای استیتمنت انتقال؛ کمیشن برد به بدهی حساب مبدأ و کمیشن رسید به بستانکاری حساب مقصد اضافه می‌شود. */
+function transactionStatementEntries(row: any, company: { uid: string }): StatementInput[] {
+  const amount = toNum(row.transaction_amount);
+  const fromCommission = toNum(row.transaction_from_commission);
+  const toCommission = toNum(row.transaction_to_commission);
+  const base = row.description || "";
+  const note = (text: string) => base ? `${base} — ${text}` : text;
+  const entries: StatementInput[] = [{
+    date: row.transaction_date, customer: row.transaction_from_account, currency: row.transaction_currency,
+    debit: amount + fromCommission, moduleUid: row.uid,
+    moduleName: "Transaction", link: `transactions/edit/${row.uid}`,
+    description: fromCommission > 0 ? note(`شامل کمیشن برد ${round2(fromCommission)}`) : base,
+    crossCheck: `transaction_from_debit_${row.uid}`,
+  }, {
+    date: row.transaction_date, customer: row.transaction_to_account, currency: row.transaction_currency,
+    credit: amount + toCommission, moduleUid: row.uid,
+    moduleName: "Transaction", link: `transactions/edit/${row.uid}`,
+    description: toCommission > 0 ? note(`شامل کمیشن رسید ${round2(toCommission)}`) : base,
+    crossCheck: `transaction_to_credit_${row.uid}`,
+  }];
+  if (fromCommission > 0) {
+    entries.push({
+      date: row.transaction_date, customer: company.uid, currency: row.transaction_currency, credit: fromCommission,
+      moduleUid: row.uid, moduleName: "Transaction", isCommission: true, hide: true,
+      description: note(`کمیشن برد ${round2(fromCommission)}`),
+      link: `transactions/edit/${row.uid}`, crossCheck: `transaction_company_from_comm_${row.uid}`,
+    });
+  }
+  if (toCommission > 0) {
+    entries.push({
+      date: row.transaction_date, customer: company.uid, currency: row.transaction_currency, debit: toCommission,
+      moduleUid: row.uid, moduleName: "Transaction", isCommission: true, hide: true,
+      description: note(`کمیشن رسید ${round2(toCommission)}`),
+      link: `transactions/edit/${row.uid}`, crossCheck: `transaction_company_to_comm_${row.uid}`,
+    });
+  }
+  return entries;
 }
 
 export async function createTransactions(rows: TransactionInput[]): Promise<number> {
@@ -993,32 +1091,14 @@ export async function createTransactions(rows: TransactionInput[]): Promise<numb
         import_query: "no",
       });
       if (status !== "cancelled") {
-        const entries: StatementInput[] = [{
-          date: r.date, customer: r.fromAccount, currency: r.currency,
-          debit: toNum(r.amount) + toNum(r.fromCommission), moduleUid: txUid,
-          moduleName: "Transaction", link: `transactions/edit/${txUid}`,
-          description: r.description || "", crossCheck: `transaction_from_debit_${txUid}`,
-        }, {
-          date: r.date, customer: r.toAccount, currency: r.currency,
-          credit: toNum(r.amount) + toNum(r.toCommission), moduleUid: txUid,
-          moduleName: "Transaction", link: `transactions/edit/${txUid}`,
-          description: r.description || "", crossCheck: `transaction_to_credit_${txUid}`,
-        }];
-        if (toNum(r.fromCommission) > 0) {
-          entries.push({
-            date: r.date, customer: company.uid, currency: r.currency, credit: toNum(r.fromCommission),
-            moduleUid: txUid, moduleName: "Transaction", isCommission: true, hide: true,
-            link: `transactions/edit/${txUid}`, crossCheck: `transaction_company_from_comm_${txUid}`,
-          });
-        }
-        if (toNum(r.toCommission) > 0) {
-          entries.push({
-            date: r.date, customer: company.uid, currency: r.currency, debit: toNum(r.toCommission),
-            moduleUid: txUid, moduleName: "Transaction", isCommission: true, hide: true,
-            link: `transactions/edit/${txUid}`, crossCheck: `transaction_company_to_comm_${txUid}`,
-          });
-        }
-        await postStatements(entries);
+        // مانند Mastersoft، قید استیتمنت حتی برای انتقال «در انتظار» درج می‌شود
+        // تا بیلانس مشتری از همان لحظهٔ ثبت درست باشد؛ تأیید فقط وضعیت کاری را عوض می‌کند.
+        await postStatements(transactionStatementEntries({
+          uid: txUid, transaction_date: r.date, transaction_currency: r.currency,
+          transaction_amount: toNum(r.amount), transaction_from_account: r.fromAccount,
+          transaction_to_account: r.toAccount, transaction_from_commission: toNum(r.fromCommission),
+          transaction_to_commission: toNum(r.toCommission), description: r.description || "",
+        }, company));
       }
       count++;
     }
@@ -1029,35 +1109,7 @@ export async function createTransactions(rows: TransactionInput[]): Promise<numb
 
 async function postTransactionStatements(row: any): Promise<void> {
   const company = await getCompany();
-  const amount = toNum(row.transaction_amount);
-  const fromCommission = toNum(row.transaction_from_commission);
-  const toCommission = toNum(row.transaction_to_commission);
-  const entries: StatementInput[] = [{
-    date: row.transaction_date, customer: row.transaction_from_account, currency: row.transaction_currency,
-    debit: amount + fromCommission, moduleUid: row.uid,
-    moduleName: "Transaction", link: `transactions/edit/${row.uid}`,
-    description: row.description || "", crossCheck: `transaction_from_debit_${row.uid}`,
-  }, {
-    date: row.transaction_date, customer: row.transaction_to_account, currency: row.transaction_currency,
-    credit: amount + toCommission, moduleUid: row.uid,
-    moduleName: "Transaction", link: `transactions/edit/${row.uid}`,
-    description: row.description || "", crossCheck: `transaction_to_credit_${row.uid}`,
-  }];
-  if (fromCommission > 0) {
-    entries.push({
-      date: row.transaction_date, customer: company.uid, currency: row.transaction_currency, credit: fromCommission,
-      moduleUid: row.uid, moduleName: "Transaction", isCommission: true, hide: true,
-      link: `transactions/edit/${row.uid}`, crossCheck: `transaction_company_from_comm_${row.uid}`,
-    });
-  }
-  if (toCommission > 0) {
-    entries.push({
-      date: row.transaction_date, customer: company.uid, currency: row.transaction_currency, debit: toCommission,
-      moduleUid: row.uid, moduleName: "Transaction", isCommission: true, hide: true,
-      link: `transactions/edit/${row.uid}`, crossCheck: `transaction_company_to_comm_${row.uid}`,
-    });
-  }
-  await postStatements(entries);
+  await postStatements(transactionStatementEntries(row, company));
 }
 
 export async function setTransactionStatus(txUid: string, status: string): Promise<void> {
@@ -1074,6 +1126,34 @@ export async function setTransactionStatus(txUid: string, status: string): Promi
     }
   });
   await logActivity("Transaction", "Status", txUid, `وضعیت: ${status}`, getSession() || {});
+}
+
+/**
+ * تأیید گروهی انتقالات در انتظار. این عملیات فقط وضعیت کاری را عوض می‌کند و
+ * قیدهای موجود استیتمنت را دست‌نخورده نگه می‌دارد؛ اگر برای انتقالی (مثلاً
+ * دادهٔ قدیمی) هیچ قیدی پیدا نشود، همان قید استاندارد یک‌بار درج می‌شود.
+ */
+export async function approvePendingTransactions(uids?: string[]): Promise<number> {
+  const sess = getSession();
+  const filter = Array.isArray(uids) && uids.length
+    ? `uid IN (${uids.map(() => "?").join(",")}) AND `
+    : "";
+  const rows = await all<any>(
+    `SELECT * FROM transactions WHERE ${filter}LOWER(COALESCE(status,'pending'))='pending' ORDER BY transaction_date, id`,
+    filter ? uids : []
+  );
+  if (!rows.length) return 0;
+  let count = 0;
+  await transaction(async () => {
+    for (const row of rows) {
+      const posted = Number(await scalar<number>(`SELECT COUNT(*) FROM statement WHERE module_uid=?`, [row.uid]) ?? 0);
+      if (!posted) await postTransactionStatements(row);
+      await updateRow("transactions", row.id, { status: "approved" });
+      count++;
+    }
+  });
+  await logActivity("Transaction", "Approve", "", `${count} انتقال تأیید شد`, sess || {});
+  return count;
 }
 
 /* ------------------------------------------------------------------ */

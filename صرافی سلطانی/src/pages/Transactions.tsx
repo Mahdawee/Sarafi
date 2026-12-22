@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { AlertTriangle, ArrowLeftRight, Check, Pencil, Plus, Printer, RotateCcw, Trash2, X, XCircle } from "lucide-react";
+import { AlertTriangle, ArrowLeftRight, Check, CheckCheck, Pencil, Plus, Printer, RotateCcw, Trash2, X, XCircle } from "lucide-react";
 import { useApp, loadCustomersForPicker } from "../state/app";
 import { useAsync, useDebounced, useTablePageSize } from "../lib/hooks";
 import { usePageMemory } from "../lib/pageMemory";
 import { all, scalar } from "../db/database";
-import { createTransactions, deleteByUid, nextNumber, setTransactionStatus } from "../db/accounting";
+import { approvePendingTransactions, createTransactions, deleteByUid, nextNumber, setTransactionStatus } from "../db/accounting";
 import {
   Confirm, CurrencySelect, CustomerPicker, DateText, Empty, ErrorBox, Field, Loading, Modal, PageHead,
   Pagination, SearchInput, SearchSelect, useToast,
@@ -34,6 +34,7 @@ export default function Transactions() {
   const [open, setOpen] = useState(params.get("new") === "1");
   const [deleting, setDeleting] = useState<any>(null);
   const [editing, setEditing] = useState<any>(null);
+  const [approveOpen, setApproveOpen] = useState(false);
   const [customers, setCustomers] = useState<any[]>([]);
   const tableScope = useRef<HTMLDivElement>(null);
   const colLabels = ["شماره", "تاریخ", "معامله #", "حساب بنام", "حساب جمع", "مبلغ بنام", "مبلغ جمع", "تفصیل", "وضعیت", "به ذریعه", "عملیات"];
@@ -56,10 +57,11 @@ export default function Transactions() {
     if (account) { where.push("(t.transaction_from_account=? OR t.transaction_to_account=?)"); p.push(account, account); }
     const w = where.join(" AND ");
     const n = Number(await scalar<number>(`SELECT COUNT(*) FROM transactions t WHERE ${w}`, p) ?? 0);
+    const pending = Number(await scalar<number>(`SELECT COUNT(*) FROM transactions WHERE LOWER(COALESCE(status,'pending'))='pending'`) ?? 0);
     const rows = await all<any>(
       `SELECT t.*, c.name AS ccy FROM transactions t LEFT JOIN currencies c ON c.uid=t.transaction_currency
        WHERE ${w} ORDER BY t.transaction_date DESC, t.id DESC LIMIT ? OFFSET ?`, [...p, pageSize, (page - 1) * pageSize]);
-    return { rows, total: n, pages: Math.max(1, Math.ceil(n / pageSize)) };
+    return { rows, total: n, pages: Math.max(1, Math.ceil(n / pageSize)), pending };
   }, [dq, status, from, to, currency, account, page, pageSize, revision]);
   const sorted = useSortable<any>(data?.rows || []);
   useEffect(() => {
@@ -87,11 +89,25 @@ export default function Transactions() {
     try { await setTransactionStatus(row.uid, st); toast.push("وضعیت به‌روز شد"); reload(); refresh(); }
     catch (e: any) { toast.push(String(e?.message || e), "error"); }
   }
+  async function approvePending() {
+    try {
+      const n = await approvePendingTransactions();
+      toast.push(n ? `${n} انتقال تأیید شد` : "انتقالی در انتظار نبود");
+      setPage(1); reload(); refresh();
+    } catch (e: any) { toast.push(String(e?.message || e), "error"); }
+  }
 
   return (
     <>
       <PageHead title="لیست انتقالات" desc="انتقال وجه بین حساب‌ها با ثبت کمیشن"
-        actions={<><button className="btn" onClick={() => printPage()}><Printer size={15} /> چاپ</button><button className="btn btn-primary" onClick={() => setOpen(true)}><Plus size={16} /> انتقال جدید</button></>} />
+        actions={<>
+          <button className="btn" disabled={!data?.pending} onClick={() => setApproveOpen(true)}
+            title="تأیید همهٔ انتقالات در انتظار">
+            <CheckCheck size={15} /> تأیید انتقالات{data?.pending ? ` (${fmt(data.pending)})` : ""}
+          </button>
+          <button className="btn" onClick={() => printPage()}><Printer size={15} /> چاپ</button>
+          <button className="btn btn-primary" onClick={() => setOpen(true)}><Plus size={16} /> انتقال جدید</button>
+        </>} />
       <div className="card">
         <div className="toolbar">
           <SearchInput value={q} onChange={(v) => { setQ(v); setPage(1); }} placeholder="حساب مبدأ، مقصد یا شرح…" style={{ flex: 1, minWidth: 200 }} />
@@ -131,7 +147,7 @@ export default function Transactions() {
                   <tbody>
                     {sorted.rows.map((t, i) => (
                       <tr key={t.uid}>
-                        <td>{(page - 1) * 25 + i + 1}</td>
+                        <td>{(page - 1) * pageSize + i + 1}</td>
                         <td><DateText value={t.transaction_date} /></td>
                         <td><span className="chip gray" dir="ltr">{t.transaction_num || "—"}</span></td>
                         <td style={{ fontSize: 10.5 }}>{t.transaction_debit_account_name || t.transaction_from_account_name || "—"}</td>
@@ -176,6 +192,12 @@ export default function Transactions() {
         onClose={() => setEditing(null)} onSaved={() => { reload(); refresh(); }} />
       <Confirm open={!!deleting} onClose={() => setDeleting(null)} onConfirm={remove}
         text="این انتقال و قیدهای حساب مرتبط حذف شوند؟" />
+      <Confirm open={approveOpen} onClose={() => setApproveOpen(false)} onConfirm={approvePending}
+        title="تأیید انتقالات" danger={false} confirmText="تأیید همه"
+        text={<>
+          {fmt(data?.pending || 0)} انتقال در انتظار در کل پایگاه داده تأیید شود؟
+          قیدهای استیتمنت موجود دست‌نخورده می‌مانند و اگر قیدی برای انتقالی موجود نباشد، همان لحظه درج می‌شود.
+        </>} />
     </>
   );
 }
