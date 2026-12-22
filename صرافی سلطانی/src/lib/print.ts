@@ -280,17 +280,26 @@ export function cleanupPrint(): void {
   document.body.classList.remove("has-print-root");
 }
 
+/** چاپ در اندروید از پل بومی استفاده می‌کند؛ در مرورگر پنجرهٔ چاپ معمول. */
+function requestPrint(): void {
+  const bridge = (window as unknown as { AndroidPrint?: { printPage?: () => void } }).AndroidPrint;
+  if (bridge && typeof bridge.printPage === "function") {
+    try { bridge.printPage(); return; } catch { /* fallback */ }
+  }
+  window.print();
+}
+
 /** چاپ فوری همان محدوده؛ برای دکمه‌هایی که scope دقیق دارند. */
 export function printContent(options: PrintOptions): void {
   preparePrint(options);
-  window.print();
+  requestPrint();
 }
 
 /** دکمه‌های چاپ صفحات: عنوان و محدودهٔ صفحه را خودکار پیدا می‌کند. */
 export function printPage(options: Partial<PrintOptions> = {}): void {
   const scope = pageScope(options.scope);
   if (!scope) {
-    window.print();
+    requestPrint();
     return;
   }
   const pageHead = document.querySelector<HTMLElement>(".page-head");
@@ -301,5 +310,5 @@ export function printPage(options: Partial<PrintOptions> = {}): void {
     || text(pageHead?.querySelector(".desc")?.textContent)
     || "";
   preparePrint({ ...options, title, subtitle, scope });
-  window.print();
+  requestPrint();
 }
