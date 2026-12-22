@@ -350,9 +350,10 @@ async function ensureSchema(a: SqlAdapter, onProgress?: (m: string) => void) {
 async function applyStatementVisibility(a: SqlAdapter, force = false): Promise<void> {
   // دو نسخهٔ اصلاح داریم: v2 قیدهای قدیمی Mastersoft را که entry_type شان
   // «customer» است آشکار می‌کند. در بکاپ‌های واقعی دیده شده که بعضی قیدهای
-  // مشتری entry_type خالی یا نامعتبر دارند و با v2 پنهان می‌مانند؛ v3 همهٔ
-  // قیدهای مشتریِ دارای مبلغ را — مستقل از entry_type — آشکار می‌کند.
-  // ردیف‌های حساب شرکت (built_in/is_safe_equalance) همچنان مخفی می‌مانند.
+  // مشتری entry_type خالی یا نامعتبر دارند و با v2 پنهان می‌مانند؛ v3
+  // قیدهای مشتریِ دارای مبلغ را وقتی entry_type خالی است یا ماژول از
+  // اسناد تجاری است آشکار می‌کند. ردیف‌های حساب شرکت (built_in/
+  // is_safe_equalance) و مخفی‌کردن دستی سایر ماژول‌ها دست‌نخورده می‌مانند.
   const keyV2 = "statement_visibility_v2";
   const keyV3 = "statement_visibility_v3";
   try {
@@ -379,6 +380,14 @@ async function applyStatementVisibility(a: SqlAdapter, force = false): Promise<v
             SELECT uid FROM customers
             WHERE COALESCE(built_in,'no')<>'yes'
               AND COALESCE(is_safe_equalance,'no')<>'yes'
+          )
+          -- فقط ردیف‌هایی که entry_type شان خالی/ناقص است یا جزو اسناد
+          -- تجاری‌اند آشکار می‌شوند؛ مخفی‌کردن دستیِ ژورنال/سایر ماژول‌ها
+          -- (که entry_type= customer دارند) دست‌نخورده می‌ماند.
+          AND (
+            COALESCE(entry_type,'')=''
+            OR LOWER(COALESCE(module_name,'')) IN
+              ('sent hawala','rec hawala','transaction','exchange','cheque')
           )`);
       await a.run(`INSERT OR REPLACE INTO ${META_TABLE} (k,v) VALUES (?,?)`, [keyV3, "1"]);
     }

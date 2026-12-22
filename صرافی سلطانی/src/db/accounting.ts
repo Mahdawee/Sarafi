@@ -1313,7 +1313,7 @@ export async function ensureTradeStatements(force = false): Promise<number> {
     `UPDATE statement SET hide='no'
      WHERE COALESCE(hide,'no')='yes'
        AND LOWER(COALESCE(module_name,'')) IN
-         ('sent hawala','rec hawala','transaction','exchange','cheque','journal')
+         ('sent hawala','rec hawala','transaction','exchange','cheque')
        AND (COALESCE(CAST(debit AS REAL),0)<>0 OR COALESCE(CAST(credit AS REAL),0)<>0)
        AND customer IN (
          SELECT uid FROM customers
