@@ -89,7 +89,7 @@ export default function Accounts() {
           <div className="table-wrap" ref={tableScope}>
             <ColumnHider scopeRef={tableScope} hidden={cols.hidden} widths={cols.widths} />
             {rows.length ? (
-              <table className="tbl">
+              <table className="tbl" data-span-managed="1">
                 <thead>
                   <tr>
                     <th>تاریخ</th>

@@ -187,6 +187,9 @@ function TxModal({ open, onClose, currencies, customers, onSaved }: {
   const toast = useToast();
   const [busy, setBusy] = useState(false);
   const [queue, setQueue] = useState<any[]>([]);
+  const queueTableScope = useRef<HTMLDivElement>(null);
+  const queueCols = useColumnVisibility("transactions-queue");
+  const queueLabels = ["ترانس #", "واحد پول", "بنام حساب", "مبلغ بنام", "کمیشن برد", "جمع حساب", "مبلغ جمع", "کمیشن رسید", "انجام دادن"];
   const emptyForm = () => ({
     date: todaySql(), num: "", currency: preferredCurrency(currencies), amount: "", fromAccount: "", toAccount: "",
     fromCommission: "", toCommission: "", description: "", status: "pending" as const,
@@ -270,9 +273,15 @@ function TxModal({ open, onClose, currencies, customers, onSaved }: {
           </div>
         </div>
 
-        <button type="button" className="pill-add" style={{ marginTop: 12 }} onClick={addRow}>افزودن به لیست</button>
+        <div className="entry-table-tools" style={{ marginTop: 12 }}>
+          <button type="button" className="pill-add" style={{ margin: 0 }} onClick={addRow}>افزودن به لیست</button>
+          <ColumnMenu labels={queueLabels} hidden={queueCols.hidden} onToggle={queueCols.toggle}
+            onReset={queueCols.reset} widths={queueCols.widths} onWidth={queueCols.setWidth}
+            onResetWidths={queueCols.resetWidths} />
+        </div>
 
-        <div className="entry-table-wrap">
+        <div className="entry-table-wrap" ref={queueTableScope}>
+          <ColumnHider scopeRef={queueTableScope} hidden={queueCols.hidden} widths={queueCols.widths} />
           <table className="tbl">
             <thead>
               <tr><th>ترانس #</th><th>واحد پول</th><th>بنام حساب</th><th>مبلغ بنام</th><th>کمیشن برد</th><th>جمع   حساب</th><th>مبلغ جمع</th><th>کمیشن رسید</th><th>انجام دادن</th></tr>

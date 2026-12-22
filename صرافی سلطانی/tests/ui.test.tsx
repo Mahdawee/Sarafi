@@ -193,3 +193,164 @@ it("فیلتر و تب صفحه پس از رفتن و برگشتن می‌مان
   await settle(250);
   expect(window.location.hash).toContain("view=ledger");
 }, 60000);
+
+it("پنهان‌کردن و عرض ستون در جدول حواله‌های دریافتی درست اعمال می‌شود", async () => {
+  await go("#/received");
+  await settle(250);
+  const table = container.querySelector<HTMLTableElement>("table.tbl-hawala");
+  expect(table).toBeTruthy();
+  const baseHeaders = Array.from(table!.tHead!.rows[0].cells).map((c) => (c.textContent || "").trim());
+  // ستون‌های تکراری/بی‌مصرف نباید دوباره برگردند.
+  expect(baseHeaders).not.toContain("حوالهٔ ارسالی");
+  expect(baseHeaders).not.toContain("انتقال");
+  expect(baseHeaders).not.toContain("به حساب");
+
+  const menuBtn = container.querySelector<HTMLButtonElement>(".toolbar .col-menu-btn");
+  expect(menuBtn).toBeTruthy();
+  await act(async () => { menuBtn!.click(); });
+  await settle(30);
+  const menu = document.querySelector<HTMLElement>(".col-menu");
+  expect(menu).toBeTruthy();
+  const rows = Array.from(menu!.querySelectorAll<HTMLElement>(".col-row"));
+  const findRow = (text: string) => rows.find((r) => (r.querySelector(".col-pick span")?.textContent || "").trim() === text)!;
+
+  const dateCheck = findRow("تاریخ").querySelector<HTMLInputElement>("input[type=checkbox]")!;
+  await act(async () => { dateCheck.click(); });
+  await settle(80);
+  const headerCells = Array.from(table!.tHead!.rows[0].cells);
+  expect(headerCells[1].classList.contains("row-hidden")).toBe(true);
+  expect(Array.from(table!.tBodies[0].rows[0].cells)[1].classList.contains("row-hidden")).toBe(true);
+  expect(headerCells.length).toBe(21);
+  // colspan ردیف جمع باید با ستون پنهان هماهنگ بماند (۹ ستون اول منهای تاریخ).
+  expect(table!.tFoot!.rows[0].cells[0].colSpan).toBe(8);
+
+  const widthInput = findRow("فرستنده").querySelector<HTMLInputElement>(".col-width input")!;
+  const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!;
+  await act(async () => {
+    setter.call(widthInput, "120");
+    widthInput.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  await settle(80);
+  expect(table!.classList.contains("cols-sized")).toBe(true);
+  expect((headerCells[4] as HTMLElement).style.width).toBe("120px");
+  expect((headerCells[4] as HTMLElement).style.minWidth).toBe("0px");
+
+  await act(async () => {
+    const reset = menu!.querySelectorAll<HTMLButtonElement>(".col-actions button");
+    reset[0].click(); // نمایش همه
+    reset[1].click(); // عرض پیش‌فرض
+  });
+  await settle(60);
+  localStorage.removeItem("soltani.columns.v2");
+});
+
+it("تنظیم ستون‌های جدول ثبت چندگانهٔ حوالهٔ دریافتی اعمال می‌شود", async () => {
+  await go("#/customers");
+  await go("#/received?new=1");
+  await settle(250);
+  const tools = document.querySelector<HTMLElement>(".entry-table-tools");
+  expect(tools).toBeTruthy();
+  const menuBtn = tools!.querySelector<HTMLButtonElement>(".col-menu-btn")!;
+  await act(async () => { menuBtn.click(); });
+  await settle(30);
+  const menu = document.querySelector<HTMLElement>(".col-menu");
+  expect(menu).toBeTruthy();
+  const rows = Array.from(menu!.querySelectorAll<HTMLElement>(".col-row"));
+  const findRow = (text: string) => rows.find((r) => (r.querySelector(".col-pick span")?.textContent || "").trim() === text)!;
+  const queueTable = document.querySelector<HTMLTableElement>(".entry-table-wrap table.tbl")!;
+  const head = queueTable.tHead!.rows[0];
+  expect(head.cells.length).toBe(12);
+
+  await act(async () => { findRow("فرستنده").querySelector<HTMLInputElement>("input[type=checkbox]")!.click(); });
+  await settle(60);
+  expect(head.cells[2].classList.contains("row-hidden")).toBe(true);
+
+  const widthInput = findRow("فرستنده").querySelector<HTMLInputElement>(".col-width input")!;
+  const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!;
+  await act(async () => {
+    setter.call(widthInput, "90");
+    widthInput.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  await settle(60);
+  expect(queueTable.classList.contains("cols-sized")).toBe(true);
+  expect((head.cells[2] as HTMLElement).style.width).toBe("90px");
+  // منوی عمومی نباید روی جدولی که منوی اختصاصی دارد دکمهٔ دوم بسازد.
+  expect(document.querySelectorAll(".entry-table-tools .auto-col-btn").length).toBe(0);
+
+  await act(async () => {
+    const reset = menu!.querySelectorAll<HTMLButtonElement>(".col-actions button");
+    reset[0].click();
+    reset[1].click();
+  });
+  await settle(60);
+  localStorage.removeItem("soltani.columns.v2");
+  await go("#/received");
+});
+
+
+it("منوی عمومی تنظیم ستون هم عرض کوچک و جدول fixed را درست اعمال می‌کند", async () => {
+  await go("#/reports?tab=trial");
+  await settle(350);
+  const button = document.querySelector<HTMLButtonElement>(".auto-col-btn");
+  expect(button).toBeTruthy();
+  await act(async () => { button!.click(); });
+  await settle(30);
+  const menu = document.querySelector<HTMLElement>(".auto-col-menu");
+  expect(menu).toBeTruthy();
+  const widthInput = menu!.querySelector<HTMLInputElement>(".col-row .col-width input")!;
+  const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!;
+  await act(async () => {
+    setter.call(widthInput, "20");
+    widthInput.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  await settle(60);
+  const table = document.querySelector<HTMLTableElement>(".auto-col-host")?.parentElement?.querySelector("table.tbl")
+    || document.querySelector<HTMLTableElement>("table.tbl")!;
+  expect(table.classList.contains("cols-sized")).toBe(true);
+  const firstTh = table.tHead!.rows[0].cells[0] as HTMLElement;
+  expect(firstTh.style.width).toBe("20px");
+  expect(firstTh.style.minWidth).toBe("0px");
+  localStorage.removeItem("soltani.autoColumns.v1");
+});
+
+it("تنظیم ستون‌های جدول چندگانهٔ روزنامه با colspan جمع هماهنگ می‌ماند", async () => {
+  await go("#/customers");
+  await go("#/journal?new=1");
+  await settle(250);
+  const tools = document.querySelector<HTMLElement>(".entry-table-tools");
+  expect(tools).toBeTruthy();
+  await act(async () => { tools!.querySelector<HTMLButtonElement>(".col-menu-btn")!.click(); });
+  await settle(30);
+  const menus = Array.from(document.querySelectorAll<HTMLElement>(".col-menu"));
+  const menu = menus[menus.length - 1];
+  expect(menu).toBeTruthy();
+  const rows = Array.from(menu.querySelectorAll<HTMLElement>(".col-row"));
+  const findRow = (text: string) => rows.find((r) => (r.querySelector(".col-pick span")?.textContent || "").trim() === text)!;
+  const table = document.querySelector<HTMLTableElement>(".entry-table-wrap table.tbl")!;
+  expect(table.tHead!.rows[0].cells.length).toBe(6);
+  await act(async () => { findRow("حساب").querySelector<HTMLInputElement>("input[type=checkbox]")!.click(); });
+  await settle(60);
+  expect(table.tHead!.rows[0].cells[1].classList.contains("row-hidden")).toBe(true);
+  // جمع بالای جدول ۳ ستون اول را می‌گرفت؛ با پنهان‌شدن «حساب» باید ۲ بماند.
+  expect(table.tFoot!.rows[0].cells[0].colSpan).toBe(2);
+  await act(async () => { menu!.querySelector<HTMLButtonElement>(".col-actions button")!.click(); });
+  await settle(40);
+  localStorage.removeItem("soltani.columns.v2");
+});
+
+it("تنظیمات قدیمی ستون‌های حواله پس از حذف ستون‌ها به ایندکس جدید ترجمه می‌شود", async () => {
+  await go("#/customers");
+  localStorage.removeItem("soltani.columns.v2");
+  localStorage.setItem("soltani.columns.v2", JSON.stringify({
+    "rec-hawala": { hidden: [16], widths: { "16": 80 } },
+  }));
+  await go("#/received");
+  await settle(300);
+  const table = container.querySelector<HTMLTableElement>("table.tbl-hawala")!;
+  const cell = table.tHead!.rows[0].cells[15] as HTMLElement;
+  expect(cell.textContent?.trim()).toBe("وضعیت");
+  expect(cell.classList.contains("row-hidden")).toBe(true);
+  expect(cell.style.width).toBe("80px");
+  localStorage.removeItem("soltani.columns.v2");
+  await go("#/customers");
+});

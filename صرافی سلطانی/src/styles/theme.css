@@ -1106,18 +1106,23 @@ html[dir="ltr"] .setting-row-chevron { transform: rotate(180deg); }
 .entry-submit:hover { background: #2a2d37; }
 .entry-submit:disabled { opacity: .55; }
 .entry-table-wrap { border: 1px solid var(--line); border-radius: 12px; overflow: auto; }
-.entry-table-wrap table.tbl th { background: var(--paper-2); font-size: 9.5px; padding: 8px 10px; }
-.entry-table-wrap table.tbl td { padding: 8px 10px; font-size: 11px; }
+.entry-table-wrap table.tbl { table-layout: fixed; width: 100%; }
+.entry-table-wrap table.tbl th { background: var(--paper-2); font-size: 9.5px; padding: 8px 8px; overflow: hidden; text-overflow: ellipsis; }
+.entry-table-wrap table.tbl td { padding: 8px 8px; font-size: 11px; overflow: hidden; text-overflow: ellipsis; }
 .entry-table-wrap table.tbl tfoot td { background: var(--paper-2); }
 .entry-table-wrap .queue-input {
-  width: 100%; height: 28px; min-width: 62px; padding: 2px 7px;
+  width: 100%; height: 28px; min-width: 0; padding: 2px 7px;
   font-size: 10.5px; border-radius: 7px; background: var(--card);
 }
-.entry-table-wrap .queue-input.num { width: 76px; }
-.entry-table-wrap .queue-input.money { width: 92px; }
-.entry-table-wrap .queue-money { display: inline-flex; align-items: center; gap: 4px; }
-.entry-table-wrap .queue-ccy { width: 108px; height: 28px; padding: 2px 6px; font-size: 10px; border-radius: 7px; }
-.entry-table-wrap .queue-date { font-size: 10px; letter-spacing: -0.2px; }
+.entry-table-wrap .queue-input.num,
+.entry-table-wrap .queue-input.money { width: 100%; min-width: 0; }
+.entry-table-wrap .queue-money { display: flex; align-items: center; gap: 4px; min-width: 0; }
+.entry-table-wrap .queue-money .queue-input { flex: 1 1 48px; width: auto; min-width: 0; }
+.entry-table-wrap .queue-ccy {
+  flex: 0 1 86px; width: auto; min-width: 0; max-width: 100%;
+  height: 28px; padding: 2px 4px; font-size: 9.5px; border-radius: 7px;
+}
+.entry-table-wrap .queue-date { width: 100% !important; min-width: 0; font-size: 10px; letter-spacing: -0.2px; }
 .entry-table-tools { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .entry-table-tools .col-menu-btn { height: 34px; }
 .entry-table-wrap td .money-display { display: inline-block; padding: 4px 2px; }
@@ -1961,15 +1966,19 @@ html[data-theme="contrast"] .sidebar-branch { color: #e3eefb; background: rgba(2
 @media print { html { zoom: 1 !important; } }
 
 
-/* جدول‌های گستردهٔ حواله: عرض واقعی ستون‌ها باز می‌شود و فضای خالی کنار جدول نمی‌ماند */
-table.tbl.tbl-hawala { width: max-content !important; min-width: 100%; table-layout: auto; }
-table.tbl.tbl-hawala th { font-size: 9.5px; white-space: nowrap; }
-table.tbl.tbl-hawala td { white-space: nowrap; }
+/* جدول‌های گستردهٔ حواله: عرض جدول در دسترس می‌ماند و متن‌های بلند می‌شکنند
+   تا اسکرول افقی فقط وقتی لازم باشد (با عرض دستی ستون‌ها) ظاهر شود. */
+table.tbl.tbl-hawala { width: 100% !important; min-width: 0 !important; table-layout: auto; }
+table.tbl.tbl-hawala th { font-size: 9.5px; white-space: normal; overflow-wrap: anywhere; }
+table.tbl.tbl-hawala td { white-space: normal; overflow-wrap: anywhere; }
+table.tbl.tbl-hawala td.ltr,
+table.tbl.tbl-hawala td.money,
+table.tbl.tbl-hawala td .chip { white-space: nowrap; }
 table.tbl.tbl-hawala td .tbl-act { flex-wrap: nowrap; }
 
 /* وقتی کاربر عرض ستون را دستی تنظیم می‌کند، محتوای بلند نباید ستون را باز کند. */
-table.tbl.cols-sized { table-layout: fixed; }
-table.tbl.cols-sized.tbl-hawala { width: 100% !important; min-width: 100% !important; }
+table.tbl.cols-sized { table-layout: fixed; width: 100% !important; }
+table.tbl.cols-sized.tbl-hawala { width: 100% !important; min-width: 0 !important; }
 table.tbl.cols-sized th,
 table.tbl.cols-sized td { overflow: hidden; text-overflow: ellipsis; }
 table.tbl.cols-sized th { padding-inline: 8px; }

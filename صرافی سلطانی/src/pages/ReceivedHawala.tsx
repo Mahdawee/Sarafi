@@ -51,7 +51,7 @@ export default function ReceivedHawala() {
   const selectAllRef = useRef<HTMLInputElement>(null);
   const [customers, setCustomers] = useState<any[]>([]);
   const tableScope = useRef<HTMLDivElement>(null);
-  const colLabels = ["#", "تاریخ", "تاریخ پاس", "نمبر حواله", "فرستنده", "گیرنده", "از کانال", "به کانال", "ولایت", "مبلغ", "نرخ", "مبلغ تبادله", "تذکره", "موبایل", "سند", "حوالهٔ ارسالی", "وضعیت", "انتقال", "به حساب", "کمیشن کانال", "کمیشن شعبه", "کمیشن پاس", "ثبت‌کننده", "عملیات"];
+  const colLabels = ["#", "تاریخ", "تاریخ پاس", "نمبر حواله", "فرستنده", "گیرنده", "از کانال", "به کانال", "ولایت", "مبلغ", "نرخ", "مبلغ تبادله", "تذکره", "موبایل", "سند", "وضعیت", "کمیشن کانال", "کمیشن شعبه", "کمیشن پاس", "ثبت‌کننده", "عملیات"];
   const cols = useColumnVisibility("rec-hawala");
   // ستون‌های پنهان نباید colspanهای جمع پایین جدول را به‌هم بریزند
   const footSpan = (from: number, to: number, content: any = "", cls?: string, style?: any) => {
@@ -241,7 +241,7 @@ export default function ReceivedHawala() {
             <ColumnHider scopeRef={tableScope} hidden={cols.hidden} widths={cols.widths} />
             <div className="table-wrap" ref={tableScope}>
               {data.rows.length ? (
-                <table className="tbl tbl-hawala">
+                <table className="tbl tbl-hawala" data-span-managed="1">
                   <thead>
                     <tr>
                       <th className="rec-pick-cell">
@@ -261,9 +261,8 @@ export default function ReceivedHawala() {
                       <SortTh label="مبلغ" col="rec_amount" sort={sorted.sort} onSort={sorted.toggle} className="ltr" />
                       <SortTh label="نرخ" col="rate" sort={sorted.sort} onSort={sorted.toggle} className="ltr" />
                       <SortTh label="مبلغ تبادله" col="send_amount" sort={sorted.sort} onSort={sorted.toggle} className="ltr" />
-                      <th>تذکره</th><th>موبایل</th><th>سند</th><th>حوالهٔ ارسالی</th>
+                      <th>تذکره</th><th>موبایل</th><th>سند</th>
                       <SortTh label="وضعیت" col="status" sort={sorted.sort} onSort={sorted.toggle} />
-                      <th>انتقال</th><th>به حساب</th>
                       <SortTh label="کمیشن کانال" col="credit_commission" sort={sorted.sort} onSort={sorted.toggle} className="ltr" />
                       <SortTh label="کمیشن شعبه" col="debit_commission" sort={sorted.sort} onSort={sorted.toggle} className="ltr" />
                       <SortTh label="کمیشن پاس" col="pass_commission" sort={sorted.sort} onSort={sorted.toggle} className="ltr" />
@@ -297,14 +296,11 @@ export default function ReceivedHawala() {
                         <td dir="ltr" style={{ fontSize: 10 }}>{h.nic || "—"}</td>
                         <td dir="ltr" style={{ fontSize: 10 }}>{h.mobile || "—"}</td>
                         <td>{h.hawala_doc ? <span className="chip blue">دارد</span> : "—"}</td>
-                        <td dir="ltr" style={{ fontSize: 10 }}>{h.sent_hawala_ref || "—"}</td>
                         <td>
                           {h.cancelled === "yes" || h.status === "cancelled" ? <span className="chip red">لغو</span>
                             : h.status === "pending" ? <span className="chip amber">در انتظار</span>
                               : <span className="chip green">پاس‌شده</span>}
                         </td>
-                        <td style={{ maxWidth: 130, fontSize: 10, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }} title={h.transfer_details || ""}>{h.transfer_details || "—"}</td>
-                        <td style={{ fontSize: 10.5 }}>{h.to_account_name || "—"}</td>
                         <td className="ltr">{fmt(h.credit_commission)}</td>
                         <td className="ltr">{fmt(h.debit_commission)}</td>
                         <td className="ltr">{fmt(h.pass_commission)}</td>
@@ -327,11 +323,11 @@ export default function ReceivedHawala() {
                       {footCell(9, fmt(data.rows.reduce((a: number, r: any) => a + num(r.rec_amount), 0)), "ltr", { fontWeight: 900 })}
                       {footSpan(10, 10)}
                       {footCell(11, fmt(data.rows.reduce((a: number, r: any) => a + num(r.send_amount), 0)), "ltr", { fontWeight: 900 })}
-                      {footSpan(12, 18)}
-                      {footCell(19, fmt(data.rows.reduce((a: number, r: any) => a + num(r.credit_commission), 0)), "ltr", { fontWeight: 900 })}
-                      {footCell(20, fmt(data.rows.reduce((a: number, r: any) => a + num(r.debit_commission), 0)), "ltr", { fontWeight: 900 })}
-                      {footCell(21, fmt(data.rows.reduce((a: number, r: any) => a + num(r.pass_commission), 0)), "ltr", { fontWeight: 900 })}
-                      {footSpan(22, 23)}
+                      {footSpan(12, 15)}
+                      {footCell(16, fmt(data.rows.reduce((a: number, r: any) => a + num(r.credit_commission), 0)), "ltr", { fontWeight: 900 })}
+                      {footCell(17, fmt(data.rows.reduce((a: number, r: any) => a + num(r.debit_commission), 0)), "ltr", { fontWeight: 900 })}
+                      {footCell(18, fmt(data.rows.reduce((a: number, r: any) => a + num(r.pass_commission), 0)), "ltr", { fontWeight: 900 })}
+                      {footSpan(19, 20)}
                     </tr>
                   </tfoot>
                 </table>
@@ -366,6 +362,8 @@ export default function ReceivedHawala() {
             <dt>کمیشن</dt><dd dir="ltr">{fmt(selected.com)}</dd>
             <dt>ولایت</dt><dd>{selected.province || "—"}</dd>
             <dt>شرح</dt><dd style={{ fontWeight: 400 }}>{selected.description || "—"}</dd>
+            {selected.sent_hawala_ref ? <><dt>حوالهٔ ارسالی</dt><dd dir="ltr">{selected.sent_hawala_ref}</dd></> : null}
+            {selected.transfer_details ? <><dt>انتقال</dt><dd>{selected.transfer_details}</dd></> : null}
             <dt>وضعیت</dt><dd>{selected.status === "passed" ? "پاس‌شده" : selected.status === "pending" ? "در انتظار" : selected.status}</dd>
             <dt>ثبت‌کننده</dt><dd>{selected.user_name || "—"}</dd>
           </div>

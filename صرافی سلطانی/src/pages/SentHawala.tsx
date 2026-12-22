@@ -40,7 +40,7 @@ export default function SentHawala() {
   const [editing, setEditing] = useState<any>(null);
   const [customers, setCustomers] = useState<any[]>([]);
   const tableScope = useRef<HTMLDivElement>(null);
-  const colLabels = ["#", "تاریخ", "فرستنده", "گیرنده", "ولایت", "از حساب", "به حساب", "#حواله", "مبلغ", "نرخ", "مبلغ تبادله", "کمیشن", "کمیشن برد", "تفصیل", "سند", "اسناد", "معلومات", "وضعیت", "ثبت‌کننده", "عملیات"];
+  const colLabels = ["#", "تاریخ", "فرستنده", "گیرنده", "ولایت", "از حساب", "به حساب", "#حواله", "مبلغ", "نرخ", "مبلغ تبادله", "کمیشن", "کمیشن برد", "تفصیل", "سند", "معلومات", "وضعیت", "ثبت‌کننده", "عملیات"];
   const cols = useColumnVisibility("sent-hawala");
   // ستون‌های پنهان نباید colspanهای جمع پایین جدول را به‌هم بریزند
   const footSpan = (from: number, to: number, content: any = "", cls?: string, style?: any) => {
@@ -154,7 +154,7 @@ export default function SentHawala() {
             <ColumnHider scopeRef={tableScope} hidden={cols.hidden} widths={cols.widths} />
             <div className="table-wrap" ref={tableScope}>
               {data.rows.length ? (
-                <table className="tbl tbl-hawala">
+                <table className="tbl tbl-hawala" data-span-managed="1">
                   <thead>
                     <tr>
                       <th style={{ width: 42 }}>#</th>
@@ -171,7 +171,7 @@ export default function SentHawala() {
                       <SortTh label="کمیشن" col="credit_commission" sort={sorted.sort} onSort={sorted.toggle} className="ltr" />
                       <SortTh label="کمیشن برد" col="debit_commission" sort={sorted.sort} onSort={sorted.toggle} className="ltr" />
                       <SortTh label="تفصیل" col="description" sort={sorted.sort} onSort={sorted.toggle} />
-                      <th>سند</th><th>اسناد</th><th>معلومات</th>
+                      <th>سند</th><th>معلومات</th>
                       <SortTh label="وضعیت" col="status" sort={sorted.sort} onSort={sorted.toggle} />
                       <SortTh label="ثبت‌کننده" col="user_name" sort={sorted.sort} onSort={sorted.toggle} />
                       <th style={{ width: 132 }}>عملیات</th>
@@ -196,7 +196,6 @@ export default function SentHawala() {
                         <td className="ltr" style={{ color: "var(--red)" }}>{fmt(h.debit_commission)}</td>
                         <td style={{ maxWidth: 190, fontSize: 10.5, color: "var(--muted)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }} title={h.description || ""}>{h.description || "—"}</td>
                         <td>{h.hawala_doc ? <span className="chip blue">دارد</span> : "—"}</td>
-                        <td>{h.hawala_doc ? "—" : <span className="chip red">ناموجود</span>}</td>
                         <td style={{ fontSize: 10 }}>{h.sender_info_mobile || h.status_details || "—"}</td>
                         <td>
                           {h.status === "passed" ? <span className="chip green">اجرا شده</span>
@@ -223,7 +222,7 @@ export default function SentHawala() {
                       {footCell(10, fmt(data.rows.reduce((a: number, r: any) => a + num(r.recieved_amount), 0)), "ltr", { fontWeight: 900 })}
                       {footCell(11, fmt(data.rows.reduce((a: number, r: any) => a + num(r.credit_commission), 0)), "ltr", { fontWeight: 900 })}
                       {footCell(12, fmt(data.rows.reduce((a: number, r: any) => a + num(r.debit_commission), 0)), "ltr", { fontWeight: 900 })}
-                      {footSpan(13, 19)}
+                      {footSpan(13, 18)}
                     </tr>
                   </tfoot>
                 </table>

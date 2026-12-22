@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Columns3, RotateCcw } from "lucide-react";
-import { WidthInput } from "./WidthInput";
+import { MAX_COL_WIDTH, MIN_COL_WIDTH, WidthInput } from "./WidthInput";
+import { applyTableColumns } from "./DataTools";
 
 type AutoSettings = { hidden: number[]; widths: Record<string, number> };
 type TableEntry = { table: HTMLTableElement; key: string; labels: string[]; host: HTMLElement; button: HTMLButtonElement; settings: AutoSettings };
@@ -9,7 +10,10 @@ type TableEntry = { table: HTMLTableElement; key: string; labels: string[]; host
 const KEY = "soltani.autoColumns.v1";
 
 function store(): Record<string, AutoSettings> {
-  try { return JSON.parse(localStorage.getItem(KEY) || "{}"); } catch { return {}; }
+  try {
+    const value = JSON.parse(localStorage.getItem(KEY) || "{}");
+    return value && typeof value === "object" ? value : {};
+  } catch { return {}; }
 }
 
 function read(key: string): AutoSettings {
@@ -30,39 +34,24 @@ function write(key: string, value: AutoSettings) {
 }
 
 
-function applyWidth(el: HTMLElement, width?: number) {
-  if (!("colBaseW" in el.dataset)) el.dataset.colBaseW = el.style.width;
-  if (!("colBaseMinW" in el.dataset)) el.dataset.colBaseMinW = el.style.minWidth;
-  if (width) {
-    el.style.width = `${width}px`;
-    el.style.minWidth = `${width}px`;
-  } else {
-    el.style.width = el.dataset.colBaseW || "";
-    el.style.minWidth = el.dataset.colBaseMinW || "";
-  }
-}
-
 function apply(table: HTMLTableElement, settings: AutoSettings) {
-  Array.from(table.rows).forEach((tr) => {
-    let index = 0;
-    Array.from(tr.cells).forEach((cell) => {
-      // ستون‌های جمع/پابرگ معمولاً colspan دارند؛ اگر یک ستون پنهان شود،
-      // colspan باید کم شود تا سرستون‌ها و ردیف جمع با هم جابه‌جا نشوند.
-      if (!("colBaseSpan" in cell.dataset)) cell.dataset.colBaseSpan = String(cell.colSpan || 1);
-      const span = Math.max(1, Number(cell.dataset.colBaseSpan) || 1);
-      const hiddenInside = settings.hidden.filter((i) => i >= index && i < index + span).length;
-      const remaining = span - hiddenInside;
-      cell.colSpan = Math.max(1, remaining);
-      cell.classList.toggle("row-hidden", remaining <= 0);
-      if (span === 1) applyWidth(cell, settings.widths[String(index)]);
-      index += span;
-    });
-  });
+  // جدول‌های AutoColumns هم مثل بقیه باید colgroup را کنار بگذارند، fixed
+  // شوند و colspanهای footer را با ستون‌های پنهان هماهنگ کنند.
+  applyTableColumns(table, settings.hidden, settings.widths, { adjustSpans: true, markManaged: false });
 }
 
 function headerLabels(table: HTMLTableElement): string[] {
   const row = table.tHead?.rows[table.tHead.rows.length - 1];
-  return row ? Array.from(row.cells).map((c) => (c.textContent || "").trim()).filter(Boolean) : [];
+  if (!row) return [];
+  const labels: string[] = [];
+  Array.from(row.cells).forEach((cell, i) => {
+    const text = (cell.textContent || "").trim() || `ستون ${i + 1}`;
+    // سرستون‌های گروهی colspan دارند؛ برای هر ستون پایه یک برچسب لازم است
+    // وگرنه ایندکس‌ها جابه‌جا می‌شوند و پنهان‌کردن، ستون دیگری را می‌برد.
+    const span = Math.max(1, cell.colSpan || 1);
+    for (let k = 0; k < span; k += 1) labels.push(span > 1 ? `${text} ${k + 1}` : text);
+  });
+  return labels;
 }
 
 function tableKey(table: HTMLTableElement, labels: string[], tables: HTMLTableElement[]): string {
@@ -100,7 +89,12 @@ export function AutoColumns() {
     const previous = new Map(entriesRef.current.map((entry) => [entry.table, entry]));
     const tables = Array.from(document.querySelectorAll<HTMLTableElement>("table.tbl"));
     tables.forEach((table) => {
-      if (table.dataset.colManaged === "1") {
+      // اگر همین جدول منوی اختصاصی دارد (در تولبار کارت، یا در نوار ابزار
+      // جدول‌های ثبت چندگانه) منوی عمومی نباید دکمه/تنظیمات دوم بسازد.
+      const manualMenu = table.closest(".entry-table-wrap")?.parentElement?.querySelector(".entry-table-tools .col-menu-btn")
+        || table.closest(".card")?.querySelector(".col-menu-btn")
+        || table.closest(".page")?.querySelector(".page-head .col-menu-btn");
+      if (table.dataset.colManaged === "1" || manualMenu) {
         // منوی اختصاصی همان صفحه فعال است.
         const managed = entriesRef.current.find((e) => e.table === table);
         managed?.host.remove();
@@ -215,7 +209,7 @@ export function AutoColumns() {
 
   function setWidth(i: number, width: number) {
     const widths = { ...settings.widths };
-    if (width >= 40 && width <= 520) widths[String(i)] = Math.round(width);
+    if (width >= MIN_COL_WIDTH && width <= MAX_COL_WIDTH) widths[String(i)] = Math.round(width);
     else delete widths[String(i)];
     update({ ...settings, widths });
   }

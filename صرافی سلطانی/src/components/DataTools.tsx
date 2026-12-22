@@ -14,36 +14,148 @@ const OLD_COL_KEY = "soltani.columns.v1";
 type ColumnSettings = { hidden: number[]; widths: Record<string, number> };
 
 function readStore(key: string): any {
-  try { return JSON.parse(localStorage.getItem(key) || "{}"); } catch { return {}; }
+  try {
+    const value = JSON.parse(localStorage.getItem(key) || "{}");
+    return value && typeof value === "object" ? value : {};
+  } catch { return {}; }
 }
 
 
-/** عرض پیکسلی را روی سلول اعمال می‌کند و عرض اصلیِ inline را برای بازگردانی نگه می‌دارد. */
-function applyWidth(el: HTMLElement, width?: number) {
+/**
+ * عرض پیکسلی را روی سلول اعمال می‌کند و عرض اصلیِ inline را برای بازگردانی
+ * نگه می‌دارد. min-width قدیمی (که بعضی جدول‌ها/مرورگرها از خودشان می‌گذارند)
+ * پاک می‌شود؛ وگرنه ستون هرگز کوچک‌تر از آن نمی‌شود و اسکرول افقی می‌ماند.
+ */
+export function applyColumnWidth(el: HTMLElement, width?: number) {
   if (!("colBaseW" in el.dataset)) el.dataset.colBaseW = el.style.width;
   if (!("colBaseMinW" in el.dataset)) el.dataset.colBaseMinW = el.style.minWidth;
+  if (!("colBaseMaxW" in el.dataset)) el.dataset.colBaseMaxW = el.style.maxWidth;
   if (width) {
     el.style.width = `${width}px`;
-    // min-width قدیمی سلول (اگر بود) نباید مانع کوچک‌تر شدن ستون شود.
     el.style.minWidth = "0";
+    el.style.maxWidth = "none";
   } else {
     el.style.width = el.dataset.colBaseW || "";
     el.style.minWidth = el.dataset.colBaseMinW || "";
+    el.style.maxWidth = el.dataset.colBaseMaxW || "";
   }
 }
+
+/**
+ * اعمال مشترک «پنهان‌کردن ستون» و «عرض ستون» روی یک جدول.
+ *
+ * چرا DOM؟ چون جدول‌ها در همهٔ صفحه‌ها با ستون‌های شرطی و colspanهای متفاوت
+ * رندر می‌شوند؛ همین تابع هم منوی صفحه‌های اصلی و هم منوی عمومی AutoColumns
+ * را تغذیه می‌کند تا رفتار همه‌جا یکی باشد.
+ *
+ * - `colgroup` هنگام مدیریت پنهان می‌شود؛ وگرنه <col>های باقی‌مانده یک ستون
+ *   خالی در انتهای جدول می‌سازند و «پنهان‌شدن» به جابه‌جایی/فضای خالی تبدیل می‌شود.
+ * - با هر عرض دستی، جدول fixed می‌شود تا محتوا عرض انتخابی را باز نکند.
+ * - `adjustSpans` برای جدول‌هایی است که خودشان ستون‌های پنهان را از JSX حذف
+ *   نمی‌کنند (منوی عمومی)؛ در صفحه‌هایی که footer خودش colspan را حساب می‌کند
+ *   خاموش می‌ماند تا دوباره کم نشود.
+ */
+export function applyTableColumns(
+  table: HTMLTableElement,
+  hidden: number[],
+  widths: Record<string, number>,
+  options: { adjustSpans?: boolean; markManaged?: boolean } = {},
+) {
+  const headRow = table.tHead?.rows[table.tHead.rows.length - 1];
+  if (!headRow) return;
+  const widthKeys = Object.keys(widths);
+  const managed = hidden.length > 0 || widthKeys.length > 0;
+  const adjustSpans = options.adjustSpans !== false;
+
+  if (options.markManaged !== false) table.dataset.colManaged = "1";
+  table.classList.toggle("cols-sized", widthKeys.length > 0);
+  table.classList.toggle("cols-adjusted", managed);
+
+  // <colgroup> قدیمی هم ستون‌های پنهان را نگه می‌دارد؛ در حالت مدیریت‌شده
+  // آن را کنار می‌گذاریم و عرض/پنهان‌سازی را روی سلول‌ها اعمال می‌کنیم.
+  table.querySelectorAll<HTMLTableColElement>("colgroup").forEach((group) => {
+    if (!("colBaseDisplay" in group.dataset)) group.dataset.colBaseDisplay = group.style.display;
+    group.style.display = managed ? "none" : (group.dataset.colBaseDisplay || "");
+  });
+
+  Array.from(table.rows).forEach((tr) => {
+    const hasSpan = !!tr.querySelector("[colspan]");
+    // صفحه‌هایی که footer را خودشان با hidden هماهنگ می‌کنند نباید دوباره
+    // colspan را کم کنند.
+    if (hasSpan && !adjustSpans) return;
+    let index = 0;
+    Array.from(tr.cells).forEach((cell) => {
+      if (!("colBaseSpan" in cell.dataset)) cell.dataset.colBaseSpan = String(cell.colSpan || 1);
+      const baseSpan = Math.max(1, Number(cell.dataset.colBaseSpan) || 1);
+      let remaining = baseSpan;
+      if (adjustSpans) {
+        const hiddenInside = hidden.filter((i) => i >= index && i < index + baseSpan).length;
+        remaining = baseSpan - hiddenInside;
+        cell.colSpan = Math.max(1, remaining);
+      }
+      const isHidden = adjustSpans ? remaining <= 0 : (baseSpan === 1 && hidden.includes(index));
+      cell.classList.toggle("row-hidden", isHidden);
+      if (baseSpan === 1) applyColumnWidth(cell as HTMLElement, widths[String(index)]);
+      index += baseSpan;
+    });
+  });
+}
+
+type LayoutMigration = { flag: string; map: Record<number, number | undefined> };
+
+// حذف سه ستون تکراری/بی‌مصرف از جدول حواله‌ها ایندکس ستون‌های بعدی را جابه‌جا
+// می‌کند؛ تنظیمات ذخیره‌شدهٔ نسخهٔ قبلی باید یک‌بار ترجمه شود تا پنهان/عرض
+// روی ستون اشتباه نیفتد.
+const LAYOUT_MIGRATIONS: Record<string, LayoutMigration> = {
+  "rec-hawala": {
+    flag: "recHawalaColumns2026",
+    map: {
+      0: 0, 1: 1, 2: 2, 3: 3, 4: 4, 5: 5, 6: 6, 7: 7, 8: 8, 9: 9, 10: 10, 11: 11,
+      12: 12, 13: 13, 14: 14, 15: undefined, 16: 15, 17: undefined, 18: undefined,
+      19: 16, 20: 17, 21: 18, 22: 19, 23: 20,
+    },
+  },
+  "sent-hawala": {
+    flag: "sentHawalaColumns2026",
+    map: {
+      0: 0, 1: 1, 2: 2, 3: 3, 4: 4, 5: 5, 6: 6, 7: 7, 8: 8, 9: 9, 10: 10, 11: 11,
+      12: 12, 13: 13, 14: 14, 15: undefined, 16: 15, 17: 16, 18: 17, 19: 18,
+    },
+  },
+};
 
 function loadSettings(page: string): ColumnSettings {
   const all = readStore(COL_KEY);
   const value = all?.[page];
+  let settings: ColumnSettings;
   if (value && !Array.isArray(value)) {
-    return {
+    settings = {
       hidden: Array.isArray(value.hidden) ? value.hidden.filter((n: any) => Number.isInteger(n)) : [],
       widths: value.widths && typeof value.widths === "object" ? value.widths : {},
     };
+  } else {
+    // مهاجرت از نسخهٔ قدیمی که فقط ستون‌های پنهان را ذخیره می‌کرد.
+    const old = readStore(OLD_COL_KEY);
+    settings = { hidden: Array.isArray(old?.[page]) ? old[page].filter((n: any) => Number.isInteger(n)) : [], widths: {} };
   }
-  // مهاجرت از نسخهٔ قدیمی که فقط ستون‌های پنهان را ذخیره می‌کرد.
-  const old = readStore(OLD_COL_KEY);
-  return { hidden: Array.isArray(old?.[page]) ? old[page].filter((n: any) => Number.isInteger(n)) : [], widths: {} };
+
+  const migration = LAYOUT_MIGRATIONS[page];
+  const flags = all?.__layout && typeof all.__layout === "object" ? all.__layout : {};
+  if (migration && !flags[migration.flag]) {
+    const hidden = settings.hidden
+      .map((i) => migration.map[i])
+      .filter((i): i is number => typeof i === "number");
+    const widths: Record<string, number> = {};
+    Object.entries(settings.widths).forEach(([key, width]) => {
+      const to = migration.map[Number(key)];
+      if (typeof to === "number") widths[String(to)] = width;
+    });
+    settings = { hidden, widths };
+    all[page] = settings;
+    all.__layout = { ...flags, [migration.flag]: true };
+    try { localStorage.setItem(COL_KEY, JSON.stringify(all)); } catch { /* ignore */ }
+  }
+  return settings;
 }
 
 function saveSettings(page: string, settings: ColumnSettings) {
@@ -93,24 +205,10 @@ export function ColumnHider({ scopeRef, hidden, widths = {} }: {
     const root = scopeRef.current;
     if (!root) return;
     const apply = () => {
-      const hasWidths = Object.keys(widths).length > 0;
       root.querySelectorAll<HTMLTableElement>("table.tbl").forEach((table) => {
-        table.dataset.colManaged = "1";
-        // با تنظیم دستی عرض، جدول به حالت fixed می‌رود تا محتوای بلند نتواند
-        // ستون را از عرض انتخابی بزرگ‌تر کند و اسکرول افقی بی‌مورد بماند.
-        table.classList.toggle("cols-sized", hasWidths);
-        const headRow = table.tHead?.rows[table.tHead.rows.length - 1];
-        if (!headRow) return;
-        const colgroup = table.querySelector("colgroup");
-        const cols = colgroup && colgroup.children.length === headRow.cells.length ? colgroup.children : null;
-        Array.from(table.rows).forEach((tr) => {
-          if (tr.querySelector("[colspan]")) return;
-          Array.from(tr.cells).forEach((cell, i) => {
-            cell.classList.toggle("row-hidden", hidden.includes(i));
-            applyWidth(cell as HTMLElement, widths[String(i)]);
-            if (cols?.[i]) applyWidth(cols[i] as HTMLElement, widths[String(i)]);
-          });
-        });
+        // صفحه‌هایی که footer را خودشان با hidden هماهنگ می‌کنند
+        // (مثل حواله‌ها) با data-span-managed علامت خورده‌اند.
+        applyTableColumns(table, hidden, widths, { adjustSpans: table.dataset.spanManaged !== "1" });
       });
     };
     apply();

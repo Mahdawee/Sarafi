@@ -267,6 +267,9 @@ function NewJournalModal({ open, onClose, currencies, company, customers, onSave
   const [mashkok, setMashkok] = useState(false);
   const [comm, setComm] = useState(false);
   const [queue, setQueue] = useState<Row[]>([]);
+  const queueTableScope = useRef<HTMLDivElement>(null);
+  const queueCols = useColumnVisibility("journal-queue");
+  const queueLabels = ["تایپ کردن", "حساب", "واحد پول", "مبلغ", "Details", "انجام"];
   const blank = () => ({ account: "", transType: "credit" as const, currency: preferredCurrency(currencies), amount: "", description: "" });
   const [entry, setEntry] = useState<Row>(blank());
   const set = (k: keyof Row, v: any) => setEntry((x) => ({ ...x, [k]: v }));
@@ -347,9 +350,15 @@ function NewJournalModal({ open, onClose, currencies, company, customers, onSave
           <label><input type="checkbox" checked={comm} onChange={(e) => setComm(e.target.checked)} /> همین معامله مربوط کمیشن است؟</label>
         </div>
 
-        <button type="button" className="pill-add" style={{ marginTop: 10 }} onClick={addRow}>افزودن به لیست</button>
+        <div className="entry-table-tools" style={{ marginTop: 10 }}>
+          <button type="button" className="pill-add" style={{ margin: 0 }} onClick={addRow}>افزودن به لیست</button>
+          <ColumnMenu labels={queueLabels} hidden={queueCols.hidden} onToggle={queueCols.toggle}
+            onReset={queueCols.reset} widths={queueCols.widths} onWidth={queueCols.setWidth}
+            onResetWidths={queueCols.resetWidths} />
+        </div>
 
-        <div className="entry-table-wrap">
+        <div className="entry-table-wrap" ref={queueTableScope}>
+          <ColumnHider scopeRef={queueTableScope} hidden={queueCols.hidden} widths={queueCols.widths} />
           <table className="tbl">
             <thead><tr><th>تایپ کردن</th><th>حساب</th><th>واحد پول</th><th>مبلغ</th><th>Details</th><th>انجام</th></tr></thead>
             <tbody>
