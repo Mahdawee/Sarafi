@@ -116,6 +116,10 @@ it("فرم ثبت مشتری جدید فیلدهای صفحهٔ مرجع را د
     "موجودی قبلی برای انتقال حساب ها از کتاب به کامپیوتر", "ادرس نمایندگی"]) {
     expect(txt, label).toContain(label);
   }
+  // فرم باید شبکه‌ای باشد (نه یک فیلد در هر سطر) و همهٔ ۲۴ فیلد در گریدها باشند.
+  const grids = container.querySelectorAll(".customer-form .entry-grid.entry-grid-4");
+  expect(grids.length).toBe(4);
+  expect(container.querySelectorAll(".customer-form .entry-grid.entry-grid-4 > .field").length).toBe(24);
 }, 40000);
 
 it("زبان رابط کاربری از نوار بالا به انگلیسی و پشتو عوض می‌شود", async () => {

@@ -307,20 +307,30 @@ function RecModal({ open, onClose, currencies, customers, company, onSaved }: {
   // انتخاب «از حساب» است. کش و توکن مانند فرم ارسالی از رقابت جلوگیری می‌کنند.
   const numberCache = useRef<Record<string, string>>({});
   const numberToken = useRef(0);
+  // هنگام بازشدن، فرم ابتدا باید به حالت خالی برگردد؛ تا آن لحظه افکت
+  // نمایندگی نباید با مقدار قدیمی فرم شماره را عوض کند.
+  const resetting = useRef(false);
 
   useEffect(() => {
     if (!open) return;
     setShowInfo(false);
     setQueue([]);
     numberCache.current = {};
+    resetting.current = true;
+    // فرم باید تمیز باز شود؛ در غیر این صورت نمایندگی/نمبر فرم قبلی تا
+    // رسیدن درخواست باقی می‌ماند و شمارهٔ غلط نمایش داده می‌شد.
+    setF({ ...blank(), hawalaNum: "" });
     const token = ++numberToken.current;
     nextNumber("recieved_hawala", "rec_hawala_num").then((n) => {
-      if (numberToken.current === token) setF({ ...blank(), hawalaNum: n });
+      if (numberToken.current !== token) return;
+      setF((x: any) => (x.fromAccount || x.hawalaNum ? x : { ...x, hawalaNum: n }));
     });
   }, [open]);
 
   useEffect(() => {
-    if (!open || !f.fromAccount) return;
+    if (!open) return;
+    if (!f.fromAccount) { resetting.current = false; return; }
+    if (resetting.current) return;
     const rep = f.fromAccount;
     const token = ++numberToken.current;
     const cached = numberCache.current[rep];
@@ -337,8 +347,8 @@ function RecModal({ open, onClose, currencies, customers, company, onSaved }: {
 
   const set = (k: string, v: any) => setF((x: any) => ({ ...x, [k]: v }));
   const isExchange = f.hawalaIsRate === "exchange";
-  // حساب شرکت هم مجاز است (برای حواله‌های نقدی/داخلی) و در انتهای فهرست
-  // نمایندگی‌ها می‌آید؛ سایر مشتریان عادی در این فهرست دیده نمی‌شوند.
+  // حساب شرکت هم مجاز است (برای حواله‌های نقدی/داخلی) و در همین فهرست
+  // می‌آید؛ سایر مشتریان عادی در این فهرست دیده نمی‌شوند.
   const companyOption = useMemo(() => {
     if (!company?.uid) return null;
     return (customers || []).find((c: any) => c.uid === company.uid)
@@ -358,6 +368,19 @@ function RecModal({ open, onClose, currencies, customers, company, onSaved }: {
   const nameOf = (uid: string) => customerNames.get(uid) || uid || "—";
   const ccyName = (uid: string) => currencyNames.get(uid) || "—";
 
+  function updateRow(index: number, patch: any) {
+    setQueue((q) => q.map((r, i) => (i === index ? { ...r, ...patch } : r)));
+  }
+
+  function updateSendAmount(index: number, value: string) {
+    setQueue((q) => q.map((r, i) => {
+      if (i !== index) return r;
+      return r.hawalaIsRate === "exchange"
+        ? { ...r, sendAmount: value }
+        : { ...r, sendAmount: value, recAmount: value };
+    }));
+  }
+
   function addRow() {
     if (!f.fromAccount) return toast.push("از حساب را انتخاب کنید", "error");
     if (!f.sender || !f.receiver) return toast.push("نام فرستنده و گیرنده ضروری است", "error");
@@ -376,6 +399,8 @@ function RecModal({ open, onClose, currencies, customers, company, onSaved }: {
 
   async function submit() {
     if (!queue.length) return toast.push("حداقل یک حواله را به لیست اضافه کنید", "error");
+    const invalid = queue.find((r) => !r.fromAccount || !String(r.hawalaNum || "").trim() || !String(r.sender || "").trim() || !String(r.receiver || "").trim() || !num(r.sendAmount));
+    if (invalid) return toast.push("نمایندگی، نمبر حواله، فرستنده، گیرنده و مبلغ هر ردیف را کامل کنید", "error");
     setBusy(true);
     try {
       const n = await createReceivedHawala(queue.map((r) => ({
@@ -468,7 +493,7 @@ function RecModal({ open, onClose, currencies, customers, company, onSaved }: {
           <span>به حساب <b style={{ color: "var(--m-danger)" }}>0.00</b></span>
         </div>
         <div className="entry-grid entry-grid-2" style={{ marginTop: 4 }}>
-          <Field label="از حساب"><CustomerPicker customers={fromReps} value={f.fromAccount} onChange={(v) => set("fromAccount", v)} allowEmpty={false} /></Field>
+          <Field label="از حساب"><CustomerPicker customers={fromReps} value={f.fromAccount} onChange={(v) => { resetting.current = false; set("fromAccount", v); }} allowEmpty={false} /></Field>
           <Field label="به حساب"><CustomerPicker customers={customers} value={f.toAccount} onChange={(v) => set("toAccount", v)} /></Field>
         </div>
 
@@ -534,12 +559,20 @@ function RecModal({ open, onClose, currencies, customers, company, onSaved }: {
               {queue.map((r, i) => (
                 <tr key={i}>
                   <td><DateText value={r.date} /></td>
-                  <td className="ltr">{r.hawalaNum}</td>
-                  <td>{r.sender}</td>
-                  <td>{r.receiver}</td>
-                  <td className="ltr money">{fmt(r.sendAmount)} <small>{ccyName(r.sendCurrency)}</small></td>
+                  <td><input className="input ltr queue-input num" inputMode="numeric" value={r.hawalaNum ?? ""} onChange={(e) => updateRow(i, { hawalaNum: e.target.value })} /></td>
+                  <td><input className="input queue-input" value={r.sender ?? ""} onChange={(e) => updateRow(i, { sender: e.target.value })} /></td>
+                  <td><input className="input queue-input" value={r.receiver ?? ""} onChange={(e) => updateRow(i, { receiver: e.target.value })} /></td>
+                  <td className="ltr money">
+                    <input className="input ltr queue-input money" inputMode="decimal" value={r.sendAmount ?? ""} onChange={(e) => updateSendAmount(i, e.target.value)} />
+                    <small>{ccyName(r.sendCurrency)}</small>
+                  </td>
                   <td className="ltr">{r.hawalaIsRate === "exchange" ? fmt(r.rate, 2) : "—"}</td>
-                  <td className="ltr money">{fmt(r.recAmount || r.sendAmount)} <small>{ccyName(r.hawalaIsRate === "exchange" ? r.recCurrency : r.sendCurrency)}</small></td>
+                  <td className="ltr money">
+                    {r.hawalaIsRate === "exchange"
+                      ? <input className="input ltr queue-input money" inputMode="decimal" value={r.recAmount ?? ""} onChange={(e) => updateRow(i, { recAmount: e.target.value })} />
+                      : <span className="money-display">{fmt(r.sendAmount)}</span>}
+                    <small>{ccyName(r.hawalaIsRate === "exchange" ? r.recCurrency : r.sendCurrency)}</small>
+                  </td>
                   <td>{r.recHawalaType === "rec_hawala_without_account" ? company.name : nameOf(r.fromAccount)}</td>
                   <td>{nameOf(r.toAccount)}</td>
                   <td className="ltr">{fmt(r.debitCommission)}</td>

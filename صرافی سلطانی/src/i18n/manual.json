@@ -5635,5 +5635,13 @@
 "اسناد و مدارک": {
 "en": "Documents",
 "ps": "اسناد او مدارک"
+},
+"نمبر حواله، فرستنده، گیرنده و مبلغ هر ردیف را کامل کنید": {
+"en": "Complete the hawala number, sender, receiver and amount for every row",
+"ps": "د هرې کرښې لپاره د حوالې نمبر، لېږدونکی، ترلاسه کوونکی او مقدار بشپړ کړئ"
+},
+"نمایندگی، نمبر حواله، فرستنده، گیرنده و مبلغ هر ردیف را کامل کنید": {
+"en": "Complete the representative, hawala number, sender, receiver and amount for every row",
+"ps": "د هرې کرښې لپاره نمایندګي، د حوالې نمبر، لېږدونکی، ترلاسه کوونکی او مقدار بشپړ کړئ"
 }
 }

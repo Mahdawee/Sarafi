@@ -99,7 +99,7 @@ export default function CustomerNew() {
         <div className="card-body">
           <div className="customer-form-section">
             <h3 className="ms-section-title">معلومات مشتری</h3>
-            <div className="entry-grid-4">
+            <div className="entry-grid entry-grid-4">
               <div className="field"><label>نام</label><input className="input" value={f.firstname} onChange={(e) => set("firstname", e.target.value)} /></div>
               <div className="field"><label>نام خانوادگی</label><input className="input" value={f.lastname} onChange={(e) => set("lastname", e.target.value)} /></div>
               <div className="field"><label>نوعیت مشتری</label>
@@ -123,7 +123,7 @@ export default function CustomerNew() {
 
           <div className="customer-form-section">
             <h3 className="ms-section-title">دسترسی به استتمنت</h3>
-            <div className="entry-grid-4">
+            <div className="entry-grid entry-grid-4">
               <div className="field"><label>دسترسی به حساب خود میدهید؟</label>
                 <select className="select" value={f.statement_access} onChange={(e) => set("statement_access", e.target.value)}>
                   <option value="no">نه</option><option value="yes">بلی</option>
@@ -137,7 +137,7 @@ export default function CustomerNew() {
 
           <div className="customer-form-section">
             <h3 className="ms-section-title">احراز هویت و KYC</h3>
-            <div className="entry-grid-4">
+            <div className="entry-grid entry-grid-4">
               <div className="field"><label>نوعیت کارت هویت</label>
                 <select className="select" value={f.card_type} onChange={(e) => set("card_type", e.target.value)}>
                   <option value="">انتخاب</option><option value="passport">پاسپورت</option><option value="nic">تذکره</option>
@@ -163,7 +163,7 @@ export default function CustomerNew() {
 
           <div className="customer-form-section">
             <h3 className="ms-section-title">اسناد و مدارک</h3>
-            <div className="entry-grid-4">
+            <div className="entry-grid entry-grid-4">
               {fileField("attachment", "اپلود نمودن فایل")}
               {fileField("profile_img", "عکس مشتری")}
               {fileField("cnic_img", "کپی تذکره")}

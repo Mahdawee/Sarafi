@@ -300,20 +300,30 @@ function SentModal({ open, onClose, currencies, customers, company, onSaved }: {
   // درخواست‌های ناهم‌زمان (تغییر سریع نمایندگی) جلوگیری می‌کند.
   const numberCache = useRef<Record<string, string>>({});
   const numberToken = useRef(0);
+  // هنگام بازشدن، فرم ابتدا باید به حالت خالی برگردد؛ تا آن لحظه افکت
+  // نمایندگی نباید با مقدار قدیمی فرم شماره را عوض کند.
+  const resetting = useRef(false);
 
   useEffect(() => {
     if (!open) return;
     setShowInfo(false);
     setQueue([]);
     numberCache.current = {};
+    resetting.current = true;
+    // فرم باید همیشه تمیز باز شود؛ قبلاً مقدار نمایندگی/نمبر فرم قبلی تا
+    // رسیدن درخواست ناهم‌زمان باقی می‌ماند و شمارهٔ نمایندگی قدیمی می‌آمد.
+    setF({ ...blank(), hawalaNum: "" });
     const token = ++numberToken.current;
     nextNumber("sent_hawala", "hawala_num").then((n) => {
-      if (numberToken.current === token) setF({ ...blank(), hawalaNum: n });
+      if (numberToken.current !== token) return;
+      setF((x: any) => (x.toAccount || x.hawalaNum ? x : { ...x, hawalaNum: n }));
     });
   }, [open]);
 
   useEffect(() => {
-    if (!open || !f.toAccount) return;
+    if (!open) return;
+    if (!f.toAccount) { resetting.current = false; return; }
+    if (resetting.current) return;
     const rep = f.toAccount;
     const token = ++numberToken.current;
     const cached = numberCache.current[rep];
@@ -342,6 +352,20 @@ function SentModal({ open, onClose, currencies, customers, company, onSaved }: {
   const nameOf = (uid: string) => customerNames.get(uid) || uid || "—";
   const ccyName = (uid: string) => currencyNames.get(uid) || "—";
 
+  function updateRow(index: number, patch: any) {
+    setQueue((q) => q.map((r, i) => (i === index ? { ...r, ...patch } : r)));
+  }
+
+  function updateSendAmount(index: number, value: string) {
+    setQueue((q) => q.map((r, i) => {
+      if (i !== index) return r;
+      // در حوالهٔ ساده مبلغ دریافت همان مبلغ ارسال است؛ در تبادله‌ای مستقل می‌ماند.
+      return r.hawalaIsRate === "exchange"
+        ? { ...r, sendAmount: value }
+        : { ...r, sendAmount: value, recAmount: value };
+    }));
+  }
+
   function addRow() {
     if (!f.sender || !f.receiver) return toast.push("نام فرستنده و گیرنده ضروری است", "error");
     if (!f.hawalaNum) return toast.push("نمبر حواله ضروری است", "error");
@@ -360,6 +384,8 @@ function SentModal({ open, onClose, currencies, customers, company, onSaved }: {
 
   async function submit() {
     if (!queue.length) return toast.push("حداقل یک حواله را به لیست اضافه کنید", "error");
+    const invalid = queue.find((r) => !String(r.hawalaNum || "").trim() || !String(r.sender || "").trim() || !String(r.receiver || "").trim() || !num(r.sendAmount));
+    if (invalid) return toast.push("نمبر حواله، فرستنده، گیرنده و مبلغ هر ردیف را کامل کنید", "error");
     setBusy(true);
     try {
       const n = await createSentHawala(queue.map((r) => ({
@@ -452,7 +478,7 @@ function SentModal({ open, onClose, currencies, customers, company, onSaved }: {
               ? <input className="input" readOnly value={company.name} />
               : <CustomerPicker customers={customers} value={f.fromAccount} onChange={(v) => set("fromAccount", v)} allowEmpty={false} />}
           </Field>
-          <Field label="به کجا"><CustomerPicker customers={toReps} value={f.toAccount} onChange={(v) => set("toAccount", v)} /></Field>
+          <Field label="به کجا"><CustomerPicker customers={toReps} value={f.toAccount} onChange={(v) => { resetting.current = false; set("toAccount", v); }} /></Field>
         </div>
 
         <div className="entry-grid" style={{ marginTop: 10, alignItems: "end" }}>
@@ -508,12 +534,20 @@ function SentModal({ open, onClose, currencies, customers, company, onSaved }: {
               {queue.map((r, i) => (
                 <tr key={i}>
                   <td><DateText value={r.date} /></td>
-                  <td className="ltr">{r.hawalaNum}</td>
-                  <td>{r.sender}</td>
-                  <td>{r.receiver}</td>
-                  <td className="ltr money">{fmt(r.sendAmount)} <small>{ccyName(r.sendCurrency)}</small></td>
+                  <td><input className="input ltr queue-input num" inputMode="numeric" value={r.hawalaNum ?? ""} onChange={(e) => updateRow(i, { hawalaNum: e.target.value })} /></td>
+                  <td><input className="input queue-input" value={r.sender ?? ""} onChange={(e) => updateRow(i, { sender: e.target.value })} /></td>
+                  <td><input className="input queue-input" value={r.receiver ?? ""} onChange={(e) => updateRow(i, { receiver: e.target.value })} /></td>
+                  <td className="ltr money">
+                    <input className="input ltr queue-input money" inputMode="decimal" value={r.sendAmount ?? ""} onChange={(e) => updateSendAmount(i, e.target.value)} />
+                    <small>{ccyName(r.sendCurrency)}</small>
+                  </td>
                   <td className="ltr">{r.hawalaIsRate === "exchange" ? fmt(r.rate, 2) : "—"}</td>
-                  <td className="ltr money">{fmt(r.recAmount || r.sendAmount)} <small>{ccyName(r.hawalaIsRate === "exchange" ? r.recCurrency : r.sendCurrency)}</small></td>
+                  <td className="ltr money">
+                    {r.hawalaIsRate === "exchange"
+                      ? <input className="input ltr queue-input money" inputMode="decimal" value={r.recAmount ?? ""} onChange={(e) => updateRow(i, { recAmount: e.target.value })} />
+                      : <span className="money-display">{fmt(r.sendAmount)}</span>}
+                    <small>{ccyName(r.hawalaIsRate === "exchange" ? r.recCurrency : r.sendCurrency)}</small>
+                  </td>
                   <td>{r.hawalaType === "sent_hawala_cash" ? company.name : nameOf(r.fromAccount)}</td>
                   <td>{nameOf(r.toAccount)}</td>
                   <td className="ltr">{fmt(r.debitCommission)}</td>
