@@ -1245,7 +1245,7 @@ html[dir="ltr"] .setting-row-chevron { transform: rotate(180deg); }
 @media (min-width: 761px) { .bottom-nav { display: none; } }
 
 @media print {
-  .sidebar, .topbar, .bottom-nav, .actions, .toolbar, .pagination, .quick-menu, .toasts { display: none !important; }
+  .sidebar, .topbar, .bottom-nav, .actions, .toolbar, .pagination, .quick-menu, .toasts, .readonly-note { display: none !important; }
   .page { padding: 0; }
   .card { box-shadow: none; border-color: #ccc; }
   body { background: var(--card); }
@@ -2950,3 +2950,11 @@ html[dir] .topbar-history .icon-btn.history-btn:hover:not(:disabled) {
   background: var(--paper-2);
   border-color: transparent;
 }
+
+/* تب دوم مرورگر: فقط نمایشی؛ نوشتن در تب اصلی انجام می‌شود. */
+.readonly-note {
+  display: flex; align-items: center; gap: 8px; padding: 8px 16px;
+  background: var(--amber-soft); color: var(--amber); border-bottom: 1px solid #f1ddba;
+  font-size: 11px; font-weight: 600;
+}
+.readonly-note svg { flex: 0 0 auto; }

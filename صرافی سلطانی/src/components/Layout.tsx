@@ -4,10 +4,11 @@ import {
   ArrowDown, ArrowLeftRight, BadgeDollarSign, BarChart3, BookOpen,
   ChevronDown, CreditCard, FileSpreadsheet, LayoutDashboard, LogOut, Menu,
   ReceiptText, Search, Settings, Users, Wallet, X, ArrowUp,
-  CircleDollarSign, ArrowDownUp, Clock3, Plus, Minus, ExternalLink,
+  CircleDollarSign, ArrowDownUp, Clock3, Plus, Minus, ExternalLink, Eye,
 } from "lucide-react";
 import { useApp, loadCustomersForPicker } from "../state/app";
 import { logout } from "../db/auth";
+import { isDatabaseReadOnly } from "../db/database";
 import { balancesByCurrency, type CurrencyBalance } from "../db/queries";
 import { CustomerPicker, Logo, Modal, useToast } from "./ui";
 import { LanguageSwitch } from "./LanguageSwitch";
@@ -181,6 +182,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
       setCollapsed((c) => ({ ...c, [key]: false }));
     }
   }, [location.pathname]);
+  const readOnly = isDatabaseReadOnly();
 
   useEffect(() => {
     let alive = true;
@@ -401,6 +403,12 @@ export function Layout({ children }: { children: React.ReactNode }) {
           </span>
         </button>
       </header>
+      {readOnly && (
+        <div className="readonly-note" role="status">
+          <Eye size={15} />
+          <span>{t("این تب فقط برای نمایش است؛ برای ویرایش، تغییرات را در تب اصلی انجام دهید.")}</span>
+        </div>
+      )}
       {quickOpen && <div className="quick-scrim" onClick={() => setQuickOpen(false)} />}
       {quickOpen && (
         <div className="quick-menu" role="menu" style={quickPos || undefined}>

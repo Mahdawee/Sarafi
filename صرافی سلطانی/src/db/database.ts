@@ -17,6 +17,8 @@ export interface RunResult {
 
 export interface SqlAdapter {
   readonly kind: "tauri" | "browser";
+  /** تب دوم مرورگر فقط نمایشی است تا دو نسخهٔ حافظه‌ای روی هم ذخیره نشوند. */
+  readonly readOnly?: boolean;
   all<T = Row>(sql: string, params?: SqlValue[]): Promise<T[]>;
   run(sql: string, params?: SqlValue[]): Promise<RunResult>;
   exec(sql: string): Promise<void>;
@@ -79,16 +81,35 @@ async function idbClear(): Promise<void> {
   });
 }
 
+/**
+ * قفل نویسندهٔ مرورگر: اولین تب قفل را برای عمر همان صفحه نگه می‌دارد و
+ * تب‌های بعدی فقط نمایشی می‌شوند. پشتیبانی Web Locks در مرورگرهای مدرن
+ * هست؛ در محیط‌های بدون آن، رفتار قبلی (نوشتن) حفظ می‌شود.
+ */
+async function acquireBrowserWriter(): Promise<boolean> {
+  if (typeof navigator === "undefined" || !navigator.locks) return true;
+  try {
+    return await new Promise<boolean>((resolve) => {
+      navigator.locks!.request("sarafi-soltani.writer", { mode: "exclusive", ifAvailable: true }, (lock) => {
+        if (!lock) { resolve(false); return; }
+        resolve(true);
+        return new Promise<void>(() => {});
+      }).catch(() => resolve(true));
+    });
+  } catch { return true; }
+}
+
 class BrowserAdapter implements SqlAdapter {
   readonly kind = "browser" as const;
+  readonly readOnly: boolean;
   private db: any;
   private saveTimer: any = null;
   private saving: Promise<void> | null = null;
   private dirty = false;
 
-  constructor(db: any) { this.db = db; }
+  constructor(db: any, readOnly = false) { this.db = db; this.readOnly = readOnly; }
 
-  static async create(): Promise<BrowserAdapter> {
+  static async create(readOnly = false): Promise<BrowserAdapter> {
     const [{ default: initSqlJs }, wasmUrl] = await Promise.all([
       import("sql.js/dist/sql-wasm.js"),
       import("sql.js/dist/sql-wasm.wasm?url").then((m) => m.default),
@@ -96,9 +117,19 @@ class BrowserAdapter implements SqlAdapter {
     const SQL = await initSqlJs({ locateFile: () => wasmUrl });
     const bytes = await idbGet(IDB_KEY);
     const db = bytes && bytes.length ? new SQL.Database(bytes) : new SQL.Database();
-    const a = new BrowserAdapter(db);
+    // در وب، sql.js کل پایگاه‌داده را در حافظه نگه می‌دارد. اگر دو تب هم‌زمان
+    // بنویسند، تب قدیمی می‌تواند کل فایل را با نسخهٔ کهنه بازنویسی کند. پس
+    // تنها یک تب اجازهٔ نوشتن دارد؛ بقیهٔ تب‌ها فقط نمایشی‌اند.
+    const webReadOnly = readOnly || !(await acquireBrowserWriter());
+    const a = new BrowserAdapter(db, webReadOnly);
     a.execScript("PRAGMA journal_mode=MEMORY; PRAGMA foreign_keys=OFF;");
     return a;
+  }
+
+  private assertWritable() {
+    if (this.readOnly) {
+      throw new Error("این تب فقط برای نمایش است؛ تغییرات را در تب اصلی انجام دهید");
+    }
   }
 
   private execScript(sql: string) {
@@ -118,6 +149,7 @@ class BrowserAdapter implements SqlAdapter {
   }
 
   async run(sql: string, params: SqlValue[] = []): Promise<RunResult> {
+    this.assertWritable();
     if (params && params.length) {
       const stmt = this.db.prepare(sql);
       try { stmt.bind(params as any[]); stmt.step(); } finally { stmt.free(); }
@@ -131,12 +163,13 @@ class BrowserAdapter implements SqlAdapter {
     return { changes, lastInsertRowid };
   }
 
-  async exec(sql: string): Promise<void> { this.execScript(sql); this.schedulePersist(); }
-  async begin(): Promise<void> { this.execScript("BEGIN"); }
-  async commit(): Promise<void> { this.execScript("COMMIT"); await this.persist(); }
+  async exec(sql: string): Promise<void> { this.assertWritable(); this.execScript(sql); this.schedulePersist(); }
+  async begin(): Promise<void> { this.assertWritable(); this.execScript("BEGIN"); }
+  async commit(): Promise<void> { this.assertWritable(); this.execScript("COMMIT"); await this.persist(); }
   async rollback(): Promise<void> { this.execScript("ROLLBACK"); }
 
   async persist(): Promise<void> {
+    if (this.readOnly) return;
     if (this.saveTimer) { clearTimeout(this.saveTimer); this.saveTimer = null; }
     if (this.saving) await this.saving;
     this.dirty = false;
@@ -168,6 +201,7 @@ class BrowserAdapter implements SqlAdapter {
 
 class TauriAdapter implements SqlAdapter {
   readonly kind = "tauri" as const;
+  readonly readOnly = false;
   private db: any;
   /** همهٔ عملیات روی یک زنجیره اجرا می‌شوند تا دو کوئری هم‌زمان از pool
    *  دو connection نگیرند و فایل SQLite قفل نشود. */
@@ -263,14 +297,14 @@ export async function initDatabase(onProgress?: (msg: string) => void): Promise<
   if (initPromise) return initPromise;
   initPromise = (async () => {
     onProgress?.("آماده‌سازی موتور پایگاه‌داده…");
-    const a = isTauri() ? await TauriAdapter.create() : await BrowserAdapter.create();
+    const secondary = firstDatabaseOpen && typeof window !== "undefined"
+      && new URLSearchParams(window.location.search).get("sarafi-tab") === "1";
+    const a = isTauri() ? await TauriAdapter.create() : await BrowserAdapter.create(secondary);
     adapter = a;
     // پنجرهٔ دوم در نخستین باز شدن از ساختار موجود استفاده می‌کند؛ اجرای
     // دوبارهٔ DDL/reconcile می‌تواند هنگام باز بودن تب اول قفل ایجاد کند.
     // بازیابی/جایگزینی پایگاه‌داده در همان پنجره همچنان schema را می‌سازد.
-    const secondary = firstDatabaseOpen && typeof window !== "undefined"
-      && new URLSearchParams(window.location.search).get("sarafi-tab") === "1";
-    if (!secondary) await ensureSchema(a, onProgress);
+    if (!secondary && !a.readOnly) await ensureSchema(a, onProgress);
     firstDatabaseOpen = false;
     return a;
   })();
@@ -280,6 +314,11 @@ export async function initDatabase(onProgress?: (msg: string) => void): Promise<
 export function db(): SqlAdapter {
   if (!adapter) throw new Error("پایگاه‌داده هنوز آماده نیست");
   return adapter;
+}
+
+/** آیا این تب مرورگر فقط برای نمایش باز شده است؟ */
+export function isDatabaseReadOnly(): boolean {
+  return adapter?.readOnly === true;
 }
 
 /**

@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect, useState } from "react";
 import { HashRouter, Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { AlertTriangle, RotateCw } from "lucide-react";
-import { initDatabase } from "./db/database";
+import { initDatabase, isDatabaseReadOnly } from "./db/database";
 import { ensureSeed } from "./db/seed";
 import { ensureDefaultAdmin } from "./db/auth";
 import { ensureOpeningBalanceStatements, ensureTradeStatements } from "./db/accounting";
@@ -156,7 +156,8 @@ export default function App() {
         if (cancelled) return;
         // تب/پنجرهٔ دوم فقط به همان پایگاه داده وصل می‌شود؛ تعمیرات و seed را
         // دوباره اجرا نمی‌کند تا هنگام کار هم‌زمان دو تب قفل ایجاد نشود.
-        const secondaryTab = new URLSearchParams(window.location.search).get("sarafi-tab") === "1";
+        const secondaryTab = new URLSearchParams(window.location.search).get("sarafi-tab") === "1"
+          || isDatabaseReadOnly();
         if (!secondaryTab) {
           // ترمیم یک‌بارهٔ قیدهای افتتاحیه‌ای که در بکاپ قدیمی در استیتمنت نیامده‌اند.
           try { await ensureOpeningBalanceStatements(); } catch (e) { console.warn("opening balance repair", e); }
