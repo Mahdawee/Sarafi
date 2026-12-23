@@ -2,8 +2,9 @@ import { useEffect, useState } from "react";
 import { Copy, KeyRound, ShieldCheck } from "lucide-react";
 import { Logo } from "./ui";
 import {
-  clearLicenseText, currentDeviceCode, licenseSummary, saveLicenseText, storedLicenseText, verifyLicense,
-  type LicensePayload,
+  clearLicenseText, clearOwnerActivation, currentDeviceCode, licenseSummary, makeOwnerActivation,
+  ownerCodeMatches, ownerStoredPayload, saveLicenseText, saveOwnerActivation, storedLicenseText,
+  verifyLicense, type LicensePayload,
 } from "../license/license";
 
 /**
@@ -25,6 +26,11 @@ export function LicenseGate({ children }: { children: React.ReactNode }) {
     if (testing) return;
     let alive = true;
     (async () => {
+      const owner = ownerStoredPayload();
+      if (owner) {
+        if (alive) { setPayload(owner); setChecking(false); }
+        return;
+      }
       const code = await currentDeviceCode().catch(() => "");
       if (!alive) return;
       setDevice(code);
@@ -42,6 +48,7 @@ export function LicenseGate({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (testing || !payload) return;
     const timer = window.setInterval(async () => {
+      if (ownerStoredPayload()) return; // فعال‌سازی owner دائمی است و بازنگری نمی‌خواهد
       const code = await currentDeviceCode().catch(() => device);
       const res = await verifyLicense(storedLicenseText() || "", code);
       if (!res.ok) { setPayload(null); setError(res.error || "مدت لایسنس پایان یافته است"); }
@@ -54,6 +61,12 @@ export function LicenseGate({ children }: { children: React.ReactNode }) {
     setBusy(true);
     setError("");
     try {
+      if (await ownerCodeMatches(text)) {
+        const owner = makeOwnerActivation();
+        saveOwnerActivation(owner);
+        setPayload(owner);
+        return;
+      }
       const res = await verifyLicense(text, device);
       if (!res.ok || !res.payload) { setError(res.error || "لایسنس معتبر نیست"); return; }
       saveLicenseText(text);
@@ -95,7 +108,7 @@ export function LicenseGate({ children }: { children: React.ReactNode }) {
             <label className="license-field">
               <span><KeyRound size={14} /> متن لایسنس</span>
               <textarea value={text} onChange={(e) => setText(e.target.value)}
-                placeholder="محتوای فایل .license.txt یا توکن v1.… را اینجا بچسبانید"
+                placeholder="محتوای فایل .license.txt، توکن v1.… یا کد owner را اینجا بچسبانید"
                 dir="ltr" spellCheck={false} />
             </label>
             <button className="btn btn-gold license-activate" disabled={!text.trim() || busy} onClick={activate}>
@@ -121,9 +134,12 @@ export function LicenseInfoCard() {
     let alive = true;
     (async () => {
       const code = await currentDeviceCode().catch(() => "");
-      const res = await verifyLicense(storedLicenseText() || "", code);
       if (!alive) return;
       setDevice(code);
+      const owner = ownerStoredPayload();
+      if (owner) { setPayload(owner); return; }
+      const res = await verifyLicense(storedLicenseText() || "", code);
+      if (!alive) return;
       setPayload(res.ok ? res.payload || null : null);
     })();
     return () => { alive = false; };
@@ -144,7 +160,7 @@ export function LicenseInfoCard() {
         </div>
         <div className="card-actions" style={{ justifyContent: "flex-start" }}>
           <button className="btn btn-sm" onClick={copy}><Copy size={14} /> {copied ? "کپی شد" : "کپی کد دستگاه"}</button>
-          <button className="btn btn-sm" onClick={() => { clearLicenseText(); location.reload(); }}>تغییر لایسنس</button>
+          <button className="btn btn-sm" onClick={() => { clearLicenseText(); clearOwnerActivation(); location.reload(); }}>تغییر لایسنس</button>
         </div>
         <div className="muted-note" style={{ marginTop: 8 }}>برای تمدید یا ساخت لایسنس تازه، کد دستگاه را به مدیر بدهید.</div>
       </div>

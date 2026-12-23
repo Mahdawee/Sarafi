@@ -1,5 +1,6 @@
 import {
   DEVICE_STORAGE_KEY, LICENSE_PRODUCT, LICENSE_PUBLIC_KEY_SPKI, LICENSE_STORAGE_KEY, LICENSE_VERSION,
+  OWNER_CODE_CONTEXT, OWNER_CODE_SHA256, OWNER_STORAGE_KEY,
 } from "./config";
 
 export interface LicensePayload {
@@ -118,6 +119,52 @@ export async function verifyLicenseWithKey(
   } catch (e: any) {
     return { ok: false, error: String(e?.message || e) };
   }
+}
+
+export async function ownerCodeMatches(input: string, expectedHash?: string): Promise<boolean> {
+  const code = String(input || "").trim();
+  if (!code) return false;
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`${OWNER_CODE_CONTEXT}|${code}`));
+  const hex = Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, "0")).join("");
+  return hex === (expectedHash || OWNER_CODE_SHA256);
+}
+
+/** بار مصنوعی لایسنس owner — امضا ندارد؛ فقط با کد owner ساخته و ذخیره می‌شود. */
+export function makeOwnerActivation(issuedAt: string = new Date().toISOString()): LicensePayload {
+  return {
+    v: LICENSE_VERSION,
+    product: LICENSE_PRODUCT,
+    id: "OWNER",
+    licensee: "مالک سیستم",
+    org: "صرافی سلطانی",
+    edition: "owner",
+    issuedAt,
+    expiresAt: null,
+    machine: null,
+    features: ["owner", "all"],
+    note: "فعال‌سازی دائمی با کد owner",
+  };
+}
+
+/** فعال‌سازی owner ذخیره‌شده روی همین دستگاه (در صورت نبود، null). */
+export function ownerStoredPayload(): LicensePayload | null {
+  try {
+    const raw = localStorage.getItem(OWNER_STORAGE_KEY);
+    if (!raw) return null;
+    const p = JSON.parse(raw) as LicensePayload;
+    if (p && p.id === "OWNER" && p.edition === "owner" && p.product === LICENSE_PRODUCT && !p.expiresAt) return p;
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+export function saveOwnerActivation(payload: LicensePayload): void {
+  try { localStorage.setItem(OWNER_STORAGE_KEY, JSON.stringify(payload)); } catch { /* noop */ }
+}
+
+export function clearOwnerActivation(): void {
+  try { localStorage.removeItem(OWNER_STORAGE_KEY); } catch { /* noop */ }
 }
 
 export function storedLicenseText(): string | null {

@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import subprocess
 import sys
 from datetime import datetime
@@ -270,6 +271,19 @@ class LicenseManagerApp:
         ttk.Button(actions, text="بازیابی از فایل پشتیبان…", command=self.restore_key).pack(side="right", padx=4)
         ttk.Button(actions, text="باز کردن پوشهٔ کلیدها", command=lambda: open_folder(KEYS)).pack(side="left", padx=4)
 
+        ttk.Separator(tab).grid(row=5, column=0, sticky="ew", pady=16)
+        owner_box = ttk.LabelFrame(tab, text=" کد owner (فعال‌سازی دائمی روی هر دستگاه) ", padding=12)
+        owner_box.grid(row=6, column=0, sticky="ew")
+        owner_box.columnconfigure(0, weight=1)
+        self.owner_status = tk.StringVar()
+        tk.Label(
+            owner_box, textvariable=self.owner_status, anchor="e", justify="right", wraplength=760,
+        ).pack(fill="x", pady=(0, 8))
+        owner_actions = ttk.Frame(owner_box)
+        owner_actions.pack(fill="x")
+        ttk.Button(owner_actions, text="تغییر کد owner…", command=self.change_owner_code).pack(side="right", padx=4)
+        ttk.Button(owner_actions, text="بررسی کد owner", command=self.check_owner_code).pack(side="right", padx=4)
+
     # -------------------------------------------------------------- actions
     def _set_text(self, widget: tk.Text, text: str) -> None:
         widget.configure(state="normal")
@@ -291,6 +305,24 @@ class LicenseManagerApp:
         else:
             self.key_status.set("⚠ کلید خصوصی پیدا نشد؛ از تب «کلید و پشتیبان» بازیابی کنید.")
             self.status_var.set("کلید خصوصی موجود نیست")
+        try:
+            config = BASE.parent / "src" / "license" / "config.ts"
+            if config.exists():
+                m = re.search(r'OWNER_CODE_SHA256 = "([0-9a-f]{64})"', config.read_text(encoding="utf-8"))
+                if m:
+                    self.owner_status.set(
+                        "هَش کد owner در برنامه ثبت است و با این ابزار یکی است."
+                        if m.group(1) == core.OWNER_CODE_SHA256 else
+                        "⚠ هَش کد owner با این ابزار فرق دارد؛ کد را دوباره بسازید و جایگزین کنید."
+                    )
+                else:
+                    self.owner_status.set("⚠ ردیف OWNER_CODE_SHA256 در config.ts پیدا نشد.")
+            else:
+                self.owner_status.set(
+                    "هَش کد owner در این ابزار ثبت است؛ برای تغییر، ابزار را کنار پروژه (در repo) اجرا کنید."
+                )
+        except Exception:  # noqa: BLE001
+            self.owner_status.set("وضعیت کد owner قابل بررسی نیست.")
         try:
             selected = Path(self.key_path.get())
             public = core.public_spki_b64(
@@ -400,6 +432,18 @@ class LicenseManagerApp:
         text = self.verify_input.get("1.0", "end").strip()
         if not text:
             messagebox.showinfo("بررسی لایسنس", "متن لایسنس یا فایل آن را وارد کنید.")
+            return
+        if core.is_owner_code(text):
+            owner = core.verify_owner_code(text)
+            self._set_text(self.verify_result, (
+                "✔ کد owner معتبر است — فعال‌سازی دائمی «بهترین نسخه» روی هر دستگاه.\n\n"
+                f"شناسه      : {owner['id']}\n"
+                f"دارنده     : {owner['licensee']}\n"
+                f"ویرایش     : {owner['edition']}\n"
+                f"انقضا      : دائمی\n"
+                f"یادداشت    : {owner['note']}"
+            ))
+            self.status_var.set("کد owner معتبر — فعال‌سازی دائمی")
             return
         try:
             payload = core.verify_token(text, device_code=self.var_check_device.get().strip() or None)
@@ -531,6 +575,56 @@ class LicenseManagerApp:
             return
         self.refresh_status()
         messagebox.showinfo("بازیابی موفق", f"کلید خصوصی بازیابی شد:\n{target}")
+
+
+    def check_owner_code(self) -> None:
+        code = simpledialog.askstring(
+            "بررسی کد owner", "کد owner را وارد کنید (فقط بررسی می‌شود؛ جایی ذخیره نمی‌شود):",
+            show="*", parent=self.root,
+        )
+        if not code:
+            return
+        if core.is_owner_code(code):
+            messagebox.showinfo("کد owner", "✔ معتبر است — با این کد، برنامه روی هر دستگاهی برای همیشه owner می‌شود.")
+        else:
+            messagebox.showerror("کد owner", "✖ کد owner معتبر نیست.")
+
+    def change_owner_code(self) -> None:
+        code = simpledialog.askstring(
+            "تغییر کد owner", "کد owner تازه (حداقل ۸ نویسه) را وارد کنید:",
+            show="*", parent=self.root,
+        )
+        if code is None:
+            return
+        code = code.strip()
+        if len(code) < 8:
+            messagebox.showwarning("تغییر کد owner", "کد باید حداقل ۸ نویسه باشد.")
+            return
+        new_hash = core.owner_code_hash(code)
+        config = BASE.parent / "src" / "license" / "config.ts"
+        if not config.exists():
+            messagebox.showinfo(
+                "تغییر کد owner",
+                "فایل برنامه (config.ts) کنار این ابزار نیست.\n\n"
+                f"این هَش تازه را در src/license/config.ts جایگزین OWNER_CODE_SHA256 کنید:\n\n{new_hash}",
+            )
+            return
+        if not messagebox.askyesno(
+            "تغییر کد owner",
+            f"هَش جدید:\n{new_hash}\n\nدر فایل زیر جایگزین شود؟\n{config}",
+        ):
+            return
+        try:
+            updated = core.update_owner_hash_in_config(new_hash, config)
+        except Exception as exc:  # noqa: BLE001
+            messagebox.showerror("تغییر کد owner", str(exc))
+            return
+        self.refresh_status()
+        messagebox.showinfo(
+            "تغییر کد owner",
+            f"به‌روزرسانی شد:\n{updated}\n\n"
+            "برنامه را دوباره بسازید و به دستگاه‌ها برسانید؛ کد قبلی در نسخه‌های تازه دیگر کار نمی‌کند.",
+        )
 
 
 def main() -> None:

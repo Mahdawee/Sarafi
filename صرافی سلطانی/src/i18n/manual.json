@@ -6130,9 +6130,9 @@
 "en": "License text",
 "ps": "د لایسنس متن"
 },
-"محتوای فایل .license.txt یا توکن v1.… را اینجا بچسبانید": {
-"en": "Paste the contents of the .license.txt file or the v1.… token here",
-"ps": "د .license.txt فایل منځپانګه یا v1.… ټوکن دلته ونیسئ"
+"محتوای فایل .license.txt، توکن v1.… یا کد owner را اینجا بچسبانید": {
+"en": "Paste the contents of the .license.txt file, a v1.… token, or the owner code here",
+"ps": "د .license.txt فایل منځپانګه، v1.… یا owner کد دلته ونیسئ"
 },
 "مشتری متفرقهٔ «{{0}}» قبلاً ثبت شده بود؛ همان حساب انتخاب شد": {
 "en": "Temporary customer «{{0}}» already existed; the same account was selected",

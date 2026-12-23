@@ -44,7 +44,7 @@ jobs:
         run: |
           cd "صرافی سلطانی/license-manager"
           python -m pip install --upgrade pip
-          python -m pip install -r requirements-gui.txt pyinstaller
+          python -m pip install "cryptography>=42" pyinstaller
 
       - name: آزمون هستهٔ لایسنس
         shell: bash
@@ -65,7 +65,8 @@ jobs:
           cd "صرافی سلطانی/license-manager"
           mkdir -p ../../lm-out
           cp dist/Sarafi-License-Manager.exe ../../lm-out/
-          cp README.md requirements-gui.txt ../../lm-out/
+          cp README.md ../../lm-out/
+          cp Sarafi-License-Manager.ps1 Sarafi-License-Manager.cmd ../../lm-out/
           mkdir -p ../../lm-out/keys ../../lm-out/licenses
           cp keys/public.pem keys/public.spki.b64 keys/private-key-backup.enc ../../lm-out/keys/
           cp keys/README.md ../../lm-out/keys/README.md

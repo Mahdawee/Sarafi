@@ -11,6 +11,7 @@
 from __future__ import annotations
 
 import base64
+import hashlib
 import json
 import os
 import re
@@ -33,6 +34,12 @@ BACKUP_AAD = b"sarafi-license-key-backup-v1"
 BACKUP_N = 2 ** 15
 BACKUP_R = 8
 BACKUP_P = 1
+
+# کد owner — فعال‌سازی دائمی «بهترین نسخه» روی هر دستگاه.
+# فقط هَش آن اینجا می‌ماند؛ خود کد هرگز در مخزن نیست و باید با
+# `src/license/config.ts` برنامه یکی باشد (تست خودکار همین را می‌سنجد).
+OWNER_CODE_CONTEXT = "sarafi-owner-v1"
+OWNER_CODE_SHA256 = "b68f9f71e2095ae43b424e0fcedd08332e0ded0959b7e170ee69234d5e0839ce"
 
 HERE = Path(__file__).resolve().parent
 KEYS = HERE / "keys"
@@ -351,6 +358,64 @@ def _backup_key(passphrase: str, salt: bytes) -> bytes:
     return Scrypt(salt=salt, length=32, n=BACKUP_N, r=BACKUP_R, p=BACKUP_P).derive(
         str(passphrase).encode("utf-8")
     )
+
+
+# --------------------------------------------------------------------------
+# کد owner
+# --------------------------------------------------------------------------
+def owner_code_hash(code: str) -> str:
+    """هَش SHA-256 از «context|کد» — همان محاسبه‌ای که برنامه انجام می‌دهد."""
+    normalized = str(code or "").strip()
+    return hashlib.sha256(f"{OWNER_CODE_CONTEXT}|{normalized}".encode("utf-8")).hexdigest()
+
+
+def is_owner_code(text: str, expected_hash: str | None = None) -> bool:
+    """آیا متن واردشده همان کد owner است؟ (با فاصله‌های ابتدا/انتها کاری ندارد)"""
+    normalized = str(text or "").strip()
+    if not normalized:
+        return False
+    return owner_code_hash(normalized) == (expected_hash or OWNER_CODE_SHA256)
+
+
+def owner_payload(issued_at: datetime | None = None) -> dict[str, Any]:
+    """بار مصنوعی لایسنس owner — امضا ندارد؛ فقط با کد owner ساخته می‌شود."""
+    return {
+        "v": LICENSE_VERSION,
+        "product": PRODUCT,
+        "id": "OWNER",
+        "licensee": "مالک سیستم",
+        "org": "صرافی سلطانی",
+        "edition": "owner",
+        "issuedAt": iso_now(issued_at),
+        "expiresAt": None,
+        "machine": None,
+        "features": ["owner", "all"],
+        "note": "فعال‌سازی دائمی با کد owner",
+    }
+
+
+def verify_owner_code(text: str, expected_hash: str | None = None) -> dict[str, Any]:
+    """کد owner را بررسی می‌کند؛ در صورت نادرستی LicenseError می‌دهد."""
+    if not is_owner_code(text, expected_hash):
+        raise LicenseError("کد owner معتبر نیست")
+    return owner_payload()
+
+
+def update_owner_hash_in_config(new_hash: str, config_path: Path | None = None) -> Path:
+    """هَش کد owner را در src/license/config.ts برنامه جایگزین می‌کند."""
+    path = Path(config_path) if config_path else HERE.parent / "src" / "license" / "config.ts"
+    if not path.exists():
+        raise LicenseError(f"فایل تنظیمات لایسنس پیدا نشد: {path}")
+    text = path.read_text(encoding="utf-8")
+    pattern = r'OWNER_CODE_SHA256 = "[0-9a-f]{64}"'
+    if not re.search(pattern, text):
+        raise LicenseError("ردیف OWNER_CODE_SHA256 در config.ts پیدا نشد")
+    updated = re.sub(pattern, f'OWNER_CODE_SHA256 = "{new_hash}"', text, count=1)
+    if updated == text:
+        raise LicenseError("مقدار هَش قبلی بود؛ تغییری اعمال نشد")
+    path.write_text(updated, encoding="utf-8")
+    return path
+
 
 
 def backup_private_key(pem_bytes: bytes, passphrase: str) -> dict[str, Any]:
