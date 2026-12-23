@@ -11,12 +11,11 @@ import {
   Pagination, SearchInput, SearchSelect, useToast,
   DatePicker,
 } from "../components/ui";
-import { ColumnHider, ColumnMenu, ExportTools, SortTh, useColumnVisibility, useTableSort } from "../components/DataTools";
+import { ColumnHider, ColumnMenu, ExportTools, SortTh, useColumnVisibility, useSortable } from "../components/DataTools";
 import { CustomerBalanceLine } from "../components/BalanceHint";
 import { fmt, num } from "../lib/format";
 import { preferredCurrency } from "../lib/prefs";
 import { todaySql } from "../db/util";
-import { listOrderBy } from "../lib/listSort";
 import { searchSql } from "../lib/search";
 import { printPage } from "../lib/print";
 
@@ -48,7 +47,6 @@ export default function Transactions() {
     label: c.name_full || `${c.firstname || ""} ${c.lastname || ""}`.trim(),
     sub: c.account ? `#${c.account}` : "",
   })), [customers]);
-  const tableSort = useTableSort();
   const { data, loading, error, reload } = useAsync(async () => {
     const where = ["1=1"];
     const p: any[] = [];
@@ -76,19 +74,13 @@ export default function Transactions() {
     const w = where.join(" AND ");
     const n = Number(await scalar<number>(`SELECT COUNT(*) FROM transactions t WHERE ${w}`, p) ?? 0);
     const pending = Number(await scalar<number>(`SELECT COUNT(*) FROM transactions WHERE LOWER(COALESCE(status,'pending'))='pending'`) ?? 0);
-    const order = listOrderBy(tableSort.sort.key, tableSort.sort.dir, {
-      transaction_date: "t.transaction_date", transaction_num: "t.transaction_num",
-      transaction_from_account_name: "t.transaction_from_account_name",
-      transaction_to_account_name: "t.transaction_to_account_name",
-      transaction_debit_amount: "CAST(t.transaction_debit_amount AS REAL)",
-      transaction_credit_amount: "CAST(t.transaction_credit_amount AS REAL)",
-      description: "t.description", status: "t.status", user_name: "t.user_name",
-    }, "t.id", "ORDER BY t.transaction_date DESC, t.id DESC");
+    const order = "ORDER BY t.transaction_date DESC, t.id DESC";
     const rows = await all<any>(
       `SELECT t.*, c.name AS ccy FROM transactions t LEFT JOIN currencies c ON c.uid=t.transaction_currency
        WHERE ${w} ${order} LIMIT ? OFFSET ?`, [...p, pageSize, (page - 1) * pageSize]);
     return { rows, total: n, pages: Math.max(1, Math.ceil(n / pageSize)), pending };
-  }, [dq, status, from, to, currency, account, page, pageSize, revision, tableSort.sort.key, tableSort.sort.dir]);
+  }, [dq, status, from, to, currency, account, page, pageSize, revision]);
+  const sorted = useSortable<any>(data?.rows || []);
   useEffect(() => {
     const editUid = params.get("edit");
     if (!editUid) return;
@@ -157,20 +149,20 @@ export default function Transactions() {
                   <thead>
                     <tr>
                       <th style={{ width: 44 }}>شماره</th>
-                      <SortTh label="تاریخ" col="transaction_date" sort={tableSort.sort} onSort={(c) => { tableSort.toggle(c); setPage(1); }} />
-                      <SortTh label="معامله #" col="transaction_num" sort={tableSort.sort} onSort={(c) => { tableSort.toggle(c); setPage(1); }} />
-                      <SortTh label="حساب بنام" col="transaction_from_account_name" sort={tableSort.sort} onSort={(c) => { tableSort.toggle(c); setPage(1); }} />
-                      <SortTh label="حساب جمع" col="transaction_to_account_name" sort={tableSort.sort} onSort={(c) => { tableSort.toggle(c); setPage(1); }} />
-                      <SortTh label="مبلغ بنام" col="transaction_debit_amount" sort={tableSort.sort} onSort={(c) => { tableSort.toggle(c); setPage(1); }} className="ltr" />
-                      <SortTh label="مبلغ جمع" col="transaction_credit_amount" sort={tableSort.sort} onSort={(c) => { tableSort.toggle(c); setPage(1); }} className="ltr" />
-                      <SortTh label="تفصیل" col="description" sort={tableSort.sort} onSort={(c) => { tableSort.toggle(c); setPage(1); }} />
-                      <SortTh label="وضعیت" col="status" sort={tableSort.sort} onSort={(c) => { tableSort.toggle(c); setPage(1); }} />
-                      <SortTh label="به ذریعه" col="user_name" sort={tableSort.sort} onSort={(c) => { tableSort.toggle(c); setPage(1); }} />
+                      <SortTh label="تاریخ" col="transaction_date" sort={sorted.sort} onSort={(c) => { sorted.toggle(c); }} />
+                      <SortTh label="معامله #" col="transaction_num" sort={sorted.sort} onSort={(c) => { sorted.toggle(c); }} />
+                      <SortTh label="حساب بنام" col="transaction_from_account_name" sort={sorted.sort} onSort={(c) => { sorted.toggle(c); }} />
+                      <SortTh label="حساب جمع" col="transaction_to_account_name" sort={sorted.sort} onSort={(c) => { sorted.toggle(c); }} />
+                      <SortTh label="مبلغ بنام" col="transaction_debit_amount" sort={sorted.sort} onSort={(c) => { sorted.toggle(c); }} className="ltr" />
+                      <SortTh label="مبلغ جمع" col="transaction_credit_amount" sort={sorted.sort} onSort={(c) => { sorted.toggle(c); }} className="ltr" />
+                      <SortTh label="تفصیل" col="description" sort={sorted.sort} onSort={(c) => { sorted.toggle(c); }} />
+                      <SortTh label="وضعیت" col="status" sort={sorted.sort} onSort={(c) => { sorted.toggle(c); }} />
+                      <SortTh label="به ذریعه" col="user_name" sort={sorted.sort} onSort={(c) => { sorted.toggle(c); }} />
                       <th style={{ width: 132 }}>عملیات</th>
                     </tr>
                   </thead>
                   <tbody>
-                    {(data.rows || []).map((t, i) => (
+                    {sorted.rows.map((t, i) => (
                       <tr key={t.uid}>
                         <td>{(page - 1) * pageSize + i + 1}</td>
                         <td><DateText value={t.transaction_date} /></td>

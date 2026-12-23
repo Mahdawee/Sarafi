@@ -12,7 +12,7 @@ import {
   Pagination, SearchInput, SearchSelect, useToast,
   DatePicker,
 } from "../components/ui";
-import { ColumnHider, ColumnMenu, SortTh, useColumnVisibility, useTableSort } from "../components/DataTools";
+import { ColumnHider, ColumnMenu, SortTh, useColumnVisibility, useSortable } from "../components/DataTools";
 import { HawalaEditModal } from "../components/HawalaEdit";
 import { CustomerBalanceLine } from "../components/BalanceHint";
 import { fmt, num } from "../lib/format";
@@ -70,16 +70,13 @@ export default function ReceivedHawala() {
     label: c.name_full || `${c.firstname || ""} ${c.lastname || ""}`.trim(),
     sub: c.account ? `#${c.account}` : "",
   })), [customers]);
-  const tableSort = useTableSort();
   const { data, loading, error, reload } = useAsync(
-    () => hawalaList("rec", {
-      q: dq, status, from, to, currency, account, page, pageSize,
-      sortKey: tableSort.sort.key, sortDir: tableSort.sort.dir,
-    }),
-    [dq, status, from, to, currency, account, page, pageSize, revision, tableSort.sort.key, tableSort.sort.dir]
+    () => hawalaList("rec", { q: dq, status, from, to, currency, account, page, pageSize }),
+    [dq, status, from, to, currency, account, page, pageSize, revision]
   );
-  const pendingRows = useMemo(() => (data?.rows || []).filter(isPendingRec), [data]);
-  const pickedRows = useMemo(() => (data?.rows || []).filter((h: any) => picked.has(h.uid)), [data, picked]);
+  const sorted = useSortable<any>(data?.rows || []);
+  const pendingRows = useMemo(() => sorted.rows.filter(isPendingRec), [sorted.rows]);
+  const pickedRows = useMemo(() => sorted.rows.filter((h: any) => picked.has(h.uid)), [sorted.rows, picked]);
   const pickedPending = useMemo(() => pickedRows.filter(isPendingRec), [pickedRows]);
   const allPendingPicked = pendingRows.length > 0 && pendingRows.every((h: any) => picked.has(h.uid));
   const somePendingPicked = pendingRows.some((h: any) => picked.has(h.uid));
@@ -128,10 +125,7 @@ export default function ReceivedHawala() {
   }
   async function exportRows(format: "csv" | "xls") {
     try {
-      const res = await hawalaList("rec", {
-        q: dq, status, from, to, currency, account, page: 1, pageSize: 100000,
-        sortKey: tableSort.sort.key, sortDir: tableSort.sort.dir,
-      });
+      const res = await hawalaList("rec", { q: dq, status, from, to, currency, account, page: 1, pageSize: 100000 });
       const columns = [
         { key: "rec_hawala_date", title: "تاریخ" },
         { key: "rec_hawala_num", title: "نمبر حواله" },
@@ -296,28 +290,28 @@ export default function ReceivedHawala() {
                           <span className="rec-pick-index" title="شمارهٔ ردیف">#</span>
                         </span>
                       </th>
-                      <SortTh label="تاریخ" col="rec_hawala_date" sort={tableSort.sort} onSort={(c) => { tableSort.toggle(c); setPage(1); }} />
-                      <SortTh label="تاریخ پاس" col="status_date" sort={tableSort.sort} onSort={(c) => { tableSort.toggle(c); setPage(1); }} />
-                      <SortTh label="نمبر حواله" col="rec_hawala_num" sort={tableSort.sort} onSort={(c) => { tableSort.toggle(c); setPage(1); }} />
-                      <SortTh label="فرستنده" col="sender_name" sort={tableSort.sort} onSort={(c) => { tableSort.toggle(c); setPage(1); }} />
-                      <SortTh label="گیرنده" col="reciever_name" sort={tableSort.sort} onSort={(c) => { tableSort.toggle(c); setPage(1); }} />
-                      <SortTh label="از کانال" col="from_account_name" sort={tableSort.sort} onSort={(c) => { tableSort.toggle(c); setPage(1); }} />
-                      <SortTh label="به کانال" col="to_account_name" sort={tableSort.sort} onSort={(c) => { tableSort.toggle(c); setPage(1); }} />
-                      <SortTh label="ولایت" col="province" sort={tableSort.sort} onSort={(c) => { tableSort.toggle(c); setPage(1); }} />
-                      <SortTh label="مبلغ" col="rec_amount" sort={tableSort.sort} onSort={(c) => { tableSort.toggle(c); setPage(1); }} className="ltr" />
-                      <SortTh label="نرخ" col="rate" sort={tableSort.sort} onSort={(c) => { tableSort.toggle(c); setPage(1); }} className="ltr" />
-                      <SortTh label="مبلغ تبادله" col="send_amount" sort={tableSort.sort} onSort={(c) => { tableSort.toggle(c); setPage(1); }} className="ltr" />
+                      <SortTh label="تاریخ" col="rec_hawala_date" sort={sorted.sort} onSort={(c) => { sorted.toggle(c); }} />
+                      <SortTh label="تاریخ پاس" col="status_date" sort={sorted.sort} onSort={(c) => { sorted.toggle(c); }} />
+                      <SortTh label="نمبر حواله" col="rec_hawala_num" sort={sorted.sort} onSort={(c) => { sorted.toggle(c); }} />
+                      <SortTh label="فرستنده" col="sender_name" sort={sorted.sort} onSort={(c) => { sorted.toggle(c); }} />
+                      <SortTh label="گیرنده" col="reciever_name" sort={sorted.sort} onSort={(c) => { sorted.toggle(c); }} />
+                      <SortTh label="از کانال" col="from_account_name" sort={sorted.sort} onSort={(c) => { sorted.toggle(c); }} />
+                      <SortTh label="به کانال" col="to_account_name" sort={sorted.sort} onSort={(c) => { sorted.toggle(c); }} />
+                      <SortTh label="ولایت" col="province" sort={sorted.sort} onSort={(c) => { sorted.toggle(c); }} />
+                      <SortTh label="مبلغ" col="rec_amount" sort={sorted.sort} onSort={(c) => { sorted.toggle(c); }} className="ltr" />
+                      <SortTh label="نرخ" col="rate" sort={sorted.sort} onSort={(c) => { sorted.toggle(c); }} className="ltr" />
+                      <SortTh label="مبلغ تبادله" col="send_amount" sort={sorted.sort} onSort={(c) => { sorted.toggle(c); }} className="ltr" />
                       <th>تذکره</th><th>موبایل</th><th>سند</th>
-                      <SortTh label="وضعیت" col="status" sort={tableSort.sort} onSort={(c) => { tableSort.toggle(c); setPage(1); }} />
-                      <SortTh label="کمیشن کانال" col="credit_commission" sort={tableSort.sort} onSort={(c) => { tableSort.toggle(c); setPage(1); }} className="ltr" />
-                      <SortTh label="کمیشن شعبه" col="debit_commission" sort={tableSort.sort} onSort={(c) => { tableSort.toggle(c); setPage(1); }} className="ltr" />
-                      <SortTh label="کمیشن پاس" col="pass_commission" sort={tableSort.sort} onSort={(c) => { tableSort.toggle(c); setPage(1); }} className="ltr" />
-                      <SortTh label="ثبت‌کننده" col="user_name" sort={tableSort.sort} onSort={(c) => { tableSort.toggle(c); setPage(1); }} />
+                      <SortTh label="وضعیت" col="status" sort={sorted.sort} onSort={(c) => { sorted.toggle(c); }} />
+                      <SortTh label="کمیشن کانال" col="credit_commission" sort={sorted.sort} onSort={(c) => { sorted.toggle(c); }} className="ltr" />
+                      <SortTh label="کمیشن شعبه" col="debit_commission" sort={sorted.sort} onSort={(c) => { sorted.toggle(c); }} className="ltr" />
+                      <SortTh label="کمیشن پاس" col="pass_commission" sort={sorted.sort} onSort={(c) => { sorted.toggle(c); }} className="ltr" />
+                      <SortTh label="ثبت‌کننده" col="user_name" sort={sorted.sort} onSort={(c) => { sorted.toggle(c); }} />
                       <th style={{ width: 164 }}>عملیات</th>
                     </tr>
                   </thead>
                   <tbody>
-                    {data.rows.map((h, i) => (
+                    {sorted.rows.map((h, i) => (
                       <tr key={h.uid}
                         role="row"
                         tabIndex={isPendingRec(h) ? 0 : undefined}
@@ -384,13 +378,13 @@ export default function ReceivedHawala() {
                   <tfoot>
                     <tr>
                       {footSpan(0, 8, "جمله", undefined, { fontWeight: 900 })}
-                      {footCell(9, fmt(data.rows.reduce((a: number, r: any) => a + num(r.rec_amount), 0)), "ltr", { fontWeight: 900 })}
+                      {footCell(9, fmt(sorted.rows.reduce((a: number, r: any) => a + num(r.rec_amount), 0)), "ltr", { fontWeight: 900 })}
                       {footSpan(10, 10)}
-                      {footCell(11, fmt(data.rows.reduce((a: number, r: any) => a + num(r.send_amount), 0)), "ltr", { fontWeight: 900 })}
+                      {footCell(11, fmt(sorted.rows.reduce((a: number, r: any) => a + num(r.send_amount), 0)), "ltr", { fontWeight: 900 })}
                       {footSpan(12, 15)}
-                      {footCell(16, fmt(data.rows.reduce((a: number, r: any) => a + num(r.credit_commission), 0)), "ltr", { fontWeight: 900 })}
-                      {footCell(17, fmt(data.rows.reduce((a: number, r: any) => a + num(r.debit_commission), 0)), "ltr", { fontWeight: 900 })}
-                      {footCell(18, fmt(data.rows.reduce((a: number, r: any) => a + num(r.pass_commission), 0)), "ltr", { fontWeight: 900 })}
+                      {footCell(16, fmt(sorted.rows.reduce((a: number, r: any) => a + num(r.credit_commission), 0)), "ltr", { fontWeight: 900 })}
+                      {footCell(17, fmt(sorted.rows.reduce((a: number, r: any) => a + num(r.debit_commission), 0)), "ltr", { fontWeight: 900 })}
+                      {footCell(18, fmt(sorted.rows.reduce((a: number, r: any) => a + num(r.pass_commission), 0)), "ltr", { fontWeight: 900 })}
                       {footSpan(19, 20)}
                     </tr>
                   </tfoot>

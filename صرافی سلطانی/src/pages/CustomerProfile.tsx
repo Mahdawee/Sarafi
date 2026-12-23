@@ -204,12 +204,14 @@ export default function CustomerProfile() {
   const totals = useMemo(() => {
     return displayRows.reduce((s, r) => ({ d: s.d + toNum(r.debit), c: s.c + toNum(r.credit) }), { d: 0, c: 0 });
   }, [displayRows]);
-  const sortedRows = useSortable<any>(displayRows);
-  const pages = Math.max(1, Math.ceil(sortedRows.rows.length / pageSize));
+  // فقط ردیف‌های همان صفحه مرتب می‌شوند؛ ترتیب/ صفحه‌بندی کل استیتمنت
+  // دست‌نخورده می‌ماند و ماندهٔ تجمعی هر ردیف هم جابه‌جا نمی‌شود.
+  const pages = Math.max(1, Math.ceil(displayRows.length / pageSize));
   const current = Math.min(page, pages);
   const rowStart = (current - 1) * pageSize;
   const rowEnd = rowStart + pageSize;
-  const visibleRows = sortedRows.rows.slice(rowStart, rowEnd);
+  const sortedRows = useSortable<any>(displayRows.slice(rowStart, rowEnd));
+  const visibleRows = sortedRows.rows;
   const firstVisibleIndex = rowStart;
   useEffect(() => { setPage(1); }, [id, currency, module, from, to, kw, direction, pageSize]);
 

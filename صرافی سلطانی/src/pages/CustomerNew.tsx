@@ -106,6 +106,18 @@ export default function CustomerNew() {
     }
   }
 
+  function onFormKeyDown(e: React.KeyboardEvent<HTMLDivElement>) {
+    if (e.key !== "Enter" || e.shiftKey || (e.nativeEvent as any)?.isComposing) return;
+    const target = e.target as HTMLInputElement;
+    if (!(target instanceof HTMLInputElement)) return;
+    if (["file", "checkbox", "radio", "button", "submit", "range", "color"].includes(target.type)) return;
+    if (target.disabled || target.readOnly) return;
+    if (target.classList.contains("date-input") || target.classList.contains("select2-input")) return;
+    if (target.closest(".ms-file")) return;
+    e.preventDefault();
+    void submit();
+  }
+
   const fileField = (key: string, label: string) => (
     <div className="field" key={key}>
       <label>{label}</label>
@@ -121,7 +133,7 @@ export default function CustomerNew() {
     <>
       <PageHead title="ثبت مشتری جدید" desc="مشتریان › ثبت مشتری جدید"
         actions={<button className="btn" onClick={() => navigate("/customers")}>بازگشت</button>} />
-      <div className="card customer-form">
+      <div className="card customer-form" onKeyDown={onFormKeyDown}>
         <div className="card-body">
           <div className="customer-form-section">
             <h3 className="ms-section-title">معلومات مشتری</h3>

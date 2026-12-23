@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { Plus, ReceiptText, Trash2, Eye, Pencil, X, Filter, Download, Search } from "lucide-react";
+import { Plus, ReceiptText, Trash2, Eye, Pencil, X, Filter, Download, Search, UserPlus } from "lucide-react";
 import { useApp, loadCustomersForPicker } from "../state/app";
 import { useAsync, useDebounced, useTablePageSize } from "../lib/hooks";
 import { usePageMemory } from "../lib/pageMemory";
@@ -12,9 +12,10 @@ import {
   PageHead, Pagination, SearchInput, SearchSelect, useToast,
   DatePicker,
 } from "../components/ui";
-import { ColumnHider, ColumnMenu, SortTh, useColumnVisibility, useTableSort } from "../components/DataTools";
+import { ColumnHider, ColumnMenu, SortTh, useColumnVisibility, useSortable } from "../components/DataTools";
 import { EntryEditModal } from "../components/EntryEdit";
 import { CustomerBalanceLine } from "../components/BalanceHint";
+import { CustomerFormModal } from "../components/CustomerFormModal";
 import { fmt, num } from "../lib/format";
 import { preferredCurrency } from "../lib/prefs";
 import { exportCsv, exportExcel } from "../lib/csv";
@@ -49,7 +50,6 @@ export default function Journal() {
   const colLabels = ["#Sr", "تاریخ", "حساب", "جمع", "بنام", "شرح", "انجام"];
   const cols = useColumnVisibility("journal");
 
-  const tableSort = useTableSort();
   const { data: customers } = useAsync(() => loadCustomersForPicker(), [], {});
   const accountOptions = useMemo(() => (customers || []).map((c: any) => ({
     value: c.uid,
@@ -57,12 +57,12 @@ export default function Journal() {
     sub: c.account ? `#${c.account}` : "",
   })), [customers]);
   const { data, loading, error, reload } = useAsync(
-    () => journalList({
-      q: dq, type, currency, account, from, to, page, pageSize,
-      sortKey: tableSort.sort.key, sortDir: tableSort.sort.dir,
-    }),
-    [dq, type, currency, account, from, to, page, pageSize, revision, tableSort.sort.key, tableSort.sort.dir]
+    () => journalList({ q: dq, type, currency, account, from, to, page, pageSize }),
+    [dq, type, currency, account, from, to, page, pageSize, revision]
   );
+  // مرتب‌سازی فقط روی همان بازهٔ نمایش‌داده‌شده (صفحهٔ جاری) انجام می‌شود؛
+  // offset/pagination دست‌نخورده می‌ماند و ترتیب صفحات دیگر عوض نمی‌شود.
+  const sorted = useSortable<any>(data?.rows || []);
   useEffect(() => {
     const editUid = params.get("edit");
     if (!editUid) return;
@@ -168,16 +168,16 @@ export default function Journal() {
                   <thead>
                     <tr>
                       <th style={{ width: 70 }}>#Sr</th>
-                      <SortTh label="تاریخ" col="journal_date" sort={tableSort.sort} onSort={(c) => { tableSort.toggle(c); setPage(1); }} style={{ width: 120 }} />
-                      <SortTh label="حساب" col="account_name" sort={tableSort.sort} onSort={(c) => { tableSort.toggle(c); setPage(1); }} />
-                      <SortTh label="جمع" col="recieved_amount" sort={tableSort.sort} onSort={(c) => { tableSort.toggle(c); setPage(1); }} className="ltr" style={{ width: 120 }} />
-                      <SortTh label="بنام" col="paid_amount" sort={tableSort.sort} onSort={(c) => { tableSort.toggle(c); setPage(1); }} className="ltr" style={{ width: 120 }} />
-                      <SortTh label="شرح" col="description" sort={tableSort.sort} onSort={(c) => { tableSort.toggle(c); setPage(1); }} />
+                      <SortTh label="تاریخ" col="journal_date" sort={sorted.sort} onSort={(c) => { sorted.toggle(c); }} style={{ width: 120 }} />
+                      <SortTh label="حساب" col="account_name" sort={sorted.sort} onSort={(c) => { sorted.toggle(c); }} />
+                      <SortTh label="جمع" col="recieved_amount" sort={sorted.sort} onSort={(c) => { sorted.toggle(c); }} className="ltr" style={{ width: 120 }} />
+                      <SortTh label="بنام" col="paid_amount" sort={sorted.sort} onSort={(c) => { sorted.toggle(c); }} className="ltr" style={{ width: 120 }} />
+                      <SortTh label="شرح" col="description" sort={sorted.sort} onSort={(c) => { sorted.toggle(c); }} />
                       <th style={{ width: 112 }}>انجام</th>
                     </tr>
                   </thead>
                   <tbody>
-                    {(data.rows || []).map((j, i) => {
+                    {sorted.rows.map((j, i) => {
                       const credit = j.transaction_type === "credit";
                       const ccyName = j.ccy_name || (credit ? j.recieved_currency : j.paid_currency) || "";
                       const time = formatCalendarTime(j.created_at);
@@ -265,7 +265,14 @@ export default function Journal() {
 export function NewJournalModal({ open, onClose, currencies, company, customers, onSaved }: {
   open: boolean; onClose: () => void; currencies: any[]; company: any; customers: any[]; onSaved: () => void;
 }) {
-  const customerNames = useMemo(() => new Map((customers || []).map((c: any) => [c.uid, c.name_full])), [customers]);
+  const { refresh } = useApp();
+  const [newCustomers, setNewCustomers] = useState<any[]>([]);
+  const [quickCustomerOpen, setQuickCustomerOpen] = useState(false);
+  const allCustomers = useMemo(() => {
+    const seen = new Set((customers || []).map((c: any) => c.uid));
+    return [...(customers || []), ...newCustomers.filter((c) => !seen.has(c.uid))];
+  }, [customers, newCustomers]);
+  const customerNames = useMemo(() => new Map(allCustomers.map((c: any) => [c.uid, c.name_full])), [allCustomers]);
   const currencyNames = useMemo(() => new Map(currencies.map((c: any) => [c.uid, c.name])), [currencies]);
   const toast = useToast();
   const navigate = useNavigate();
@@ -319,6 +326,12 @@ export function NewJournalModal({ open, onClose, currencies, company, customers,
 
   const nameOf = (uid: string) => customerNames.get(uid) || uid || "—";
   const ccyName = (uid: string) => currencyNames.get(uid) || "—";
+  function quickCustomerSaved(customer: any) {
+    if (!customer?.uid) return;
+    setNewCustomers((list) => [...list.filter((c) => c.uid !== customer.uid), customer]);
+    set("account", customer.uid);
+    refresh();
+  }
 
   function addRow() {
     if (!entry.account) return toast.push("حساب را انتخاب کنید", "error");
@@ -372,6 +385,7 @@ export function NewJournalModal({ open, onClose, currencies, company, customers,
   const debitCount = queue.filter((r) => r.transType === "debit").length;
 
   return (
+    <>
     <Modal open={open} onClose={onClose} size="lg" title="مطلب ثبت شده در روزنامه، فلم روزنامه، دفتر روزنامه">
       <div className="entry-modal">
         <div className="entry-grid entry-grid-2" style={{ marginBottom: 10 }}>
@@ -400,7 +414,14 @@ export function NewJournalModal({ open, onClose, currencies, company, customers,
               <option value="debit">بنام</option>
             </select>
           </Field>
-          <Field label="حساب"><CustomerPicker customers={customers} value={entry.account} onChange={(v) => set("account", v)} allowEmpty={false} /></Field>
+          <Field label="حساب">
+            <div className="customer-inline-add">
+              <CustomerPicker customers={allCustomers} value={entry.account} onChange={(v) => set("account", v)} allowEmpty={false} />
+              <button type="button" className="btn btn-sm" title="مشتری جدید" onClick={() => setQuickCustomerOpen(true)}>
+                <UserPlus size={14} /> مشتری جدید
+              </button>
+            </div>
+          </Field>
         </div>
 
         {isExchange ? (
@@ -500,5 +521,8 @@ export function NewJournalModal({ open, onClose, currencies, company, customers,
         </button>
       </div>
     </Modal>
+    <CustomerFormModal open={quickCustomerOpen} quick onClose={() => setQuickCustomerOpen(false)}
+      onSaved={quickCustomerSaved} branchId={company?.branchId} />
+    </>
   );
 }

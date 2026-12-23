@@ -13,11 +13,10 @@ import {
   SearchInput, useToast, CurrencySelect,
   DatePicker,
 } from "../components/ui";
-import { ColumnHider, ColumnMenu, ExportTools, SortTh, useColumnVisibility, useTableSort } from "../components/DataTools";
+import { ColumnHider, ColumnMenu, ExportTools, SortTh, useColumnVisibility, useSortable } from "../components/DataTools";
 import { fmt } from "../lib/format";
 import { preferredCurrency } from "../lib/prefs";
 import { todaySql } from "../db/util";
-import { listOrderBy } from "../lib/listSort";
 import { searchSql } from "../lib/search";
 import { getSession } from "../state/session";
 
@@ -49,7 +48,6 @@ export default function Expenses() {
     }
   }, [params]);
 
-  const tableSort = useTableSort();
   const { data, loading, error, reload } = useAsync(async () => {
     const where = ["1=1"]; const p: any[] = [];
     if (dq) {
@@ -66,16 +64,13 @@ export default function Expenses() {
     if (currency) { where.push("(e.expense_currency_1=? OR e.expense_currency_2=?)"); p.push(currency, currency); }
     const w = where.join(" AND ");
     const n = Number(await scalar<number>(`SELECT COUNT(*) FROM expenses e WHERE ${w}`, p) ?? 0);
-    const order = listOrderBy(tableSort.sort.key, tableSort.sort.dir, {
-      expense_date: "e.expense_date", expense_title: "e.expense_title",
-      expense_amount_1: "CAST(e.expense_amount_1 AS REAL)",
-      expense_category_name: "e.expense_category_name", description: "e.description", user_name: "e.user_name",
-    }, "e.id", "ORDER BY e.expense_date DESC, e.id DESC");
+    const order = "ORDER BY e.expense_date DESC, e.id DESC";
     const rows = await all<any>(
       `SELECT e.*, c.name AS ccy, c.symbol AS sym, c2.name AS ccy2, c2.symbol AS sym2 FROM expenses e LEFT JOIN currencies c ON c.uid=e.expense_currency_1 LEFT JOIN currencies c2 ON c2.uid=e.expense_currency_2
        WHERE ${w} ${order} LIMIT ? OFFSET ?`, [...p, pageSize, (page - 1) * pageSize]);
     return { rows, total: n, pages: Math.max(1, Math.ceil(n / pageSize)) };
-  }, [dq, from, to, currency, page, pageSize, revision, tableSort.sort.key, tableSort.sort.dir]);
+  }, [dq, from, to, currency, page, pageSize, revision]);
+  const sorted = useSortable<any>(data?.rows || []);
 
   async function remove() {
     if (!deleting) return;
@@ -105,17 +100,17 @@ export default function Expenses() {
                   <thead>
                     <tr>
                       <th style={{ width: 44 }}>شماره</th>
-                      <SortTh label="تاریخ" col="expense_date" sort={tableSort.sort} onSort={(c) => { tableSort.toggle(c); setPage(1); }} />
-                      <SortTh label="عنوان" col="expense_title" sort={tableSort.sort} onSort={(c) => { tableSort.toggle(c); setPage(1); }} />
-                      <SortTh label="مبلغ" col="expense_amount_1" sort={tableSort.sort} onSort={(c) => { tableSort.toggle(c); setPage(1); }} className="ltr" />
-                      <SortTh label="شاخه" col="expense_category_name" sort={tableSort.sort} onSort={(c) => { tableSort.toggle(c); setPage(1); }} />
-                      <SortTh label="تفصیل" col="description" sort={tableSort.sort} onSort={(c) => { tableSort.toggle(c); setPage(1); }} />
-                      <SortTh label="ثبت‌کننده" col="user_name" sort={tableSort.sort} onSort={(c) => { tableSort.toggle(c); setPage(1); }} />
+                      <SortTh label="تاریخ" col="expense_date" sort={sorted.sort} onSort={(c) => { sorted.toggle(c); }} />
+                      <SortTh label="عنوان" col="expense_title" sort={sorted.sort} onSort={(c) => { sorted.toggle(c); }} />
+                      <SortTh label="مبلغ" col="expense_amount_1" sort={sorted.sort} onSort={(c) => { sorted.toggle(c); }} className="ltr" />
+                      <SortTh label="شاخه" col="expense_category_name" sort={sorted.sort} onSort={(c) => { sorted.toggle(c); }} />
+                      <SortTh label="تفصیل" col="description" sort={sorted.sort} onSort={(c) => { sorted.toggle(c); }} />
+                      <SortTh label="ثبت‌کننده" col="user_name" sort={sorted.sort} onSort={(c) => { sorted.toggle(c); }} />
                       <th style={{ width: 70 }}>عملیات</th>
                     </tr>
                   </thead>
                   <tbody>
-                    {(data.rows || []).map((e, i) => (
+                    {sorted.rows.map((e, i) => (
                       <tr key={e.uid}>
                         <td>{(page - 1) * pageSize + i + 1}</td>
                         <td><DateText value={e.expense_date} /></td>

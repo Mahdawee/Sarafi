@@ -12,7 +12,7 @@ import {
   Pagination, SearchInput, SearchSelect, useToast,
   DatePicker,
 } from "../components/ui";
-import { ColumnHider, ColumnMenu, SortTh, useColumnVisibility, useTableSort } from "../components/DataTools";
+import { ColumnHider, ColumnMenu, SortTh, useColumnVisibility, useSortable } from "../components/DataTools";
 import { HawalaEditModal } from "../components/HawalaEdit";
 import { CustomerBalanceLine } from "../components/BalanceHint";
 import { fmt, num } from "../lib/format";
@@ -57,14 +57,11 @@ export default function SentHawala() {
     label: c.name_full || `${c.firstname || ""} ${c.lastname || ""}`.trim(),
     sub: c.account ? `#${c.account}` : "",
   })), [customers]);
-  const tableSort = useTableSort();
   const { data, loading, error, reload } = useAsync(
-    () => hawalaList("sent", {
-      q: dq, status, from, to, currency, account, page, pageSize,
-      sortKey: tableSort.sort.key, sortDir: tableSort.sort.dir,
-    }),
-    [dq, status, from, to, currency, account, page, pageSize, revision, tableSort.sort.key, tableSort.sort.dir]
+    () => hawalaList("sent", { q: dq, status, from, to, currency, account, page, pageSize }),
+    [dq, status, from, to, currency, account, page, pageSize, revision]
   );
+  const sorted = useSortable<any>(data?.rows || []);
   useEffect(() => {
     const editUid = params.get("edit");
     if (!editUid) return;
@@ -96,10 +93,7 @@ export default function SentHawala() {
 
   async function exportRows(format: "csv" | "xls") {
     try {
-      const res = await hawalaList("sent", {
-        q: dq, status, from, to, currency, account, page: 1, pageSize: 100000,
-        sortKey: tableSort.sort.key, sortDir: tableSort.sort.dir,
-      });
+      const res = await hawalaList("sent", { q: dq, status, from, to, currency, account, page: 1, pageSize: 100000 });
       const columns = [
         { key: "hawala_date", title: "تاریخ" },
         { key: "hawala_num", title: "نمبر حواله" },
@@ -156,27 +150,27 @@ export default function SentHawala() {
                   <thead>
                     <tr>
                       <th style={{ width: 42 }}>#</th>
-                      <SortTh label="تاریخ" col="hawala_date" sort={tableSort.sort} onSort={(c) => { tableSort.toggle(c); setPage(1); }} />
-                      <SortTh label="فرستنده" col="sender_name" sort={tableSort.sort} onSort={(c) => { tableSort.toggle(c); setPage(1); }} />
-                      <SortTh label="گیرنده" col="reciever_name" sort={tableSort.sort} onSort={(c) => { tableSort.toggle(c); setPage(1); }} />
-                      <SortTh label="ولایت" col="province" sort={tableSort.sort} onSort={(c) => { tableSort.toggle(c); setPage(1); }} />
-                      <SortTh label="از حساب" col="from_account_name" sort={tableSort.sort} onSort={(c) => { tableSort.toggle(c); setPage(1); }} />
-                      <SortTh label="به حساب" col="to_account_name" sort={tableSort.sort} onSort={(c) => { tableSort.toggle(c); setPage(1); }} />
-                      <SortTh label="#حواله" col="hawala_num" sort={tableSort.sort} onSort={(c) => { tableSort.toggle(c); setPage(1); }} className="ltr" />
-                      <SortTh label="مبلغ" col="send_amount" sort={tableSort.sort} onSort={(c) => { tableSort.toggle(c); setPage(1); }} className="ltr" />
-                      <SortTh label="نرخ" col="rate" sort={tableSort.sort} onSort={(c) => { tableSort.toggle(c); setPage(1); }} className="ltr" />
-                      <SortTh label="مبلغ تبادله" col="recieved_amount" sort={tableSort.sort} onSort={(c) => { tableSort.toggle(c); setPage(1); }} className="ltr" />
-                      <SortTh label="کمیشن" col="credit_commission" sort={tableSort.sort} onSort={(c) => { tableSort.toggle(c); setPage(1); }} className="ltr" />
-                      <SortTh label="کمیشن برد" col="debit_commission" sort={tableSort.sort} onSort={(c) => { tableSort.toggle(c); setPage(1); }} className="ltr" />
-                      <SortTh label="تفصیل" col="description" sort={tableSort.sort} onSort={(c) => { tableSort.toggle(c); setPage(1); }} />
+                      <SortTh label="تاریخ" col="hawala_date" sort={sorted.sort} onSort={(c) => { sorted.toggle(c); }} />
+                      <SortTh label="فرستنده" col="sender_name" sort={sorted.sort} onSort={(c) => { sorted.toggle(c); }} />
+                      <SortTh label="گیرنده" col="reciever_name" sort={sorted.sort} onSort={(c) => { sorted.toggle(c); }} />
+                      <SortTh label="ولایت" col="province" sort={sorted.sort} onSort={(c) => { sorted.toggle(c); }} />
+                      <SortTh label="از حساب" col="from_account_name" sort={sorted.sort} onSort={(c) => { sorted.toggle(c); }} />
+                      <SortTh label="به حساب" col="to_account_name" sort={sorted.sort} onSort={(c) => { sorted.toggle(c); }} />
+                      <SortTh label="#حواله" col="hawala_num" sort={sorted.sort} onSort={(c) => { sorted.toggle(c); }} className="ltr" />
+                      <SortTh label="مبلغ" col="send_amount" sort={sorted.sort} onSort={(c) => { sorted.toggle(c); }} className="ltr" />
+                      <SortTh label="نرخ" col="rate" sort={sorted.sort} onSort={(c) => { sorted.toggle(c); }} className="ltr" />
+                      <SortTh label="مبلغ تبادله" col="recieved_amount" sort={sorted.sort} onSort={(c) => { sorted.toggle(c); }} className="ltr" />
+                      <SortTh label="کمیشن" col="credit_commission" sort={sorted.sort} onSort={(c) => { sorted.toggle(c); }} className="ltr" />
+                      <SortTh label="کمیشن برد" col="debit_commission" sort={sorted.sort} onSort={(c) => { sorted.toggle(c); }} className="ltr" />
+                      <SortTh label="تفصیل" col="description" sort={sorted.sort} onSort={(c) => { sorted.toggle(c); }} />
                       <th>سند</th><th>معلومات</th>
-                      <SortTh label="وضعیت" col="status" sort={tableSort.sort} onSort={(c) => { tableSort.toggle(c); setPage(1); }} />
-                      <SortTh label="ثبت‌کننده" col="user_name" sort={tableSort.sort} onSort={(c) => { tableSort.toggle(c); setPage(1); }} />
+                      <SortTh label="وضعیت" col="status" sort={sorted.sort} onSort={(c) => { sorted.toggle(c); }} />
+                      <SortTh label="ثبت‌کننده" col="user_name" sort={sorted.sort} onSort={(c) => { sorted.toggle(c); }} />
                       <th style={{ width: 132 }}>عملیات</th>
                     </tr>
                   </thead>
                   <tbody>
-                    {data.rows.map((h, i) => (
+                    {sorted.rows.map((h, i) => (
                       <tr key={h.uid}
                         className={h.cancelled === "yes" || h.status === "cancelled" ? "row-cancelled" : h.status === "passed" ? "row-passed" : h.status === "pending" ? "row-pending" : ""}>
                         <td>{(page - 1) * pageSize + i + 1}</td>
@@ -214,11 +208,11 @@ export default function SentHawala() {
                   <tfoot>
                     <tr>
                       {footSpan(0, 7, "جمله", undefined, { fontWeight: 900 })}
-                      {footCell(8, fmt(data.rows.reduce((a: number, r: any) => a + num(r.send_amount), 0)), "ltr", { fontWeight: 900 })}
+                      {footCell(8, fmt(sorted.rows.reduce((a: number, r: any) => a + num(r.send_amount), 0)), "ltr", { fontWeight: 900 })}
                       {footSpan(9, 9)}
-                      {footCell(10, fmt(data.rows.reduce((a: number, r: any) => a + num(r.recieved_amount), 0)), "ltr", { fontWeight: 900 })}
-                      {footCell(11, fmt(data.rows.reduce((a: number, r: any) => a + num(r.credit_commission), 0)), "ltr", { fontWeight: 900 })}
-                      {footCell(12, fmt(data.rows.reduce((a: number, r: any) => a + num(r.debit_commission), 0)), "ltr", { fontWeight: 900 })}
+                      {footCell(10, fmt(sorted.rows.reduce((a: number, r: any) => a + num(r.recieved_amount), 0)), "ltr", { fontWeight: 900 })}
+                      {footCell(11, fmt(sorted.rows.reduce((a: number, r: any) => a + num(r.credit_commission), 0)), "ltr", { fontWeight: 900 })}
+                      {footCell(12, fmt(sorted.rows.reduce((a: number, r: any) => a + num(r.debit_commission), 0)), "ltr", { fontWeight: 900 })}
                       {footSpan(13, 18)}
                     </tr>
                   </tfoot>

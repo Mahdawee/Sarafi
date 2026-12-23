@@ -163,6 +163,35 @@ it("فرم ثبت مشتری جدید فیلدهای صفحهٔ مرجع را د
   expect(container.querySelectorAll(".customer-form .entry-grid.entry-grid-4 > .field").length).toBe(24);
 }, 40000);
 
+it("مودال ثبت مشتری همان جزئیات کامل صفحه را دارد و با Enter ذخیره می‌شود", async () => {
+  await go("#/customers");
+  await settle(450);
+  const add = Array.from(container.querySelectorAll<HTMLButtonElement>("button"))
+    .find((b) => (b.textContent || "").includes("ثبت مشتری جدید"));
+  expect(add).toBeTruthy();
+  await act(async () => { add!.click(); });
+  await settle(300);
+  const modal = document.querySelector(".overlay .modal") as HTMLElement;
+  expect(modal).toBeTruthy();
+  for (const label of ["نام کاربری", "رمز عبور", "ادرس نمایندگی", "عکس مشتری", "کپی تذکره",
+    "تاریخ حساب افتتاحیه", "موجودی قبلی برای انتقال حساب‌ها از کتاب به کامپیوتر"]) {
+    expect(modal.textContent || "", label).toContain(label);
+  }
+  const name = `آزمون Enter ${Date.now()}`;
+  const input = modal.querySelector<HTMLInputElement>(".customer-form input.input")!;
+  expect(input).toBeTruthy();
+  const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!;
+  await act(async () => {
+    setter.call(input, name);
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  await act(async () => { input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true })); });
+  await settle(900);
+  expect(document.querySelector(".overlay .modal")).toBeNull();
+  const saved = await first<any>(`SELECT * FROM customers WHERE firstname=? ORDER BY id DESC LIMIT 1`, [name]);
+  expect(saved?.uid).toBeTruthy();
+}, 30000);
+
 it("زبان رابط کاربری از نوار بالا به انگلیسی و پشتو عوض می‌شود", async () => {
   await go("#/");
   const btn = container.querySelector(".lang-switch-btn") as HTMLElement;
@@ -564,6 +593,35 @@ it("شمارندهٔ لیست ثبت چندگانهٔ جمع / بنام در م�
   await act(async () => { document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" })); });
   await settle(40);
 });
+
+it("از فرم جمع/بنام می‌توان مشتری جدید ساخت و همان‌جا انتخاب کرد", async () => {
+  await go("#/customers");
+  await go("#/journal?new=1");
+  await settle(500);
+  const quickBtn = Array.from(document.querySelectorAll<HTMLButtonElement>("button"))
+    .find((b) => b.title === "مشتری جدید");
+  expect(quickBtn).toBeTruthy();
+  await act(async () => { quickBtn!.click(); });
+  await settle(300);
+  const modals = document.querySelectorAll<HTMLElement>(".overlay .modal");
+  expect(modals.length).toBeGreaterThanOrEqual(2);
+  const quick = modals[modals.length - 1];
+  expect(quick.textContent || "").toContain("اطلاعات ضروری مشتری");
+  const name = `JP ${Date.now()}`;
+  const input = quick.querySelector<HTMLInputElement>(".customer-form input.input")!;
+  const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!;
+  await act(async () => {
+    setter.call(input, name);
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  await act(async () => { input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true })); });
+  await settle(800);
+  expect(document.querySelectorAll(".overlay .modal").length).toBe(1);
+  const picker = document.querySelector<HTMLInputElement>(".overlay .modal .customer-picker .select2-input");
+  expect(picker?.value || "").toContain(name);
+  const saved = await first<any>(`SELECT * FROM customers WHERE firstname=? ORDER BY id DESC LIMIT 1`, [name]);
+  expect(saved?.uid).toBeTruthy();
+}, 30000);
 
 it("حوالهٔ ارسالی هیچ دکمهٔ لغو ندارد", async () => {
   await go("#/sent");

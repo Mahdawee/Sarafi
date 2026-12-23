@@ -2963,3 +2963,8 @@ html[dir] .topbar-history .icon-btn.history-btn:hover:not(:disabled) {
   font-size: 11px; font-weight: 600;
 }
 .readonly-note svg { flex: 0 0 auto; }
+
+/* افزودن سریع مشتری از داخل فرم‌های ثبت (مثلاً جمع/بنام) */
+.customer-inline-add { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.customer-inline-add .select-wrap { flex: 1 1 160px; min-width: 0; }
+.customer-inline-add .btn { flex: 0 0 auto; white-space: nowrap; }

@@ -31,6 +31,8 @@ const BASE_OPTIONS: CustomerTypeOption[] = [
   { value: "bank", label: TYPE_LABELS.bank },
   // این همان «نوعیت نمایندگی حواله‌جات» است؛ برچسب «شعبه» گمراه‌کننده بود.
   { value: "branch", label: TYPE_LABELS.branch },
+  { value: "hakiki", label: TYPE_LABELS.hakiki },
+  { value: "hokmy", label: TYPE_LABELS.hokmy },
 ];
 
 export function isRepCustomerType(value?: string | null): boolean {

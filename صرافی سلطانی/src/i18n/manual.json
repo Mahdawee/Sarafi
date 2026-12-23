@@ -6024,4 +6024,37 @@
 "en": "Enter both paid and received amounts",
 "ps": "د ورکړل شوې او ترلاسه شوې پیسو دواړه مقدارونه ولیکئ"
 }
+,
+"اطلاعات ضروری مشتری": {
+"en": "Essential customer information",
+"ps": "د مشتری اړین معلومات"
+},
+"ثبت سریع مشتری": {
+"en": "Quick customer registration",
+"ps": "چټک مشتری ثبت"
+},
+"فرم سریع": {
+"en": "Quick form",
+"ps": "چټک فورم"
+},
+"مشتری جدید را همان‌جا بسازید و به سند وصل کنید": {
+"en": "Create the new customer here and link it to the document",
+"ps": "نوی مشتری همدلته جوړ کړئ او سند ته یې ونښلوئ"
+},
+"مشخصات بیشتر": {
+"en": "More details",
+"ps": "نور معلومات"
+},
+"مشخصات ضروری را وارد کنید؛ بقیهٔ اطلاعات هویتی، اسناد و موجودی قبلی را می‌توانید بعداً از پروفایل مشتری کامل کنید.": {
+"en": "Enter the essential details; you can complete identity, documents, and opening balance later from the customer profile.",
+"ps": "اړین معلومات ولیکئ؛ پاتې هویت، اسناد او پخوانی بیلانس وروسته د مشتری له پروفایل څخه بشپړولی شئ."
+},
+"معلومات بانکی و وضعیت": {
+"en": "Banking information and status",
+"ps": "بانکي معلومات او حالت"
+},
+"موجودی قبلی برای انتقال حساب‌ها از کتاب به کامپیوتر": {
+"en": "Previous balance for transferring accounts from the book to the computer",
+"ps": "پخوانی بیلانس د حسابونو له کتاب څخه کمپیوټر ته د لېږد لپاره"
+}
 }

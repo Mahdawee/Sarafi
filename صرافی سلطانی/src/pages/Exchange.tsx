@@ -11,12 +11,11 @@ import {
   Pagination, SearchInput, SearchSelect, useToast,
   DatePicker,
 } from "../components/ui";
-import { ColumnHider, ColumnMenu, ExportTools, SortTh, useColumnVisibility, useTableSort } from "../components/DataTools";
+import { ColumnHider, ColumnMenu, ExportTools, SortTh, useColumnVisibility, useSortable } from "../components/DataTools";
 import { CustomerBalanceLine } from "../components/BalanceHint";
 import { fmt, num } from "../lib/format";
 import { preferredCurrency } from "../lib/prefs";
 import { todaySql } from "../db/util";
-import { listOrderBy } from "../lib/listSort";
 import { searchSql } from "../lib/search";
 import { printPage } from "../lib/print";
 
@@ -56,7 +55,6 @@ export default function Exchange() {
     label: c.name_full || `${c.firstname || ""} ${c.lastname || ""}`.trim(),
     sub: c.account ? `#${c.account}` : "",
   })), [customers]);
-  const tableSort = useTableSort();
   const { data, loading, error, reload } = useAsync(async () => {
     const where = ["1=1"];
     const p: any[] = [];
@@ -80,13 +78,7 @@ export default function Exchange() {
     const w = where.join(" AND ");
     const n = Number(await scalar<number>(`SELECT COUNT(*) FROM exchange e WHERE ${w}`, p) ?? 0);
     setTotal(n);
-    const order = listOrderBy(tableSort.sort.key, tableSort.sort.dir, {
-      exchange_date: "e.exchange_date", exchange_type: "e.exchange_type",
-      rate: "CAST(e.rate AS REAL)", purchase_account_name: "e.purchase_account_name",
-      purchase_amount: "CAST(e.purchase_amount AS REAL)", sale_account_name: "e.sale_account_name",
-      sale_amount: "CAST(e.sale_amount AS REAL)", rate_field_default: "CAST(e.rate_field_default AS REAL)",
-      profit_loss: "CAST(e.profit_loss AS REAL)", description: "e.description", user_name: "e.user_name",
-    }, "e.id", "ORDER BY e.exchange_date DESC, e.id DESC");
+    const order = "ORDER BY e.exchange_date DESC, e.id DESC";
     const rows = await all<any>(
       `SELECT e.*, pc.name AS p_ccy, sc.name AS s_ccy
        FROM exchange e LEFT JOIN currencies pc ON pc.uid=e.purchase_currency LEFT JOIN currencies sc ON sc.uid=e.sale_currency
@@ -94,7 +86,8 @@ export default function Exchange() {
       [...p, pageSize, (page - 1) * pageSize]
     );
     return { rows, pages: Math.max(1, Math.ceil(n / pageSize)), total: n };
-  }, [dq, type, from, to, currency, account, page, pageSize, revision, tableSort.sort.key, tableSort.sort.dir]);
+  }, [dq, type, from, to, currency, account, page, pageSize, revision]);
+  const sorted = useSortable<any>(data?.rows || []);
   useEffect(() => {
     const editUid = params.get("edit");
     if (!editUid) return;
@@ -145,23 +138,23 @@ export default function Exchange() {
                   <thead>
                     <tr>
                       <th style={{ width: 44 }}>شماره</th>
-                      <SortTh label="تاریخ" col="exchange_date" sort={tableSort.sort} onSort={(c) => { tableSort.toggle(c); setPage(1); }} />
-                      <SortTh label="نوعیت" col="exchange_type" sort={tableSort.sort} onSort={(c) => { tableSort.toggle(c); setPage(1); }} />
-                      <SortTh label="نرخ" col="rate" sort={tableSort.sort} onSort={(c) => { tableSort.toggle(c); setPage(1); }} className="ltr" />
-                      <SortTh label="حساب خرید" col="purchase_account_name" sort={tableSort.sort} onSort={(c) => { tableSort.toggle(c); setPage(1); }} />
-                      <SortTh label="مبلغ خرید" col="purchase_amount" sort={tableSort.sort} onSort={(c) => { tableSort.toggle(c); setPage(1); }} className="ltr" />
-                      <SortTh label="حساب فروش" col="sale_account_name" sort={tableSort.sort} onSort={(c) => { tableSort.toggle(c); setPage(1); }} />
-                      <SortTh label="مبلغ فروش" col="sale_amount" sort={tableSort.sort} onSort={(c) => { tableSort.toggle(c); setPage(1); }} className="ltr" />
-                      <SortTh label="نرخ پیش‌فرض" col="rate_field_default" sort={tableSort.sort} onSort={(c) => { tableSort.toggle(c); setPage(1); }} className="ltr" />
-                      <SortTh label="سود / نقص" col="profit_loss" sort={tableSort.sort} onSort={(c) => { tableSort.toggle(c); setPage(1); }} className="ltr" />
+                      <SortTh label="تاریخ" col="exchange_date" sort={sorted.sort} onSort={(c) => { sorted.toggle(c); }} />
+                      <SortTh label="نوعیت" col="exchange_type" sort={sorted.sort} onSort={(c) => { sorted.toggle(c); }} />
+                      <SortTh label="نرخ" col="rate" sort={sorted.sort} onSort={(c) => { sorted.toggle(c); }} className="ltr" />
+                      <SortTh label="حساب خرید" col="purchase_account_name" sort={sorted.sort} onSort={(c) => { sorted.toggle(c); }} />
+                      <SortTh label="مبلغ خرید" col="purchase_amount" sort={sorted.sort} onSort={(c) => { sorted.toggle(c); }} className="ltr" />
+                      <SortTh label="حساب فروش" col="sale_account_name" sort={sorted.sort} onSort={(c) => { sorted.toggle(c); }} />
+                      <SortTh label="مبلغ فروش" col="sale_amount" sort={sorted.sort} onSort={(c) => { sorted.toggle(c); }} className="ltr" />
+                      <SortTh label="نرخ پیش‌فرض" col="rate_field_default" sort={sorted.sort} onSort={(c) => { sorted.toggle(c); }} className="ltr" />
+                      <SortTh label="سود / نقص" col="profit_loss" sort={sorted.sort} onSort={(c) => { sorted.toggle(c); }} className="ltr" />
                       <th>سند</th>
-                      <SortTh label="تفصیل" col="description" sort={tableSort.sort} onSort={(c) => { tableSort.toggle(c); setPage(1); }} />
-                      <SortTh label="به ذریعه" col="user_name" sort={tableSort.sort} onSort={(c) => { tableSort.toggle(c); setPage(1); }} />
+                      <SortTh label="تفصیل" col="description" sort={sorted.sort} onSort={(c) => { sorted.toggle(c); }} />
+                      <SortTh label="به ذریعه" col="user_name" sort={sorted.sort} onSort={(c) => { sorted.toggle(c); }} />
                       <th style={{ width: 100 }}>عملیات</th>
                     </tr>
                   </thead>
                   <tbody>
-                    {(data.rows || []).map((e, i) => (
+                    {sorted.rows.map((e, i) => (
                       <tr key={e.uid}>
                         <td>{(page - 1) * pageSize + i + 1}</td>
                         <td><DateText value={e.exchange_date} /></td>
