@@ -98,7 +98,9 @@ function Get-EcdsaPrivate {
   $t = Read-DerTlv $body $pos                   # OCTET STRING → ECPrivateKey
   if ($t.Tag -ne 4) { throw "بخش کلید خصوصی در فایل پیدا نشد" }
   $inner = $t.Content
-  $p2 = 0
+  $t2 = Read-DerTlv $inner 0
+  # Next انتهای همان TLV است؛ برای ورود به داخل SEQ باید از اندازهٔ هدر بگذریم
+  $p2 = $t2.Next - $t2.Content.Length
   $t2 = Read-DerTlv $inner $p2; $p2 = $t2.Next  # نسخهٔ EC
   $t2 = Read-DerTlv $inner $p2; $p2 = $t2.Next  # مقدار d
   if ($t2.Tag -ne 4 -or $t2.Content.Length -ne 32) { throw "کلید خصوصی باید ECDSA P-256 باشد" }
