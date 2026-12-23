@@ -270,8 +270,8 @@ export function HawalaEditModal({
           <Field label={kind === "sent" ? "به کجا" : "به حساب"}><CustomerPicker customers={toCustomers} value={f.toAccount || ""} onChange={(v) => set("toAccount", v)} /></Field>
         </div>
         <div className="entry-grid entry-grid-2" style={{ marginTop: 8 }}>
-          <CustomerBalanceLine label="موجودی حساب مبدأ" customer={balanceFrom} currency={fromCurrency} mode="pair" />
-          <CustomerBalanceLine label="موجودی حساب مقصد" customer={balanceTo} currency={toCurrency} mode="pair" />
+          <CustomerBalanceLine label="بیلانس حساب مبدأ" customer={balanceFrom} currency={fromCurrency} />
+          <CustomerBalanceLine label="بیلانس حساب مقصد" customer={balanceTo} currency={toCurrency} />
         </div>
 
         <div className="entry-grid" style={{ marginTop: 10, alignItems: "end" }}>

@@ -5947,5 +5947,81 @@
 "تغییرات ذخیره‌نشده ممکن است از دست بروند. آیا صفحه تازه‌سازی شود؟": {
 "en": "Unsaved changes may be lost. Reload the page?",
 "ps": "خوندي نشوي بدلونونه به ورک شي. پاڼه تازه شي؟"
+},
+"اجرای حواله برگردانده شد و حواله دوباره در انتظار قرار گرفت": {
+"en": "Hawala execution undone; the hawala is pending again",
+"ps": "د حوالې اجرا بېرته واخیستل شوه؛ حواله بیا په تمه ده"
+},
+"اجرای حوالهٔ": {
+"en": "Hawala execution of",
+"ps": "د حوالې اجرا د"
+},
+"ارز برد و ارز رسید را انتخاب کنید": {
+"en": "Select both paid and received currencies",
+"ps": "د ورکړل شوو او ترلاسه شوو پیسو دواړه وټاکئ"
+},
+"ارز برد و ارز رسید نباید یکی باشد": {
+"en": "Paid and received currencies must differ",
+"ps": "ورکړل شوې او ترلاسه شوې پیسې باید یو شان نه وي"
+},
+"بدهکار": {
+"en": "Debtor (owes us)",
+"ps": "پوروړی"
+},
+"برگرداندن اجرای حواله": {
+"en": "Undo hawala execution",
+"ps": "د حوالې اجرا بېرته اخیستل"
+},
+"برگرداندن به انتظار": {
+"en": "Return to pending",
+"ps": "بیرته په تمه کول"
+},
+"برگردانده شود؟ قیدهای اجرا و اثر دخل آن حذف می‌شوند و حواله دوباره در حالت انتظار قرار می‌گیرد.": {
+"en": "execution be undone? Execution entries and their cash-drawer effect will be removed and the hawala will return to pending.",
+"ps": "اجرا بېرته واخیستل شي؟ د اجرا قیدونه او د هغې د نغدو صندوق اثر لرې کېږي او حواله بیا په تمه حالت کېږي."
+},
+"بیلانس حساب خرید — ارز خرید": {
+"en": "Purchase account balance — purchase currency",
+"ps": "د پیرود حساب بیلانس — د پیرود پیسې"
+},
+"بیلانس حساب خرید — ارز فروش": {
+"en": "Purchase account balance — sale currency",
+"ps": "د پیرود حساب بیلانس — د پلور پیسې"
+},
+"بیلانس حساب فروش — ارز خرید": {
+"en": "Sale account balance — purchase currency",
+"ps": "د پلور حساب بیلانس — د پیرود پیسې"
+},
+"بیلانس حساب فروش — ارز فروش": {
+"en": "Sale account balance — sale currency",
+"ps": "د پلور حساب بیلانس — د پلور پیسې"
+},
+"بیلانس حساب مبدأ": {
+"en": "Source account balance",
+"ps": "د سرچینې حساب بیلانس"
+},
+"بیلانس حساب مقصد": {
+"en": "Destination account balance",
+"ps": "د منزل حساب بیلانس"
+},
+"بیلانس حساب — ارز برد": {
+"en": "Account balance — paid currency",
+"ps": "د حساب بیلانس — ورکړل شوې پیسې"
+},
+"بیلانس حساب — ارز رسید": {
+"en": "Account balance — received currency",
+"ps": "د حساب بیلانس — ترلاسه شوې پیسې"
+},
+"حواله لغو شد و سطر «حواله کنسلی» در استیتمنت ثبت گردید": {
+"en": "Hawala cancelled and a ‘Cancelled hawala’ line was posted to the statement",
+"ps": "حواله لغوه شوه او په بیان کې د «لغوه شوې حواله» نوی سطر ثبت شو"
+},
+"لغو شود؟ در تاریخ امروز سطر جدید «حواله کنسلی» در استیتمنت ثبت می‌شود و ماندهٔ حساب به حالت قبل برمی‌گردد؛ سابقهٔ اصلی باقی می‌ماند.": {
+"en": "be cancelled? A new ‘Cancelled hawala’ line will be posted to the statement today and the account balance will return to its previous state; the original history remains.",
+"ps": "لغوه شي؟ نن به په بیان کې د «لغوه شوې حواله» نوی سطر ثبت شي او د حساب بیلانس پخواني حالت ته راستون شي؛ اصلي سابقه پاتې کېږي."
+},
+"مبلغ برد و مبلغ رسید را وارد کنید": {
+"en": "Enter both paid and received amounts",
+"ps": "د ورکړل شوې او ترلاسه شوې پیسو دواړه مقدارونه ولیکئ"
 }
 }

@@ -5,6 +5,7 @@ import { exportCsv, exportExcel } from "../lib/csv";
 import { printPage } from "../lib/print";
 import { t } from "../i18n/runtime";
 import { MAX_COL_WIDTH, MIN_COL_WIDTH, WidthInput } from "./WidthInput";
+import { compareValues } from "../lib/sortValue";
 
 /* ------------------------------------------------------------------ */
 /* ستون‌های قابل تنظیم                                                */
@@ -309,31 +310,32 @@ export function ColumnMenu({ labels, hidden, onToggle, onReset, widths = {}, onW
 export type SortState = { key: string; dir: "asc" | "desc" };
 
 function cmp(a: any, b: any): number {
-  if (a == null && b == null) return 0;
-  if (a == null) return 1;
-  if (b == null) return -1;
-  const na = Number(String(a).replace(/,/g, ""));
-  const nb = Number(String(b).replace(/,/g, ""));
-  if (!Number.isNaN(na) && !Number.isNaN(nb) && String(a).trim() !== "" && String(b).trim() !== "") return na - nb;
-  return String(a).localeCompare(String(b), "fa");
+  return compareValues(a, b);
 }
 
-export function useSortable<T>(rows: T[], initialKey = "") {
-  const [sort, setSort] = useState<SortState>({ key: initialKey, dir: "asc" });
+export function useTableSort(initialKey = "", initialDir: "asc" | "desc" = "asc") {
+  const [sort, setSort] = useState<SortState>({ key: initialKey, dir: initialDir });
   const toggle = useCallback((key: string) => {
     setSort((s) => s.key === key
       ? { key, dir: s.dir === "asc" ? "desc" : "asc" }
       : { key, dir: "asc" });
   }, []);
+  return { sort, toggle };
+}
+
+export function useSortable<T>(rows: T[], initialKey = "", options: { remote?: boolean } = {}) {
+  const { sort, toggle } = useTableSort(initialKey);
   const sorted = useMemo(() => {
-    if (!sort.key) return rows;
+    // در حالت remote خودِ پایگاه‌داده کل نتیجه را مرتب می‌کند تا ترتیب
+    // شماره‌ها/مبلغ‌ها میان صفحه‌ها هم درست باشد، نه فقط داخل یک صفحه.
+    if (options.remote || !sort.key) return rows;
     const copy = [...rows];
     copy.sort((a: any, b: any) => {
       const v = cmp(a?.[sort.key], b?.[sort.key]);
       return sort.dir === "asc" ? v : -v;
     });
     return copy;
-  }, [rows, sort]);
+  }, [rows, sort, options.remote]);
   return { rows: sorted, sort, toggle };
 }
 

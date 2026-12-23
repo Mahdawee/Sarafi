@@ -549,8 +549,27 @@ it("شمارندهٔ لیست ثبت چندگانهٔ جمع / بنام در م�
   expect(meter!.querySelector(".queue-meter-num")?.textContent?.trim()).toMatch(/^[۰0]$/);
   expect(meter!.querySelector(".queue-meter-chip.credit")?.textContent).toContain("جمع");
   expect(meter!.querySelector(".queue-meter-chip.debit")?.textContent).toContain("بنام");
+  expect(document.body.textContent).toContain("نوع سند");
+  const kind = Array.from(document.querySelectorAll<HTMLSelectElement>(".modal select"))
+    .find((select) => Array.from(select.options).some((option) => option.value === "exchange"));
+  expect(kind).toBeTruthy();
+  await act(async () => {
+    kind!.value = "exchange";
+    kind!.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+  await settle(80);
+  expect(document.body.textContent).toContain("ارز برد");
+  expect(document.body.textContent).toContain("ارز رسید");
+  expect(document.body.textContent).toContain("فارمول");
   await act(async () => { document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" })); });
   await settle(40);
+});
+
+it("حوالهٔ ارسالی هیچ دکمهٔ لغو ندارد", async () => {
+  await go("#/sent");
+  await settle(600);
+  expect(document.querySelector('button[title="لغو حواله"]')).toBeNull();
+  expect(document.body.textContent).not.toContain("لغو حواله");
 });
 
 it("شمارندهٔ صف ثبت معاملات بنام / جمع و دکمهٔ غیرفعال در حالت خالی", async () => {
@@ -648,6 +667,11 @@ it("بیلانس مشتری پس از انتخاب حساب و ارز زنده �
     .find((el) => (el.textContent || "").includes("بیلانس مشتری")) as HTMLElement;
   expect(line).toBeTruthy();
   expect(line.textContent || "").not.toContain("—");
+  // بیلانس باید یک عدد خالص با علامت/رنگ باشد، نه مجموع جمع و بنام.
+  expect(line.className).toMatch(/is-(positive|negative|zero)/);
+  expect(line.textContent || "").not.toMatch(/\((جمع|بنام)\)/);
+  if (line.classList.contains("is-positive")) expect(line.textContent).toContain("+");
+  if (line.classList.contains("is-negative")) expect(line.textContent).toContain("−");
   const close = modal.querySelector(".modal-head .close") as HTMLElement;
   if (close) await act(async () => { close.click(); });
   await settle(80);

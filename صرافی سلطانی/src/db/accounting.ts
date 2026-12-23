@@ -9,7 +9,7 @@
  * هر سند تجاری علاوه بر حساب مشتری، طرف حساب شرکت را هم (در صورت لزوم، مخفی)
  * ثبت می‌کند تا مجموع دفتر در هر ارز متوازن بماند.
  */
-import { all, first, getMeta, run, scalar, setMeta, transaction } from "./database";
+import { all, first, getMeta, run, scalar, setMeta, transaction, META_TABLE } from "./database";
 import { getSession } from "../state/session";
 import { sortCurrencies } from "../lib/prefs";
 import {
@@ -701,6 +701,33 @@ export interface PassHawalaExtra {
   sender?: string; receiver?: string;
 }
 
+/** عکس وضعیت پیش از اجرای حواله برای «برگرداندن به انتظار». */
+const PASS_SNAPSHOT_PREFIX = "rec_hawala_pass_snapshot_v1:";
+const passSnapshotKey = (uid: string) => `${PASS_SNAPSHOT_PREFIX}${uid}`;
+
+function passSnapshot(row: any) {
+  return {
+    status_date: row.status_date ?? null,
+    to_account: row.to_account ?? null,
+    to_account_name: row.to_account_name ?? null,
+    hawala_status_type: row.hawala_status_type ?? null,
+    rate: row.rate ?? null,
+    rec_amount: row.rec_amount ?? null,
+    rec_currency: row.rec_currency ?? null,
+    rec_currency_symbol: row.rec_currency_symbol ?? null,
+    rec_currency_name: row.rec_currency_name ?? null,
+    pass_commission: row.pass_commission ?? null,
+    pass_commission_currency: row.pass_commission_currency ?? null,
+    nic: row.nic ?? null,
+    nic_copy: row.nic_copy ?? null,
+    mobile: row.mobile ?? null,
+    description: row.description ?? null,
+    province: row.province ?? null,
+    sender_name: row.sender_name ?? null,
+    reciever_name: row.reciever_name ?? null,
+  };
+}
+
 /** هستهٔ پاس یک حواله؛ داخل تراکنشِ باز اجرا می‌شود و خودش تراکنش نمی‌سازد. */
 async function passReceivedHawalaCore(
   row: any, toAccount: string, date: string | undefined, extra: PassHawalaExtra,
@@ -711,6 +738,12 @@ async function passReceivedHawalaCore(
   const passCommission = extra.passCommission != null ? toNum(extra.passCommission) : toNum(row.pass_commission);
   const passCommissionCur = extra.passCommissionCurrency || row.pass_commission_currency || recCur;
   const hawalaUid = String(row.uid);
+  // پیش از نخستین اجرا، وضعیت ثبت اولیه را نگه می‌داریم تا «برگرداندن به
+  // انتظار» بتواند مبلغ/ارز/حساب مقصد و اطلاعات اجرا را دقیق بازگرداند.
+  const snapshotKey = passSnapshotKey(hawalaUid);
+  if (!(await getMeta(snapshotKey))) {
+    await setMeta(snapshotKey, JSON.stringify({ ...passSnapshot(row), status: "pending", status_date: null }));
+  }
   await run(`DELETE FROM statement WHERE module_uid=? AND (cross_check_id LIKE 'rec_hawala_to_%' OR cross_check_id LIKE 'rec_hawala_pass_%')`, [hawalaUid]);
   await updateRow("recieved_hawala", row.id, {
     to_account: toAccount,
@@ -2027,14 +2060,129 @@ export async function cancelSentHawala(hawalaUid: string): Promise<void> {
   await logActivity("Sent Hawala", "Cancel", hawalaUid, "", getSession() || {});
 }
 
+/**
+ * لغو حوالهٔ دریافتیِ در انتظار.
+ *
+ * قیدهای اصلی حذف نمی‌شوند؛ در تاریخ لغو برای هر قید یک سطر معکوس با
+ * شرح «حواله کنسلی» ثبت می‌شود تا ماندهٔ مشتری/نمایندگی به حالت قبل برگردد
+ * و سابقهٔ اصلی هم برای مطابقت با Mastersoft باقی بماند.
+ *
+ * حوالهٔ اجراشده ابتدا باید با undoReceivedHawalaPass به انتظار برگردد؛
+ * لغو مستقیم آن مجاز نیست تا اثر دخل/حساب نیمه‌کاره نماند.
+ */
 export async function cancelReceivedHawala(hawalaUid: string): Promise<void> {
   const row = await first<any>(`SELECT * FROM recieved_hawala WHERE uid=?`, [hawalaUid]);
   if (!row) return;
+  if (row.cancelled === "yes" || String(row.status || "").toLowerCase() === "cancelled") return;
+  const currentStatus = String(row.status || "").toLowerCase();
+  if (currentStatus === "passed" || currentStatus === "done") {
+    throw new Error("این حواله اجرا شده است؛ ابتدا آن را به حالت در انتظار برگردانید");
+  }
+  const today = todaySql();
   await transaction(async () => {
-    await run(`DELETE FROM statement WHERE module_uid=?`, [hawalaUid]);
-    await updateRow("recieved_hawala", row.id, { cancelled: "yes", status: "cancelled" });
+    const existing = await all<any>(`SELECT * FROM statement WHERE module_uid=? ORDER BY id`, [hawalaUid]);
+    const entries: StatementInput[] = [];
+    for (const s of existing) {
+      const debit = toNum(s.debit);
+      const credit = toNum(s.credit);
+      if (!debit && !credit) continue;
+      entries.push({
+        date: today,
+        customer: String(s.customer || row.from_account || ""),
+        currency: String(s.currency || row.rec_currency || row.send_currency || ""),
+        debit: credit,
+        credit: debit,
+        moduleUid: hawalaUid,
+        moduleName: "Rec Hawala",
+        link: `recieved_hawala/edit/${hawalaUid}`,
+        description: `حواله کنسلی نمبر ${row.rec_hawala_num}${s.description ? ` — ${s.description}` : ""}`,
+        hide: s.hide === "yes",
+        isCommission: s.is_commission === "yes",
+        entryType: (s.entry_type || undefined) as any,
+        crossCheck: `rec_hawala_cancel_${hawalaUid}_${s.id}`,
+        branchId: s.branch_id || undefined,
+        sender: row.sender_name,
+        receiver: row.reciever_name,
+        hawala: Number(row.rec_hawala_num),
+        sendCurrency: row.send_currency,
+        sendAmount: toNum(row.send_amount),
+        recCurrency: row.rec_currency,
+        recAmount: toNum(row.rec_amount),
+        rate: toNum(row.rate),
+        province: row.province,
+        remarks: "حواله کنسلی",
+      });
+    }
+    await postStatements(entries);
+    await updateRow("recieved_hawala", row.id, {
+      cancelled: "yes",
+      status: "cancelled",
+      status_date: today,
+      status_details: `حواله کنسلی در ${today}`,
+    });
   });
   await logActivity("Rec Hawala", "Cancel", hawalaUid, "", getSession() || {});
+}
+
+/**
+ * برگرداندن حوالهٔ دریافتیِ اجراشده به حالت انتظار (undo).
+ * قیدهای اجرا/دخل حذف می‌شوند و قید بدهکار نمایندگی به مبلغ/ارز ثبت اولیه
+ * برمی‌گردد؛ سپس وضعیت pending می‌شود تا تأثیر نقدی/حسابی اجرا صفر شود.
+ */
+export async function undoReceivedHawalaPass(hawalaUid: string): Promise<void> {
+  const row = await first<any>(`SELECT * FROM recieved_hawala WHERE uid=?`, [hawalaUid]);
+  if (!row) throw new Error("حواله پیدا نشد");
+  if (row.cancelled === "yes" || String(row.status || "").toLowerCase() === "cancelled") throw new Error("حواله لغو شده است");
+  const currentStatus = String(row.status || "").toLowerCase();
+  if (currentStatus !== "passed" && currentStatus !== "done") throw new Error("این حواله در حالت انتظار است");
+  const raw = await getMeta(passSnapshotKey(hawalaUid));
+  let snap: any = null;
+  if (raw) { try { snap = JSON.parse(raw); } catch { snap = null; } }
+  const isExchange = row.rec_hawala_is_rate === "exchange";
+  const fallbackCur = !isExchange && row.send_currency ? row.send_currency : row.rec_currency;
+  const fallbackAmt = !isExchange && toNum(row.send_amount) ? toNum(row.send_amount) : toNum(row.rec_amount);
+  const recCur = snap?.rec_currency || fallbackCur;
+  const recAmt = snap ? toNum(snap.rec_amount) : fallbackAmt;
+  const cmap = await currencyMap();
+  const today = todaySql();
+  await transaction(async () => {
+    // قیدهای اجرا (پاس به حساب، کمیشن پاس و قیدهای قدیمی to_) برداشته می‌شوند.
+    await run(`DELETE FROM statement WHERE module_uid=? AND (cross_check_id LIKE 'rec_hawala_to_%' OR cross_check_id LIKE 'rec_hawala_pass_%')`, [hawalaUid]);
+    // قید بدهکار نمایندگی در زمان ثبت اولیه، مبلغ/ارز «دریافتی» اولیه را داشت.
+    await run(
+      `UPDATE statement SET currency=?, currency_name=?, currency_symbol=?, debit=?,
+              rec_currency=?, rec_currency_symbol=?, rec_amount=?, rate=?
+       WHERE module_uid=? AND cross_check_id=?`,
+      [recCur, cmap.get(recCur)?.name || recCur, cmap.get(recCur)?.symbol || recCur,
+        String(round2(recAmt)), recCur, cmap.get(recCur)?.symbol || recCur,
+        String(round2(recAmt)), String(toNum(snap?.rate) || toNum(row.rate) || 1),
+        hawalaUid, `rec_hawala_from_debit_${hawalaUid}`]
+    );
+    await updateRow("recieved_hawala", row.id, {
+      status: "pending",
+      status_date: snap?.status_date ?? null,
+      to_account: snap?.to_account ?? null,
+      to_account_name: snap?.to_account_name ?? null,
+      hawala_status_type: snap?.hawala_status_type ?? row.hawala_status_type,
+      rate: snap?.rate ?? row.rate,
+      rec_amount: snap?.rec_amount ?? String(fallbackAmt),
+      rec_currency: recCur,
+      rec_currency_symbol: cmap.get(recCur)?.symbol ?? row.rec_currency_symbol,
+      rec_currency_name: cmap.get(recCur)?.name ?? row.rec_currency_name,
+      pass_commission: snap?.pass_commission ?? null,
+      pass_commission_currency: snap?.pass_commission_currency ?? null,
+      nic: snap?.nic ?? row.nic,
+      nic_copy: snap?.nic_copy ?? row.nic_copy,
+      mobile: snap?.mobile ?? row.mobile,
+      description: snap?.description ?? row.description,
+      province: snap?.province ?? row.province,
+      sender_name: snap?.sender_name ?? row.sender_name,
+      reciever_name: snap?.reciever_name ?? row.reciever_name,
+      status_details: `اجرا برگردانده شد در ${today}`,
+    });
+    await run(`DELETE FROM ${META_TABLE} WHERE k=?`, [passSnapshotKey(hawalaUid)]);
+  });
+  await logActivity("Rec Hawala", "UndoPass", hawalaUid, "", getSession() || {});
 }
 
 export async function setChequeStatus(chequeUid: string, status: "pending" | "passed" | "cancelled"): Promise<void> {

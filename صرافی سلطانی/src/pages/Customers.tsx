@@ -107,7 +107,7 @@ export default function Customers() {
                   <tbody>
                     {sorted.rows.map((c, i) => (
                       <tr key={c.uid} onDoubleClick={() => navigate(`/customers/${c.uid}`)}>
-                        <td>{(page - 1) * 25 + i + 1}</td>
+                        <td>{(page - 1) * pageSize + i + 1}</td>
                         <td style={{ fontWeight: 700 }}>{c.firstname || "—"}</td>
                         <td>{c.lastname || c.business_name || "—"}</td>
                         <td dir="ltr" style={{ textAlign: "right" }}>{c.phone || "—"}</td>

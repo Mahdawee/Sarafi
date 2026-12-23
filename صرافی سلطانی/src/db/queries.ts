@@ -5,6 +5,7 @@ import { searchSql } from "../lib/search";
 import { toNum } from "./util";
 import { addDays, monthRange } from "../lib/jalali";
 import { todaySql } from "./util";
+import { listOrderBy, type ListSortDir } from "../lib/listSort";
 
 export interface CurrencyBalance {
   uid: string;
@@ -206,7 +207,7 @@ export async function dashboardData() {
 
 export async function journalList(opts: {
   q?: string; type?: string; from?: string; to?: string; currency?: string; account?: string;
-  page?: number; pageSize?: number;
+  page?: number; pageSize?: number; sortKey?: string; sortDir?: ListSortDir;
 }) {
   const page = opts.page ?? 1;
   const pageSize = opts.pageSize ?? 100;
@@ -228,13 +229,19 @@ export async function journalList(opts: {
   if (opts.from) { where.push(`j.journal_date >= ?`); params.push(opts.from); }
   if (opts.to) { where.push(`j.journal_date <= ?`); params.push(opts.to); }
   const w = where.join(" AND ");
+  const order = listOrderBy(opts.sortKey || "", opts.sortDir, {
+    journal_date: "j.journal_date", account_name: "j.account_name",
+    recieved_amount: "CAST(j.recieved_amount AS REAL)",
+    paid_amount: "CAST(j.paid_amount AS REAL)",
+    description: "j.description", voucher_id: "j.voucher_id",
+  }, "j.id", "ORDER BY j.journal_date DESC, j.id DESC");
   const total = Number(await scalar<number>(`SELECT COUNT(*) FROM journal j WHERE ${w}`, params) ?? 0);
   const rows = await all<any>(
     `SELECT j.*, c.firstname, c.lastname, cu.name AS ccy_name, cu.symbol AS ccy_symbol
      FROM journal j
      LEFT JOIN customers c ON c.uid = j.account
      LEFT JOIN currencies cu ON cu.uid = COALESCE(j.paid_currency, j.recieved_currency)
-     WHERE ${w} ORDER BY j.journal_date DESC, j.id DESC LIMIT ? OFFSET ?`,
+     WHERE ${w} ${order} LIMIT ? OFFSET ?`,
     [...params, pageSize, (page - 1) * pageSize]
   );
   return { rows, total, pages: Math.max(1, Math.ceil(total / pageSize)) };
@@ -242,7 +249,7 @@ export async function journalList(opts: {
 
 export async function hawalaList(kind: "sent" | "rec", opts: {
   q?: string; status?: string; from?: string; to?: string; currency?: string; account?: string;
-  page?: number; pageSize?: number;
+  page?: number; pageSize?: number; sortKey?: string; sortDir?: ListSortDir;
 }) {
   const table = kind === "sent" ? "sent_hawala" : "recieved_hawala";
   const dateCol = kind === "sent" ? "hawala_date" : "rec_hawala_date";
@@ -291,13 +298,27 @@ export async function hawalaList(kind: "sent" | "rec", opts: {
   if (opts.from) { where.push(`h.${dateCol} >= ?`); params.push(opts.from); }
   if (opts.to) { where.push(`h.${dateCol} <= ?`); params.push(opts.to); }
   const w = where.join(" AND ");
+  // ستون‌های مبلغی در SQLite متن‌اند؛ CAST تضمین می‌کند ۱۲۵۴ زیر ۱۲۵۳ و
+  // نه به ترتیب حروف الفبا بیاید. ستون‌های مجاز فقط از این نقشه می‌آیند.
+  const columns: Record<string, string> = {
+    hawala_date: "h.hawala_date", rec_hawala_date: "h.rec_hawala_date", status_date: "h.status_date",
+    sender_name: "h.sender_name", reciever_name: "h.reciever_name", province: "h.province",
+    from_account_name: "h.from_account_name", to_account_name: "h.to_account_name",
+    hawala_num: "CAST(h.hawala_num AS INTEGER)", rec_hawala_num: "CAST(h.rec_hawala_num AS INTEGER)",
+    send_amount: "CAST(h.send_amount AS REAL)", recieved_amount: "CAST(h.recieved_amount AS REAL)",
+    rec_amount: "CAST(h.rec_amount AS REAL)", rate: "CAST(h.rate AS REAL)",
+    credit_commission: "CAST(h.credit_commission AS REAL)", debit_commission: "CAST(h.debit_commission AS REAL)",
+    pass_commission: "CAST(h.pass_commission AS REAL)", description: "h.description",
+    status: "h.status", user_name: "h.user_name",
+  };
+  const order = listOrderBy(opts.sortKey || "", opts.sortDir, columns, "h.id", `ORDER BY h.${dateCol} DESC, h.id DESC`);
   const total = Number(await scalar<number>(`SELECT COUNT(*) FROM ${table} h WHERE ${w}`, params) ?? 0);
   const rows = await all<any>(
     `SELECT h.*, sc.name AS send_ccy, rc.name AS rec_ccy
      FROM ${table} h
      LEFT JOIN currencies sc ON sc.uid = h.send_currency
      LEFT JOIN currencies rc ON rc.uid = h.${recCcyCol}
-     WHERE ${w} ORDER BY h.${dateCol} DESC, h.id DESC LIMIT ? OFFSET ?`,
+     WHERE ${w} ${order} LIMIT ? OFFSET ?`,
     [...params, pageSize, (page - 1) * pageSize]
   );
   return { rows, total, pages: Math.max(1, Math.ceil(total / pageSize)) };

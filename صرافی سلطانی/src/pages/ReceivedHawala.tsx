@@ -1,18 +1,18 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { ArrowDownToLine, CheckCircle2, Download, Eye, Landmark, Pencil, Plus, Printer, Send, Trash2, Upload, X, XCircle } from "lucide-react";
+import { ArrowDownToLine, CheckCircle2, Download, Eye, Landmark, Pencil, Plus, Printer, Send, Trash2, Upload, X, XCircle, Undo2 } from "lucide-react";
 import { useApp, loadCustomersForPicker } from "../state/app";
 import { useAsync, useDebounced, useTablePageSize } from "../lib/hooks";
 import { usePageMemory } from "../lib/pageMemory";
 import { hawalaList, isRecHawalaCash } from "../db/queries";
 import { all } from "../db/database";
-import { cancelReceivedHawala, createReceivedHawala, deleteByUid, nextHawalaNumber, nextNumber, passReceivedHawala, passReceivedHawalaBatch, round2 } from "../db/accounting";
+import { cancelReceivedHawala, createReceivedHawala, deleteByUid, nextHawalaNumber, nextNumber, passReceivedHawala, passReceivedHawalaBatch, round2, undoReceivedHawalaPass } from "../db/accounting";
 import {
   Confirm, CurrencySelect, CustomerPicker, DateText, Empty, ErrorBox, Field, Loading, Modal, PageHead,
   Pagination, SearchInput, SearchSelect, useToast,
   DatePicker,
 } from "../components/ui";
-import { ColumnHider, ColumnMenu, SortTh, useColumnVisibility, useSortable } from "../components/DataTools";
+import { ColumnHider, ColumnMenu, SortTh, useColumnVisibility, useTableSort } from "../components/DataTools";
 import { HawalaEditModal } from "../components/HawalaEdit";
 import { CustomerBalanceLine } from "../components/BalanceHint";
 import { fmt, num } from "../lib/format";
@@ -45,6 +45,7 @@ export default function ReceivedHawala() {
   const [deleting, setDeleting] = useState<any>(null);
   const [passing, setPassing] = useState<any>(null);
   const [cancelling, setCancelling] = useState<any>(null);
+  const [undoing, setUndoing] = useState<any>(null);
   const [editing, setEditing] = useState<any>(null);
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const [batchAccount, setBatchAccount] = useState("");
@@ -69,13 +70,16 @@ export default function ReceivedHawala() {
     label: c.name_full || `${c.firstname || ""} ${c.lastname || ""}`.trim(),
     sub: c.account ? `#${c.account}` : "",
   })), [customers]);
+  const tableSort = useTableSort();
   const { data, loading, error, reload } = useAsync(
-    () => hawalaList("rec", { q: dq, status, from, to, currency, account, page, pageSize }),
-    [dq, status, from, to, currency, account, page, pageSize, revision]
+    () => hawalaList("rec", {
+      q: dq, status, from, to, currency, account, page, pageSize,
+      sortKey: tableSort.sort.key, sortDir: tableSort.sort.dir,
+    }),
+    [dq, status, from, to, currency, account, page, pageSize, revision, tableSort.sort.key, tableSort.sort.dir]
   );
-  const sorted = useSortable<any>(data?.rows || []);
-  const pendingRows = useMemo(() => sorted.rows.filter(isPendingRec), [sorted.rows]);
-  const pickedRows = useMemo(() => sorted.rows.filter((h: any) => picked.has(h.uid)), [sorted.rows, picked]);
+  const pendingRows = useMemo(() => (data?.rows || []).filter(isPendingRec), [data]);
+  const pickedRows = useMemo(() => (data?.rows || []).filter((h: any) => picked.has(h.uid)), [data, picked]);
   const pickedPending = useMemo(() => pickedRows.filter(isPendingRec), [pickedRows]);
   const allPendingPicked = pendingRows.length > 0 && pendingRows.every((h: any) => picked.has(h.uid));
   const somePendingPicked = pendingRows.some((h: any) => picked.has(h.uid));
@@ -124,7 +128,10 @@ export default function ReceivedHawala() {
   }
   async function exportRows(format: "csv" | "xls") {
     try {
-      const res = await hawalaList("rec", { q: dq, status, from, to, currency, account, page: 1, pageSize: 100000 });
+      const res = await hawalaList("rec", {
+        q: dq, status, from, to, currency, account, page: 1, pageSize: 100000,
+        sortKey: tableSort.sort.key, sortDir: tableSort.sort.dir,
+      });
       const columns = [
         { key: "rec_hawala_date", title: "تاریخ" },
         { key: "rec_hawala_num", title: "نمبر حواله" },
@@ -151,8 +158,20 @@ export default function ReceivedHawala() {
 
   async function cancel() {
     if (!cancelling) return;
-    try { await cancelReceivedHawala(cancelling.uid); toast.push("حواله لغو شد"); setCancelling(null); setSelected(null); reload(); refresh(); }
-    catch (e: any) { toast.push(String(e?.message || e), "error"); }
+    try {
+      await cancelReceivedHawala(cancelling.uid);
+      toast.push("حواله لغو شد و سطر «حواله کنسلی» در استیتمنت ثبت گردید");
+      setCancelling(null); setSelected(null); reload(); refresh();
+    } catch (e: any) { toast.push(String(e?.message || e), "error"); }
+  }
+
+  async function undoPass() {
+    if (!undoing) return;
+    try {
+      await undoReceivedHawalaPass(undoing.uid);
+      toast.push("اجرای حواله برگردانده شد و حواله دوباره در انتظار قرار گرفت");
+      setUndoing(null); setSelected(null); reload(); refresh();
+    } catch (e: any) { toast.push(String(e?.message || e), "error"); }
   }
 
   function toggleRow(h: any) {
@@ -277,28 +296,28 @@ export default function ReceivedHawala() {
                           <span className="rec-pick-index" title="شمارهٔ ردیف">#</span>
                         </span>
                       </th>
-                      <SortTh label="تاریخ" col="rec_hawala_date" sort={sorted.sort} onSort={sorted.toggle} />
-                      <SortTh label="تاریخ پاس" col="status_date" sort={sorted.sort} onSort={sorted.toggle} />
-                      <SortTh label="نمبر حواله" col="rec_hawala_num" sort={sorted.sort} onSort={sorted.toggle} />
-                      <SortTh label="فرستنده" col="sender_name" sort={sorted.sort} onSort={sorted.toggle} />
-                      <SortTh label="گیرنده" col="reciever_name" sort={sorted.sort} onSort={sorted.toggle} />
-                      <SortTh label="از کانال" col="from_account_name" sort={sorted.sort} onSort={sorted.toggle} />
-                      <SortTh label="به کانال" col="to_account_name" sort={sorted.sort} onSort={sorted.toggle} />
-                      <SortTh label="ولایت" col="province" sort={sorted.sort} onSort={sorted.toggle} />
-                      <SortTh label="مبلغ" col="rec_amount" sort={sorted.sort} onSort={sorted.toggle} className="ltr" />
-                      <SortTh label="نرخ" col="rate" sort={sorted.sort} onSort={sorted.toggle} className="ltr" />
-                      <SortTh label="مبلغ تبادله" col="send_amount" sort={sorted.sort} onSort={sorted.toggle} className="ltr" />
+                      <SortTh label="تاریخ" col="rec_hawala_date" sort={tableSort.sort} onSort={(c) => { tableSort.toggle(c); setPage(1); }} />
+                      <SortTh label="تاریخ پاس" col="status_date" sort={tableSort.sort} onSort={(c) => { tableSort.toggle(c); setPage(1); }} />
+                      <SortTh label="نمبر حواله" col="rec_hawala_num" sort={tableSort.sort} onSort={(c) => { tableSort.toggle(c); setPage(1); }} />
+                      <SortTh label="فرستنده" col="sender_name" sort={tableSort.sort} onSort={(c) => { tableSort.toggle(c); setPage(1); }} />
+                      <SortTh label="گیرنده" col="reciever_name" sort={tableSort.sort} onSort={(c) => { tableSort.toggle(c); setPage(1); }} />
+                      <SortTh label="از کانال" col="from_account_name" sort={tableSort.sort} onSort={(c) => { tableSort.toggle(c); setPage(1); }} />
+                      <SortTh label="به کانال" col="to_account_name" sort={tableSort.sort} onSort={(c) => { tableSort.toggle(c); setPage(1); }} />
+                      <SortTh label="ولایت" col="province" sort={tableSort.sort} onSort={(c) => { tableSort.toggle(c); setPage(1); }} />
+                      <SortTh label="مبلغ" col="rec_amount" sort={tableSort.sort} onSort={(c) => { tableSort.toggle(c); setPage(1); }} className="ltr" />
+                      <SortTh label="نرخ" col="rate" sort={tableSort.sort} onSort={(c) => { tableSort.toggle(c); setPage(1); }} className="ltr" />
+                      <SortTh label="مبلغ تبادله" col="send_amount" sort={tableSort.sort} onSort={(c) => { tableSort.toggle(c); setPage(1); }} className="ltr" />
                       <th>تذکره</th><th>موبایل</th><th>سند</th>
-                      <SortTh label="وضعیت" col="status" sort={sorted.sort} onSort={sorted.toggle} />
-                      <SortTh label="کمیشن کانال" col="credit_commission" sort={sorted.sort} onSort={sorted.toggle} className="ltr" />
-                      <SortTh label="کمیشن شعبه" col="debit_commission" sort={sorted.sort} onSort={sorted.toggle} className="ltr" />
-                      <SortTh label="کمیشن پاس" col="pass_commission" sort={sorted.sort} onSort={sorted.toggle} className="ltr" />
-                      <SortTh label="ثبت‌کننده" col="user_name" sort={sorted.sort} onSort={sorted.toggle} />
+                      <SortTh label="وضعیت" col="status" sort={tableSort.sort} onSort={(c) => { tableSort.toggle(c); setPage(1); }} />
+                      <SortTh label="کمیشن کانال" col="credit_commission" sort={tableSort.sort} onSort={(c) => { tableSort.toggle(c); setPage(1); }} className="ltr" />
+                      <SortTh label="کمیشن شعبه" col="debit_commission" sort={tableSort.sort} onSort={(c) => { tableSort.toggle(c); setPage(1); }} className="ltr" />
+                      <SortTh label="کمیشن پاس" col="pass_commission" sort={tableSort.sort} onSort={(c) => { tableSort.toggle(c); setPage(1); }} className="ltr" />
+                      <SortTh label="ثبت‌کننده" col="user_name" sort={tableSort.sort} onSort={(c) => { tableSort.toggle(c); setPage(1); }} />
                       <th style={{ width: 164 }}>عملیات</th>
                     </tr>
                   </thead>
                   <tbody>
-                    {sorted.rows.map((h, i) => (
+                    {data.rows.map((h, i) => (
                       <tr key={h.uid}
                         role="row"
                         tabIndex={isPendingRec(h) ? 0 : undefined}
@@ -354,7 +373,8 @@ export default function ReceivedHawala() {
                             <button className="act" title="جزئیات" onClick={() => setSelected(h)}><Eye /></button>
                             {h.status === "pending" && h.cancelled !== "yes" && <button className="act" title="پاس به حساب" onClick={() => setPassing(h)}><CheckCircle2 /></button>}
                             {h.cancelled !== "yes" && <button className="act act-view" title="ویرایش" onClick={() => setEditing(h)}><Pencil /></button>}
-                            {h.cancelled !== "yes" && h.status !== "cancelled" && <button className="act danger" title="لغو حواله" onClick={() => setCancelling(h)}><XCircle /></button>}
+                            {h.cancelled !== "yes" && h.status === "pending" && <button className="act danger" title="لغو حواله" onClick={() => setCancelling(h)}><XCircle /></button>}
+                            {h.cancelled !== "yes" && (h.status === "passed" || h.status === "done") && <button className="act act-view" title="برگرداندن به انتظار" onClick={() => setUndoing(h)}><Undo2 /></button>}
                             <button className="act danger" title="حذف" onClick={() => setDeleting(h)}><Trash2 /></button>
                           </div>
                         </td>
@@ -390,7 +410,8 @@ export default function ReceivedHawala() {
           <>
             {selected.status === "pending" && <button className="btn btn-primary" onClick={() => { setPassing(selected); setSelected(null); }}><CheckCircle2 size={14} /> پاس به حساب</button>}
             {selected.cancelled !== "yes" && <button className="btn" onClick={() => { setEditing(selected); setSelected(null); }}><Pencil size={14} /> ویرایش</button>}
-            {selected.cancelled !== "yes" && <button className="btn btn-danger" onClick={() => setCancelling(selected)}><XCircle size={14} /> لغو حواله</button>}
+            {selected.cancelled !== "yes" && selected.status === "pending" && <button className="btn btn-danger" onClick={() => setCancelling(selected)}><XCircle size={14} /> لغو حواله</button>}
+            {selected.cancelled !== "yes" && (selected.status === "passed" || selected.status === "done") && <button className="btn" onClick={() => { setUndoing(selected); setSelected(null); }}><Undo2 size={14} /> برگرداندن به انتظار</button>}
             <button className="btn" onClick={() => setSelected(null)}>بستن</button>
           </>
         )}>
@@ -426,7 +447,9 @@ export default function ReceivedHawala() {
       <Confirm open={!!deleting} onClose={() => setDeleting(null)} onConfirm={remove}
         text={<>حوالهٔ نمبر <b>{deleting?.rec_hawala_num}</b> و همهٔ قیدهای استیتمنت آن حذف شود؟</>} />
       <Confirm open={!!cancelling} onClose={() => setCancelling(null)} onConfirm={cancel} confirmText="لغو حواله"
-        title="لغو حوالهٔ دریافتی" text={<>حوالهٔ <b>{cancelling?.rec_hawala_num}</b> لغو شود؟ قیدهای استیتمنت آن برداشته می‌شوند اما سابقهٔ حواله باقی می‌ماند.</>} />
+        title="لغو حوالهٔ دریافتی" text={<>حوالهٔ <b>{cancelling?.rec_hawala_num}</b> لغو شود؟ در تاریخ امروز سطر جدید «حواله کنسلی» در استیتمنت ثبت می‌شود و ماندهٔ حساب به حالت قبل برمی‌گردد؛ سابقهٔ اصلی باقی می‌ماند.</>} />
+      <Confirm open={!!undoing} onClose={() => setUndoing(null)} onConfirm={undoPass} confirmText="برگرداندن به انتظار" danger={false}
+        title="برگرداندن اجرای حواله" text={<>اجرای حوالهٔ <b>{undoing?.rec_hawala_num}</b> برگردانده شود؟ قیدهای اجرا و اثر دخل آن حذف می‌شوند و حواله دوباره در حالت انتظار قرار می‌گیرد.</>} />
       <HawalaEditModal open={!!editing} kind="rec" row={editing} currencies={currencies} customers={customers}
         company={company} onClose={() => setEditing(null)} onSaved={() => { reload(); refresh(); }} />
     </>
@@ -656,8 +679,8 @@ export function RecModal({ open, onClose, currencies, customers, company, onSave
           <Field label="به حساب"><CustomerPicker customers={customers} value={f.toAccount} onChange={(v) => set("toAccount", v)} /></Field>
         </div>
         <div className="entry-grid entry-grid-2" style={{ marginTop: 8 }}>
-          <CustomerBalanceLine label="موجودی حساب مبدأ" customer={f.fromAccount} currency={isExchange ? f.recCurrency : f.sendCurrency} mode="pair" />
-          <CustomerBalanceLine label="موجودی حساب مقصد" customer={f.toAccount} currency={isExchange ? f.recCurrency : f.sendCurrency} mode="pair" />
+          <CustomerBalanceLine label="بیلانس حساب مبدأ" customer={f.fromAccount} currency={isExchange ? f.recCurrency : f.sendCurrency} />
+          <CustomerBalanceLine label="بیلانس حساب مقصد" customer={f.toAccount} currency={isExchange ? f.recCurrency : f.sendCurrency} />
         </div>
 
         <div className="entry-grid" style={{ marginTop: 10, alignItems: "end" }}>

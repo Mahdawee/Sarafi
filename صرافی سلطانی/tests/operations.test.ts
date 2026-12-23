@@ -5,11 +5,11 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { all, first, installAdapter, run, scalar, setMeta, type RunResult, type SqlAdapter, type SqlValue } from "../src/db/database";
 import { importSqlDump } from "../src/db/sql-import";
-import { hawalaList } from "../src/db/queries";
+import { hawalaList, journalList, receivedCashHawalas } from "../src/db/queries";
 import {
-  createExchange, createReceivedHawala, createSentHawala, createTransactions, createExpense,
+  createExchange, createReceivedHawala, createSentHawala, createTransactions, createExpense, createJournal,
   approvePendingTransactions, ensureTradeStatements,
-  currencies, deleteByUid, getCompany, passReceivedHawala, cancelReceivedHawala, cancelSentHawala, setTransactionStatus,
+  currencies, deleteByUid, getCompany, passReceivedHawala, cancelReceivedHawala, cancelSentHawala, setTransactionStatus, undoReceivedHawalaPass,
 } from "../src/db/accounting";
 
 class NodeAdapter implements SqlAdapter {
@@ -78,7 +78,7 @@ describe("عملیات تجاری", () => {
     expect(cancelled.rows.some((r: any) => r.uid === h.uid)).toBe(true);
   });
 
-  it("حوالهٔ دریافتی، پاس و لغو می‌شود", async () => {
+  it("حوالهٔ دریافتی در انتظار با سطر «حواله کنسلی» لغو می‌شود", async () => {
     const n = await createReceivedHawala([{
       date, recHawalaType: "rec_hawala_with_account", hawalaIsRate: "simple",
       fromAccount: accounts[0].uid, toAccount: accounts[1].uid, hawalaNum: "900002",
@@ -88,19 +88,68 @@ describe("عملیات تجاری", () => {
     expect(n).toBe(1);
     const h = await first<any>(`SELECT * FROM recieved_hawala WHERE rec_hawala_num='900002'`);
     expect(h.hawala_status_type).toBe("hawala_status_account");
-    // نوعیتِ زمان اجرا باید در همان ستون ذخیره شود و بر نوعیت ثبت مقدم باشد.
-    await passReceivedHawala(h.uid, accounts[1].uid, date, { hawalaStatusType: "hawala_status_cash" });
-    const passed = await first<any>(`SELECT status, hawala_status_type FROM recieved_hawala WHERE uid=?`, [h.uid]);
-    expect(passed.status).toBe("passed");
-    expect(passed.hawala_status_type).toBe("hawala_status_cash");
+
+    const before = await all<any>(`SELECT * FROM statement WHERE module_uid=? ORDER BY id`, [h.uid]);
+    expect(before.length).toBeGreaterThan(0);
     await cancelReceivedHawala(h.uid);
-    const cancelled = await first<any>(`SELECT cancelled FROM recieved_hawala WHERE uid=?`, [h.uid]);
+
+    const cancelled = await first<any>(`SELECT cancelled, status FROM recieved_hawala WHERE uid=?`, [h.uid]);
     expect(String(cancelled.cancelled)).toBe("yes");
-    // فیلتر «لغوشده» باید همان حواله را نشان دهد و لیست پیش‌فرض نه
+    expect(String(cancelled.status)).toBe("cancelled");
+
+    // اصل قیدها می‌مانند و برای هر قید یک سطر معکوس «حواله کنسلی» اضافه می‌شود.
+    const after = await all<any>(`SELECT * FROM statement WHERE module_uid=? ORDER BY id`, [h.uid]);
+    expect(after.length).toBe(before.length * 2);
+    const reversal = after.find((r: any) =>
+      String(r.description || "").includes("حواله کنسلی") && r.customer === accounts[0].uid);
+    expect(reversal).toBeTruthy();
+    expect(Number(reversal.credit)).toBe(500);
+    const original = after.find((r: any) =>
+      r.customer === accounts[0].uid && Number(r.debit) === 500 && !String(r.description).includes("حواله کنسلی"));
+    expect(original).toBeTruthy();
+
     const cancelledList = await hawalaList("rec", { status: "cancelled", pageSize: 200 });
     expect(cancelledList.rows.some((r: any) => r.uid === h.uid)).toBe(true);
     const activeList = await hawalaList("rec", { pageSize: 200 });
     expect(activeList.rows.some((r: any) => r.uid === h.uid)).toBe(false);
+  });
+
+  it("حوالهٔ دریافتی اجراشده به انتظار برمی‌گردد و اثر اجرا و دخل حذف می‌شود", async () => {
+    const n = await createReceivedHawala([{
+      date, recHawalaType: "rec_hawala_with_account", hawalaIsRate: "simple",
+      fromAccount: accounts[0].uid, toAccount: accounts[1].uid, hawalaNum: "900003",
+      sender: "کریم", receiver: "رحیم", sendCurrency: usd, sendAmount: 500,
+      commissionCurrency: afn, commission: 100, description: "آزمون برگشت اجرا", status: "pending",
+    }]);
+    expect(n).toBe(1);
+    const h = await first<any>(`SELECT * FROM recieved_hawala WHERE rec_hawala_num='900003'`);
+    await passReceivedHawala(h.uid, accounts[1].uid, date, {
+      hawalaStatusType: "hawala_status_cash", recAmount: 550,
+    });
+    const passed = await first<any>(`SELECT status, hawala_status_type, rec_amount FROM recieved_hawala WHERE uid=?`, [h.uid]);
+    expect(passed.status).toBe("passed");
+    expect(passed.hawala_status_type).toBe("hawala_status_cash");
+    expect(Number(passed.rec_amount)).toBe(550);
+    expect((await receivedCashHawalas((await getCompany()).uid)).some((r: any) => r.uid === h.uid)).toBe(true);
+
+    await undoReceivedHawalaPass(h.uid);
+    const pending = await first<any>(`SELECT status, status_date, to_account, rec_amount, hawala_status_type FROM recieved_hawala WHERE uid=?`, [h.uid]);
+    expect(pending.status).toBe("pending");
+    expect(pending.status_date).toBeNull();
+    expect(pending.to_account).toBe(accounts[1].uid);
+    expect(Number(pending.rec_amount)).toBe(500);
+    expect(pending.hawala_status_type).toBe("hawala_status_account");
+    expect((await receivedCashHawalas((await getCompany()).uid)).some((r: any) => r.uid === h.uid)).toBe(false);
+
+    const passRows = await all<any>(`SELECT * FROM statement WHERE module_uid=? AND cross_check_id LIKE 'rec_hawala_pass_%'`, [h.uid]);
+    expect(passRows.length).toBe(0);
+    const fromDebit = await first<any>(
+      `SELECT debit, credit, currency FROM statement WHERE module_uid=? AND cross_check_id=?`,
+      [h.uid, `rec_hawala_from_debit_${h.uid}`]
+    );
+    expect(Number(fromDebit.debit)).toBe(500);
+    expect(Number(fromDebit.credit)).toBe(0);
+    expect(String(fromDebit.currency)).toBe(usd);
   });
 
   it("تبادله دوطرفه قید و سود ثبت می‌کند", async () => {
@@ -345,6 +394,40 @@ describe("عملیات تجاری", () => {
     const before = Number(await scalar(`SELECT COUNT(*) FROM statement`));
     expect(await ensureTradeStatements(true)).toBe(0);
     expect(Number(await scalar(`SELECT COUNT(*) FROM statement`))).toBe(before);
+  });
+
+
+  it("ژورنال تبادله‌ای قیدهای دو ارزی و قید پنهان شرکت را درست می‌سازد", async () => {
+    const n = await createJournal([{
+      date, transType: "credit", account: accounts[0].uid,
+      journalType: "exchange", paidCurrency: usd, paidAmount: 100,
+      recCurrency: afn, recAmount: 7200, rate: 72, formula: "multiply",
+      description: "آزمون ژورنال تبادله",
+    }]);
+    expect(n).toBe(1);
+    const j = await first<any>(`SELECT * FROM journal WHERE description='آزمون ژورنال تبادله' ORDER BY id DESC LIMIT 1`);
+    expect(j.journal_type).toBe("exchange");
+    expect(j.paid_currency).toBe(usd);
+    expect(j.recieved_currency).toBe(afn);
+    const st = await all<any>(`SELECT * FROM statement WHERE module_uid=?`, [j.uid]);
+    expect(st.length).toBe(4);
+    const customerAfn = st.find((r) => r.customer === accounts[0].uid && r.currency === afn);
+    const customerUsd = st.find((r) => r.customer === accounts[0].uid && r.currency === usd);
+    expect(Number(customerAfn?.credit)).toBe(7200);
+    expect(Number(customerUsd?.debit)).toBe(100);
+    expect(st.filter((r) => String(r.hide) === "yes").length).toBe(2);
+  });
+
+  it("مرتب‌سازی مبالغ روزنامه در SQL عددی است نه متنی", async () => {
+    const n = await createJournal([
+      { date, transType: "credit", account: accounts[0].uid, currency: usd, amount: 1254, description: "SORTNUM" },
+      { date, transType: "credit", account: accounts[0].uid, currency: usd, amount: 1253, description: "SORTNUM" },
+    ]);
+    expect(n).toBe(2);
+    const asc = await journalList({ q: "SORTNUM", sortKey: "recieved_amount", sortDir: "asc", pageSize: 50 });
+    expect(asc.rows.map((r: any) => Number(r.recieved_amount))).toEqual([1253, 1254]);
+    const desc = await journalList({ q: "SORTNUM", sortKey: "recieved_amount", sortDir: "desc", pageSize: 50 });
+    expect(desc.rows.map((r: any) => Number(r.recieved_amount))).toEqual([1254, 1253]);
   });
 
   it("تأیید بدون آرگومان همهٔ انتقالات در انتظار پایگاه داده را تأیید می‌کند", async () => {

@@ -1127,6 +1127,11 @@ html[dir="ltr"] .setting-row-chevron { transform: rotate(180deg); }
   font-size: 10px; color: var(--muted);
 }
 .entry-balance-line b { font-size: 13px; color: var(--ink); font-variant-numeric: tabular-nums; }
+.entry-balance-line.is-positive { background: var(--green-soft); border-color: #c8ebdd; }
+.entry-balance-line.is-positive b { color: var(--green); }
+.entry-balance-line.is-negative { background: var(--red-soft); border-color: #f2caca; }
+.entry-balance-line.is-negative b { color: var(--red); }
+.entry-balance-line.is-zero b { color: var(--muted-2); }
 .entry-submit {
   display: inline-flex; align-items: center; justify-content: center; gap: 7px;
   min-height: 42px; min-width: 130px; padding: 0 22px; border-radius: 11px; border: 1px solid var(--ink);

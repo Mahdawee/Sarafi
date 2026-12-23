@@ -11,10 +11,11 @@ import {
   Pagination, SearchInput, useToast,
   DatePicker,
 } from "../components/ui";
-import { ColumnHider, ColumnMenu, ExportTools, SortTh, useColumnVisibility, useSortable } from "../components/DataTools";
+import { ColumnHider, ColumnMenu, ExportTools, SortTh, useColumnVisibility, useTableSort } from "../components/DataTools";
 import { fmt, num } from "../lib/format";
 import { preferredCurrency } from "../lib/prefs";
 import { todaySql } from "../db/util";
+import { listOrderBy } from "../lib/listSort";
 import { searchSql } from "../lib/search";
 
 export default function Cheques() {
@@ -45,6 +46,7 @@ export default function Cheques() {
       });
     }
   }, [params]);
+  const tableSort = useTableSort();
   const { data, loading, error, reload } = useAsync(async () => {
     const where = ["1=1"];
     const p: any[] = [];
@@ -61,10 +63,14 @@ export default function Cheques() {
     if (to) { where.push("ch.cheque_date <= ?"); p.push(to); }
     const w = where.join(" AND ");
     const n = Number(await scalar<number>(`SELECT COUNT(*) FROM cheques ch WHERE ${w}`, p) ?? 0);
-    const rows = await all<any>(`SELECT ch.*, c.name AS ccy FROM cheques ch LEFT JOIN currencies c ON c.uid=ch.cheque_currency WHERE ${w} ORDER BY ch.cheque_date DESC, ch.id DESC LIMIT ? OFFSET ?`, [...p, pageSize, (page - 1) * pageSize]);
+    const order = listOrderBy(tableSort.sort.key, tableSort.sort.dir, {
+      cheque_date: "ch.cheque_date", cheque_amount: "CAST(ch.cheque_amount AS REAL)",
+      account_name: "ch.account_name", cheque_num: "ch.cheque_num",
+      description: "ch.description", status: "ch.status", user_name: "ch.user_name",
+    }, "ch.id", "ORDER BY ch.cheque_date DESC, ch.id DESC");
+    const rows = await all<any>(`SELECT ch.*, c.name AS ccy FROM cheques ch LEFT JOIN currencies c ON c.uid=ch.cheque_currency WHERE ${w} ${order} LIMIT ? OFFSET ?`, [...p, pageSize, (page - 1) * pageSize]);
     return { rows, total: n, pages: Math.max(1, Math.ceil(n / pageSize)) };
-  }, [dq, status, from, to, page, pageSize, revision]);
-  const sorted = useSortable<any>(data?.rows || []);
+  }, [dq, status, from, to, page, pageSize, revision, tableSort.sort.key, tableSort.sort.dir]);
 
   async function remove() {
     if (!deleting) return;
@@ -101,21 +107,21 @@ export default function Cheques() {
                   <thead>
                     <tr>
                       <th style={{ width: 44 }}>شماره</th>
-                      <SortTh label="تاریخ" col="cheque_date" sort={sorted.sort} onSort={sorted.toggle} />
-                      <SortTh label="مبلغ" col="cheque_amount" sort={sorted.sort} onSort={sorted.toggle} className="ltr" />
-                      <SortTh label="حساب" col="account_name" sort={sorted.sort} onSort={sorted.toggle} />
-                      <SortTh label="نمبر چک" col="cheque_num" sort={sorted.sort} onSort={sorted.toggle} />
-                      <SortTh label="تفصیل" col="description" sort={sorted.sort} onSort={sorted.toggle} />
+                      <SortTh label="تاریخ" col="cheque_date" sort={tableSort.sort} onSort={(c) => { tableSort.toggle(c); setPage(1); }} />
+                      <SortTh label="مبلغ" col="cheque_amount" sort={tableSort.sort} onSort={(c) => { tableSort.toggle(c); setPage(1); }} className="ltr" />
+                      <SortTh label="حساب" col="account_name" sort={tableSort.sort} onSort={(c) => { tableSort.toggle(c); setPage(1); }} />
+                      <SortTh label="نمبر چک" col="cheque_num" sort={tableSort.sort} onSort={(c) => { tableSort.toggle(c); setPage(1); }} />
+                      <SortTh label="تفصیل" col="description" sort={tableSort.sort} onSort={(c) => { tableSort.toggle(c); setPage(1); }} />
                       <th>تصویر چک</th>
-                      <SortTh label="وضعیت" col="status" sort={sorted.sort} onSort={sorted.toggle} />
-                      <SortTh label="ثبت‌کننده" col="user_name" sort={sorted.sort} onSort={sorted.toggle} />
+                      <SortTh label="وضعیت" col="status" sort={tableSort.sort} onSort={(c) => { tableSort.toggle(c); setPage(1); }} />
+                      <SortTh label="ثبت‌کننده" col="user_name" sort={tableSort.sort} onSort={(c) => { tableSort.toggle(c); setPage(1); }} />
                       <th style={{ width: 132 }}>عملیات</th>
                     </tr>
                   </thead>
                   <tbody>
-                    {sorted.rows.map((ch, i) => (
+                    {(data.rows || []).map((ch, i) => (
                       <tr key={ch.uid}>
-                        <td>{(page - 1) * 25 + i + 1}</td>
+                        <td>{(page - 1) * pageSize + i + 1}</td>
                         <td><DateText value={ch.cheque_date} /></td>
                         <td className="ltr money">{fmt(ch.cheque_amount)} <span style={{ fontSize: 9, color: "var(--muted-2)" }}>{ch.ccy || ch.currency_name}</span></td>
                         <td style={{ fontSize: 10.5 }}>{ch.account_name}</td>

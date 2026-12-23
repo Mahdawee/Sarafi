@@ -164,8 +164,8 @@ export function EntryEditModal({
               <Field label="کمیشن مقصد"><input className="input ltr" value={f.toCommission ?? ""} onChange={(e) => set("toCommission", e.target.value)} /></Field>
             </div>
             <div className="entry-grid entry-grid-2" style={{ marginTop: 8 }}>
-              <CustomerBalanceLine label="موجودی حساب بنام" customer={f.fromAccount} currency={f.currency} mode="debit" />
-              <CustomerBalanceLine label="موجودی حساب رسید" customer={f.toAccount} currency={f.currency} mode="credit" />
+              <CustomerBalanceLine label="بیلانس حساب مبدأ" customer={f.fromAccount} currency={f.currency} />
+              <CustomerBalanceLine label="بیلانس حساب مقصد" customer={f.toAccount} currency={f.currency} />
             </div>
           </>
         )}
@@ -193,8 +193,8 @@ export function EntryEditModal({
               <Field label="نوع محاسبه"><select className="select" value={f.formula} onChange={(e) => set("formula", e.target.value)}><option value="multiply">ضرب</option><option value="divide">تقسیم</option></select></Field>
             </div>
             <div className="entry-grid entry-grid-2" style={{ marginTop: 8 }}>
-              <CustomerBalanceLine label="موجودی خرید از حساب" customer={f.purchaseAccount} currency={f.purchaseCurrency} mode="pair" />
-              <CustomerBalanceLine label="موجودی فروش به حساب" customer={f.saleAccount} currency={f.saleCurrency} mode="pair" />
+              <CustomerBalanceLine label="بیلانس حساب خرید — ارز خرید" customer={f.purchaseAccount} currency={f.purchaseCurrency} />
+              <CustomerBalanceLine label="بیلانس حساب فروش — ارز فروش" customer={f.saleAccount} currency={f.saleCurrency} />
             </div>
           </>
         )}
@@ -211,7 +211,7 @@ export function EntryEditModal({
                   <Field label="مبلغ"><input className="input ltr" value={f.amount ?? ""} onChange={(e) => set("amount", e.target.value)} /></Field>
                 </div>
                 <div className="entry-grid" style={{ marginTop: 8 }}>
-                  <CustomerBalanceLine label="بیلانس مشتری" customer={f.account} currency={f.currency} mode="net" />
+                  <CustomerBalanceLine label="بیلانس مشتری" customer={f.account} currency={f.currency} />
                 </div>
               </>
             ) : (
@@ -227,8 +227,8 @@ export function EntryEditModal({
                   <Field label="نوع محاسبه"><select className="select" value={f.formula} onChange={(e) => set("formula", e.target.value)}><option value="multiply">ضرب</option><option value="divide">تقسیم</option></select></Field>
                 </div>
                 <div className="entry-grid entry-grid-2" style={{ marginTop: 8 }}>
-                  <CustomerBalanceLine label="موجودی حساب جمع" customer={f.account} currency={f.recCurrency} mode="credit" />
-                  <CustomerBalanceLine label="موجودی حساب بنام" customer={f.account} currency={f.paidCurrency} mode="debit" />
+                  <CustomerBalanceLine label="بیلانس حساب — ارز رسید" customer={f.account} currency={f.recCurrency} />
+                  <CustomerBalanceLine label="بیلانس حساب — ارز برد" customer={f.account} currency={f.paidCurrency} />
                 </div>
               </>
             )}

@@ -12,7 +12,7 @@ import {
   PageHead, Pagination, SearchInput, SearchSelect, useToast,
   DatePicker,
 } from "../components/ui";
-import { ColumnHider, ColumnMenu, SortTh, useColumnVisibility, useSortable } from "../components/DataTools";
+import { ColumnHider, ColumnMenu, SortTh, useColumnVisibility, useTableSort } from "../components/DataTools";
 import { EntryEditModal } from "../components/EntryEdit";
 import { CustomerBalanceLine } from "../components/BalanceHint";
 import { fmt, num } from "../lib/format";
@@ -22,7 +22,10 @@ import { todaySql } from "../db/util";
 import { formatCalendarTime } from "../lib/jalali";
 
 type Row = {
-  account: string; transType: "debit" | "credit"; currency: string; amount: string; description: string;
+  account: string; transType: "debit" | "credit"; journalType: "simple" | "exchange";
+  currency: string; amount: string;
+  paidCurrency: string; paidAmount: string; recCurrency: string; recAmount: string;
+  rate: string; formula: "multiply" | "divide"; description: string;
 };
 
 export default function Journal() {
@@ -46,6 +49,7 @@ export default function Journal() {
   const colLabels = ["#Sr", "تاریخ", "حساب", "جمع", "بنام", "شرح", "انجام"];
   const cols = useColumnVisibility("journal");
 
+  const tableSort = useTableSort();
   const { data: customers } = useAsync(() => loadCustomersForPicker(), [], {});
   const accountOptions = useMemo(() => (customers || []).map((c: any) => ({
     value: c.uid,
@@ -53,10 +57,12 @@ export default function Journal() {
     sub: c.account ? `#${c.account}` : "",
   })), [customers]);
   const { data, loading, error, reload } = useAsync(
-    () => journalList({ q: dq, type, currency, account, from, to, page, pageSize }),
-    [dq, type, currency, account, from, to, page, pageSize, revision]
+    () => journalList({
+      q: dq, type, currency, account, from, to, page, pageSize,
+      sortKey: tableSort.sort.key, sortDir: tableSort.sort.dir,
+    }),
+    [dq, type, currency, account, from, to, page, pageSize, revision, tableSort.sort.key, tableSort.sort.dir]
   );
-  const sorted = useSortable<any>(data?.rows || []);
   useEffect(() => {
     const editUid = params.get("edit");
     if (!editUid) return;
@@ -162,22 +168,22 @@ export default function Journal() {
                   <thead>
                     <tr>
                       <th style={{ width: 70 }}>#Sr</th>
-                      <SortTh label="تاریخ" col="journal_date" sort={sorted.sort} onSort={sorted.toggle} style={{ width: 120 }} />
-                      <SortTh label="حساب" col="account_name" sort={sorted.sort} onSort={sorted.toggle} />
-                      <SortTh label="جمع" col="recieved_amount" sort={sorted.sort} onSort={sorted.toggle} className="ltr" style={{ width: 120 }} />
-                      <SortTh label="بنام" col="paid_amount" sort={sorted.sort} onSort={sorted.toggle} className="ltr" style={{ width: 120 }} />
-                      <SortTh label="شرح" col="description" sort={sorted.sort} onSort={sorted.toggle} />
+                      <SortTh label="تاریخ" col="journal_date" sort={tableSort.sort} onSort={(c) => { tableSort.toggle(c); setPage(1); }} style={{ width: 120 }} />
+                      <SortTh label="حساب" col="account_name" sort={tableSort.sort} onSort={(c) => { tableSort.toggle(c); setPage(1); }} />
+                      <SortTh label="جمع" col="recieved_amount" sort={tableSort.sort} onSort={(c) => { tableSort.toggle(c); setPage(1); }} className="ltr" style={{ width: 120 }} />
+                      <SortTh label="بنام" col="paid_amount" sort={tableSort.sort} onSort={(c) => { tableSort.toggle(c); setPage(1); }} className="ltr" style={{ width: 120 }} />
+                      <SortTh label="شرح" col="description" sort={tableSort.sort} onSort={(c) => { tableSort.toggle(c); setPage(1); }} />
                       <th style={{ width: 112 }}>انجام</th>
                     </tr>
                   </thead>
                   <tbody>
-                    {sorted.rows.map((j, i) => {
+                    {(data.rows || []).map((j, i) => {
                       const credit = j.transaction_type === "credit";
                       const ccyName = j.ccy_name || (credit ? j.recieved_currency : j.paid_currency) || "";
                       const time = formatCalendarTime(j.created_at);
                       return (
                         <tr key={j.uid} className={credit ? "ms-row-credit" : "ms-row-debit"}>
-                          <td>{60000 + (page - 1) * 25 + i + 1}</td>
+                          <td>{60000 + (page - 1) * pageSize + i + 1}</td>
                           <td>
                             <div className="ms-date-cell">
                               <DateText value={j.journal_date} />
@@ -271,9 +277,37 @@ export function NewJournalModal({ open, onClose, currencies, company, customers,
   const queueTableScope = useRef<HTMLDivElement>(null);
   const queueCols = useColumnVisibility("journal-queue");
   const queueLabels = ["تایپ کردن", "حساب", "واحد پول", "مبلغ", "Details", "انجام"];
-  const blank = () => ({ account: "", transType: "credit" as const, currency: preferredCurrency(currencies), amount: "", description: "" });
+  const blank = (): Row => ({
+    account: "", transType: "credit", journalType: "simple",
+    currency: preferredCurrency(currencies), amount: "",
+    paidCurrency: preferredCurrency(currencies), paidAmount: "", recCurrency: "", recAmount: "",
+    rate: "1", formula: "multiply", description: "",
+  });
   const [entry, setEntry] = useState<Row>(blank());
   const set = (k: keyof Row, v: any) => setEntry((x) => ({ ...x, [k]: v }));
+  const isExchange = entry.journalType === "exchange";
+  const computedRec = useMemo(() => {
+    const rate = num(entry.rate);
+    const paid = num(entry.paidAmount);
+    if (!rate || !paid) return 0;
+    return round2(entry.formula === "divide" ? paid / rate : paid * rate);
+  }, [entry.rate, entry.formula, entry.paidAmount]);
+  function changeKind(kind: "simple" | "exchange") {
+    setEntry((x) => {
+      // در حالت ساده فقط یک ارز داریم؛ هنگام رفتن به تبادله همان ارز را
+      // «ارز برد» می‌کنیم تا انتخاب قبلی کاربر از دست نرود.
+      const paid = x.currency || x.paidCurrency || preferredCurrency(currencies);
+      const other = currencies.find((c: any) => c.uid !== paid)?.uid || "";
+      const rec = x.recCurrency && x.recCurrency !== paid ? x.recCurrency : other;
+      return {
+        ...x,
+        journalType: kind,
+        currency: kind === "simple" ? (x.currency || paid) : x.currency,
+        paidCurrency: kind === "exchange" ? paid : x.paidCurrency,
+        recCurrency: kind === "exchange" ? rec : x.recCurrency,
+      };
+    });
+  }
 
   useEffect(() => {
     if (!open) return;
@@ -288,6 +322,19 @@ export function NewJournalModal({ open, onClose, currencies, company, customers,
 
   function addRow() {
     if (!entry.account) return toast.push("حساب را انتخاب کنید", "error");
+    if (isExchange) {
+      if (!entry.paidCurrency || !entry.recCurrency) return toast.push("ارز برد و ارز رسید را انتخاب کنید", "error");
+      if (entry.paidCurrency === entry.recCurrency) return toast.push("ارز برد و ارز رسید نباید یکی باشد", "error");
+      const paid = num(entry.paidAmount);
+      const rec = num(entry.recAmount) || computedRec;
+      if (!paid || !rec) return toast.push("مبلغ برد و مبلغ رسید را وارد کنید", "error");
+      setQueue((q) => [...q, { ...entry, paidAmount: String(paid), recAmount: String(rec) }]);
+      setEntry({
+        ...blank(), journalType: "exchange", transType: entry.transType, account: entry.account,
+        paidCurrency: entry.paidCurrency, recCurrency: entry.recCurrency, rate: entry.rate, formula: entry.formula,
+      });
+      return;
+    }
     if (!entry.currency) return toast.push("واحد پول را انتخاب کنید", "error");
     if (!num(entry.amount)) return toast.push("مبلغ را وارد کنید", "error");
     setQueue((q) => [...q, entry]);
@@ -298,10 +345,18 @@ export function NewJournalModal({ open, onClose, currencies, company, customers,
     if (!queue.length) return toast.push("حداقل یک قلم را به لیست اضافه کنید", "error");
     setBusy(true);
     try {
-      const payload: JournalInput[] = queue.map((r) => ({
-        date, transType: r.transType, account: r.account, journalType: "simple",
-        currency: r.currency, amount: num(r.amount), description: r.description, mashkok, comm,
-      }));
+      const payload: JournalInput[] = queue.map((r) => r.journalType === "exchange"
+        ? {
+          date, transType: r.transType, account: r.account, journalType: "exchange",
+          paidCurrency: r.paidCurrency, paidAmount: num(r.paidAmount),
+          recCurrency: r.recCurrency, recAmount: num(r.recAmount),
+          rate: num(r.rate) || 1, formula: r.formula,
+          description: r.description, mashkok, comm,
+        }
+        : {
+          date, transType: r.transType, account: r.account, journalType: "simple",
+          currency: r.currency, amount: num(r.amount), description: r.description, mashkok, comm,
+        });
       const count = await createJournal(payload);
       toast.push(`${count.toLocaleString("fa-AF")} سند ژورنال ثبت شد`);
       setQueue([]);
@@ -320,12 +375,25 @@ export function NewJournalModal({ open, onClose, currencies, company, customers,
     <Modal open={open} onClose={onClose} size="lg" title="مطلب ثبت شده در روزنامه، فلم روزنامه، دفتر روزنامه">
       <div className="entry-modal">
         <div className="entry-grid entry-grid-2" style={{ marginBottom: 10 }}>
-          <CustomerBalanceLine label="بیلانس مشتری" customer={entry.account} currency={entry.currency} mode="net" />
+          {isExchange ? (
+            <>
+              <CustomerBalanceLine label="بیلانس حساب — ارز برد" customer={entry.account} currency={entry.paidCurrency} />
+              <CustomerBalanceLine label="بیلانس حساب — ارز رسید" customer={entry.account} currency={entry.recCurrency} />
+            </>
+          ) : (
+            <CustomerBalanceLine label="بیلانس مشتری" customer={entry.account} currency={entry.currency} />
+          )}
           <div className="entry-balance-line"><span>نوعیت</span><b>{entry.transType === "credit" ? "جمع" : "بنام"}</b></div>
         </div>
 
-        <div className="entry-grid entry-grid-3">
+        <div className="entry-grid entry-grid-4">
           <Field label="تاریخ"><DatePicker className="input ltr" value={date} onChange={(e) => setDate(e.target.value)} /></Field>
+          <Field label="نوع سند">
+            <select className="select" value={entry.journalType} onChange={(e) => changeKind(e.target.value as "simple" | "exchange")}>
+              <option value="simple">ساده</option>
+              <option value="exchange">تبادله</option>
+            </select>
+          </Field>
           <Field label="تایپ کردن">
             <select className="select" value={entry.transType} onChange={(e) => set("transType", e.target.value)}>
               <option value="credit">جمع</option>
@@ -335,16 +403,47 @@ export function NewJournalModal({ open, onClose, currencies, company, customers,
           <Field label="حساب"><CustomerPicker customers={customers} value={entry.account} onChange={(v) => set("account", v)} allowEmpty={false} /></Field>
         </div>
 
-        <div className="entry-grid entry-grid-3" style={{ marginTop: 10 }}>
-          <Field label="واحد پول">
-            <select className="select" value={entry.currency} onChange={(e) => set("currency", e.target.value)}>
-              <option value="">--انتخاب--</option>
-              {currencies.map((c: any) => <option key={c.uid} value={c.uid}>{c.name}</option>)}
-            </select>
-          </Field>
-          <Field label="مبلغ"><input className="input ltr" inputMode="decimal" placeholder="مبلغ" value={entry.amount} onChange={(e) => set("amount", e.target.value)} /></Field>
-          <Field label="شرح"><input className="input" placeholder="شرح" value={entry.description} onChange={(e) => set("description", e.target.value)} /></Field>
-        </div>
+        {isExchange ? (
+          <>
+            <div className="entry-grid entry-grid-4" style={{ marginTop: 10 }}>
+              <Field label="ارز برد">
+                <select className="select" value={entry.paidCurrency} onChange={(e) => set("paidCurrency", e.target.value)}>
+                  <option value="">--انتخاب--</option>
+                  {currencies.map((c: any) => <option key={c.uid} value={c.uid}>{c.name}</option>)}
+                </select>
+              </Field>
+              <Field label="مبلغ برد"><input className="input ltr" inputMode="decimal" placeholder="0" value={entry.paidAmount} onChange={(e) => set("paidAmount", e.target.value)} /></Field>
+              <Field label="ارز رسید">
+                <select className="select" value={entry.recCurrency} onChange={(e) => set("recCurrency", e.target.value)}>
+                  <option value="">--انتخاب--</option>
+                  {currencies.map((c: any) => <option key={c.uid} value={c.uid}>{c.name}</option>)}
+                </select>
+              </Field>
+              <Field label="مبلغ رسید"><input className="input ltr" inputMode="decimal" placeholder={computedRec ? fmt(computedRec) : "0"} value={entry.recAmount} onChange={(e) => set("recAmount", e.target.value)} /></Field>
+            </div>
+            <div className="entry-grid entry-grid-4" style={{ marginTop: 10 }}>
+              <Field label="نرخ"><input className="input ltr" inputMode="decimal" placeholder="1" value={entry.rate} onChange={(e) => set("rate", e.target.value)} /></Field>
+              <Field label="فارمول">
+                <select className="select" value={entry.formula} onChange={(e) => set("formula", e.target.value as "multiply" | "divide")}>
+                  <option value="multiply">ضرب (×)</option>
+                  <option value="divide">تقسیم (÷)</option>
+                </select>
+              </Field>
+              <Field label="شرح"><input className="input" placeholder="شرح" value={entry.description} onChange={(e) => set("description", e.target.value)} /></Field>
+            </div>
+          </>
+        ) : (
+          <div className="entry-grid entry-grid-3" style={{ marginTop: 10 }}>
+            <Field label="واحد پول">
+              <select className="select" value={entry.currency} onChange={(e) => set("currency", e.target.value)}>
+                <option value="">--انتخاب--</option>
+                {currencies.map((c: any) => <option key={c.uid} value={c.uid}>{c.name}</option>)}
+              </select>
+            </Field>
+            <Field label="مبلغ"><input className="input ltr" inputMode="decimal" placeholder="مبلغ" value={entry.amount} onChange={(e) => set("amount", e.target.value)} /></Field>
+            <Field label="شرح"><input className="input" placeholder="شرح" value={entry.description} onChange={(e) => set("description", e.target.value)} /></Field>
+          </div>
+        )}
 
         <div className="check-strip" style={{ marginTop: 12 }}>
           <label><input type="checkbox" checked={mashkok} onChange={(e) => setMashkok(e.target.checked)} /> همین معامله مشکوک است؟</label>
@@ -379,8 +478,8 @@ export function NewJournalModal({ open, onClose, currencies, company, customers,
                 <tr key={i} className={r.transType === "credit" ? "ms-row-credit" : "ms-row-debit"}>
                   <td><span className={`chip ${r.transType === "credit" ? "green" : "red"}`}>{r.transType === "credit" ? "جمع" : "بنام"}</span></td>
                   <td>{nameOf(r.account)}</td>
-                  <td>{ccyName(r.currency)}</td>
-                  <td className="ltr money">{fmt(r.amount)}</td>
+                  <td>{r.journalType === "exchange" ? `${ccyName(r.paidCurrency)} / ${ccyName(r.recCurrency)}` : ccyName(r.currency)}</td>
+                  <td className="ltr money">{r.journalType === "exchange" ? `${fmt(r.paidAmount)} → ${fmt(r.recAmount)}` : fmt(r.amount)}</td>
                   <td style={{ maxWidth: 220, color: "var(--m-muted)" }}>{r.description || "—"}</td>
                   <td><button className="act danger" type="button" onClick={() => setQueue((q) => q.filter((_, k) => k !== i))}><Trash2 size={12} /></button></td>
                 </tr>
