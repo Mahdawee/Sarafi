@@ -17,7 +17,7 @@ const customers = Array.from({ length: 120 }, (_, i) => ({
 
 const mounted: Array<() => void> = [];
 
-function mount() {
+function mount(allowEmpty = false) {
   const host = document.createElement("div");
   document.body.appendChild(host);
   const root = createRoot(host);
@@ -25,7 +25,7 @@ function mount() {
     const [value, setValue] = useState("");
     return (
       <>
-        <CustomerPicker customers={customers} value={value} onChange={(uid) => setValue(uid)} allowEmpty={false} />
+        <CustomerPicker customers={customers} value={value} onChange={(uid) => setValue(uid)} allowEmpty={allowEmpty} />
         <span data-testid="selected">{value}</span>
       </>
     );
@@ -55,6 +55,8 @@ it("فهرست مشتریان با دکمهٔ نمایش همه کامل می‌
   open(ui.input());
   expect(ui.panel()).toBeTruthy();
   expect(document.body.textContent || "").not.toContain("جستجو را دقیق‌تر");
+  // در انتخاب‌گر حواله (allowEmpty=false) گزینهٔ «بدون حساب / نقد» نباید باشد.
+  expect(document.body.textContent || "").not.toContain("بدون حساب");
   expect(ui.panel()!.querySelectorAll(".drop-row").length).toBe(60);
 
   const more = ui.panel()!.querySelector(".drop-more-btn") as HTMLButtonElement;
@@ -103,4 +105,10 @@ it("انتخاب‌گر حواله فقط نمایندگی‌ها را پیشن�
   const company = { uid: "co", type: "customer", name_full: "حساب شرکت" };
   expect(hawalaRepCustomers(rows, "", [company]).map((c) => c.uid)).toEqual(["b", "r", "co"]);
   expect(hawalaRepCustomers(rows, "b", [company]).map((c) => c.uid)).toEqual(["b", "r", "co"]);
+});
+
+it("گزینهٔ بدون حساب فقط وقتی allowEmpty باشد نمایش داده می‌شود", () => {
+  const ui = mount(true);
+  open(ui.input());
+  expect(document.body.textContent || "").toContain("بدون حساب");
 });

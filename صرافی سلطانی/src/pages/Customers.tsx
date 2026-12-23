@@ -14,28 +14,19 @@ import {
 } from "../components/ui";
 import { ColumnHider, ColumnMenu, ExportTools, SortTh, useColumnVisibility, useSortable } from "../components/DataTools";
 import { num } from "../lib/format";
-
-function customerTypes() {
-  return [
-    { value: "customer", label: "مشتری" },
-    { value: "sarafy", label: "صرافی" },
-    { value: "bank", label: "بانک" },
-    { value: "branch", label: "شعبه" },
-  ];
-}
+import { customerTypeOptions, isRepCustomerType } from "../lib/customerTypes";
 
 const FILTER_TYPES = [
   { value: "customer", label: "مشتریان (حقیقی و حکمی)" },
   { value: "temporary", label: "مشتریان موقت" },
   { value: "sarafy", label: "حساب‌های صرافی" },
   { value: "bank", label: "حساب‌های بانکی" },
-  { value: "branch", label: "شعبه و نمایندگی" },
+  { value: "branch", label: "نمایندگی حواله‌جات" },
   { value: "employee", label: "کارمندان" },
   { value: "expense", label: "حساب‌های مصرف" },
 ];
 
 export default function Customers() {
-  const TYPES = customerTypes();
   const { revision, refresh, company } = useApp();
   const toast = useToast();
   const navigate = useNavigate();
@@ -153,7 +144,7 @@ export default function Customers() {
 export function CustomerModal({ open, onClose, onSaved, branchId, initial }: {
   open: boolean; onClose: () => void; onSaved: () => void; branchId?: string; initial?: any;
 }) {
-  const TYPES = customerTypes();
+  const TYPES = customerTypeOptions(initial?.type);
   const toast = useToast();
   const [busy, setBusy] = useState(false);
   const [f, setF] = useState<any>({
@@ -226,7 +217,12 @@ export function CustomerModal({ open, onClose, onSaved, branchId, initial }: {
         pep: f.pep, sanctioned: f.sanctioned, political_person: f.political_person,
         shareholders: f.shareholders, bussines_issue_date: f.bussines_issue_date || null,
         bussines_expiry_date: f.bussines_expiry_date || null,
-        is_customer: initial?.is_customer ?? "yes", built_in: initial?.built_in || "no",
+        // نوعیت نمایندگی حواله‌جات در Mastersoft با is_customer=yes شناخته
+        // می‌شود؛ در ویرایش فقط همین پرچم را با نوعیت هماهنگ می‌کنیم و بقیهٔ
+        // حساب‌ها را دست‌نخورده نگه می‌داریم.
+        is_customer: isRepCustomerType(f.type) ? "yes"
+          : (isRepCustomerType(initial?.type) ? "no" : (initial?.is_customer ?? "no")),
+        built_in: initial?.built_in || "no",
         is_safe_equalance: initial?.is_safe_equalance || "no",
         status: initial?.status || "active",
       };

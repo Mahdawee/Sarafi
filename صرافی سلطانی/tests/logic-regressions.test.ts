@@ -173,7 +173,7 @@ describe("رفع باگ‌های محاسباتی", () => {
     expect(Number(ex.sale_amount)).toBe(100);
   });
 
-  it("داشبورد گردش نقدی امروز را از قید شرکت و در جهت درست می‌خواند", async () => {
+  it("داشبورد گردش نقدی امروز را از اثر ژورنال و در جهت درست می‌خواند", async () => {
     const today = todaySql();
     await createJournal([{
       date: today, transType: "credit", account: accounts[0].uid, journalType: "simple",

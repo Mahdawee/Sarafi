@@ -491,7 +491,7 @@ function SentModal({ open, onClose, currencies, customers, company, onSaved }: {
               ? <input className="input" readOnly value={company.name} />
               : <CustomerPicker customers={customers} value={f.fromAccount} onChange={(v) => set("fromAccount", v)} allowEmpty={false} />}
           </Field>
-          <Field label="به کجا"><CustomerPicker customers={toReps} value={f.toAccount} onChange={(v) => { resetting.current = false; set("toAccount", v); }} /></Field>
+          <Field label="به کجا"><CustomerPicker customers={toReps} value={f.toAccount} allowEmpty={false} onChange={(v) => { resetting.current = false; set("toAccount", v); }} /></Field>
         </div>
 
         <div className="entry-grid" style={{ marginTop: 10, alignItems: "end" }}>

@@ -133,7 +133,7 @@ export default function CustomerNew() {
                   <option value="">انتخاب نوعیت</option>
                   <option value="bank">بانک</option>
                   <option value="sarafy">صرافی</option>
-                  <option value="branch">نمایندگی حوالجات</option>
+                  <option value="branch">نمایندگی حواله‌جات</option>
                   <option value="customer">مشتری</option>
                   <option value="hakiki">مشتری حقیقی</option>
                   <option value="hokmy">مشتری حکمی</option>

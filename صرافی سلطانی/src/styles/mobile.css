@@ -189,6 +189,8 @@
   }
   .ms-dash-line small { font-size: 8.5px; }
   .ms-dash-line.is-zero { display: none; }
+  /* ردیف‌های کارت نقد حتی با مقدار صفر باید دیده شوند (همهٔ ارزها). */
+  .ms-dash-line.cash-line { display: flex; }
   .ms-dash-branch { flex-wrap: wrap; }
   .ms-sheet-tbl { font-size: 10px; }
 

@@ -1,5 +1,6 @@
 import { all, first, scalar } from "./database";
 import { currencies, getCompany, toUsd, type Currency } from "./accounting";
+import { cashEffectsFromRows, summarizeCash } from "../lib/cash";
 import { toNum } from "./util";
 import { addDays, monthRange } from "../lib/jalali";
 import { todaySql } from "./util";
@@ -81,6 +82,50 @@ export async function totalReceivablesPayables(): Promise<{ recv: number; pay: n
   return { recv, pay, net: recv - pay };
 }
 
+
+/**
+ * موجودی نقدی و گردش امروز/دیروز را از همان منابع روزنامچه می‌سازد.
+ *
+ * قیدهای شرکت در جدول statement برای این محاسبه کافی نیستند: در Mastersoft
+ * بعضی حواله‌های نقدی دو طرف شرکت را خنثی می‌کنند و در عین حال اثر نقدی دارند،
+ * ضمن اینکه حساب افتتاحیه هم در statement قید می‌شود ولی نباید در کیش بیاید.
+ * بنابراین اینجا اثر ماژول‌ها (نه ماندهٔ مشتریان) جمع می‌شود.
+ */
+export async function cashSummary() {
+  const today = todaySql();
+  const yesterday = addDays(today, -1);
+  const company = await getCompany();
+  const cs = await currencies();
+  const endCond = (col: string) => `(COALESCE(${col},'')='' OR date(${col}) <= ?)`;
+  const [journals, cashExchanges, sentCash, receivedCash, expenses, passedCheques] = await Promise.all([
+    all<any>(`SELECT * FROM journal WHERE ${endCond("journal_date")} ORDER BY id`, [today]),
+    all<any>(`SELECT * FROM exchange WHERE exchange_type='cash_exchange' AND ${endCond("exchange_date")} ORDER BY id`, [today]),
+    all<any>(`SELECT * FROM sent_hawala WHERE hawala_type='sent_hawala_cash'
+               AND COALESCE(status,'passed')<>'cancelled' AND ${endCond("hawala_date")} ORDER BY id`, [today]),
+    company.uid ? receivedCashHawalas(company.uid, today) : Promise.resolve([]),
+    all<any>(`SELECT * FROM expenses WHERE ${endCond("expense_date")} ORDER BY id`, [today]),
+    all<any>(`SELECT * FROM cheques WHERE status='passed' AND ${endCond("cheque_date")} ORDER BY id`, [today]),
+  ]);
+
+  const alias = new Map<string, string>();
+  for (const c of cs) {
+    for (const key of [c.uid, c.name, c.symbol, String(c.name || "").toLowerCase(), String(c.symbol || "").toLowerCase()]) {
+      if (key && !alias.has(key)) alias.set(key, c.uid);
+    }
+  }
+  const resolve = (v: string) => alias.get(v) || alias.get(v.toLowerCase()) || v;
+  const effects = cashEffectsFromRows({
+    companyUid: company.uid,
+    journals,
+    cashExchanges,
+    sentCashHawalas: sentCash,
+    receivedCashHawalas: receivedCash,
+    expenses,
+    passedCheques,
+  });
+  return summarizeCash(effects, cs, today, yesterday, resolve);
+}
+
 export async function dashboardData() {
   const today = todaySql();
   const [mStart] = monthRange();
@@ -143,27 +188,15 @@ export async function dashboardData() {
      FROM journal WHERE journal_date=? ORDER BY id DESC LIMIT 6`, [today]
   );
 
-  // گردش نقدی شرکت در امروز/دیروز؛ برای کارت‌های «دخل امروز/دیروز».
-  // قید شرکت: بنام (debit) = ورود نقد، جمع (credit) = خروج نقد؛
-  // همان جهتی که کارت «دخل/کیش» با -ماندهٔ مشتریان نشان می‌دهد.
-  const yesterday = addDays(today, -1);
-  const cashFlow = await all<any>(
-    `SELECT currency,
-       SUM(CASE WHEN statement_date=? THEN CAST(debit AS REAL)-CAST(credit AS REAL) ELSE 0 END) AS today,
-       SUM(CASE WHEN statement_date=? THEN CAST(debit AS REAL)-CAST(credit AS REAL) ELSE 0 END) AS yesterday
-     FROM statement
-     WHERE customer=? AND statement_date IN (?,?)
-     GROUP BY currency`,
-    [today, yesterday, company.uid, today, yesterday]
-  );
-  const cashToday = cashFlow.map((r) => ({ currency: String(r.currency), net: toNum(r.today) })).filter((r) => r.net);
-  const cashYesterday = cashFlow.map((r) => ({ currency: String(r.currency), net: toNum(r.yesterday) })).filter((r) => r.net);
+  const cash = await cashSummary();
 
   return {
     company, customerCount, journalCount, sentCount, recCount, exchangeCount,
     pendingRec, pendingTx, pendingCheque,
     recentJournal, todayJournal, activity, months, rates, byCur,
-    cashToday, cashYesterday,
+    cashStock: cash.stock,
+    cashToday: cash.today,
+    cashYesterday: cash.yesterday,
     recv, pay, net, volume,
     top, cmap,
     monthJournals: Number(await scalar<number>(`SELECT COUNT(*) FROM journal WHERE journal_date >= ?`, [mStart]) ?? 0),

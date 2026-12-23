@@ -99,7 +99,7 @@ export async function loadCustomersForPicker(limit = 100000): Promise<any[]> {
     );
     const typeLabel: Record<string, string> = {
       general: "مشتری", customer: "مشتری", bank: "بانک", sarafi: "صرافی", sarafy: "صرافی",
-      branch: "شعبه", rep: "نمایندگی", employee: "کارمند", expense: "مصرف", company: "شرکت",
+      branch: "نمایندگی حواله‌جات", rep: "نمایندگی حواله‌جات", employee: "کارمند", expense: "مصرف", company: "شرکت",
     };
     const mapped = rows.map((r) => ({
       ...r,

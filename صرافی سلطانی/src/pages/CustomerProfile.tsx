@@ -7,6 +7,7 @@ import {
 } from "lucide-react";
 import { useApp } from "../state/app";
 import { t } from "../i18n/runtime";
+import { customerTypeLabel, customerTypeOptions, isRepCustomerType } from "../lib/customerTypes";
 import { useAsync, useTablePageSize } from "../lib/hooks";
 import { usePageMemory } from "../lib/pageMemory";
 import { all, first } from "../db/database";
@@ -44,15 +45,8 @@ function markTint(v?: string | null) {
   return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, .20)`;
 }
 
-function typeLabels(): Record<string, string> {
-  return {
-  general: "مشتری عادی", bank: "بانک", sarafi: "صرافی", rep: "نمایندگی حواله‌جات",
-  employee: "کارمند", expense: "حساب مصرف",
-  };
-}
 
 export default function CustomerProfile() {
-  const TYPE_LABEL = typeLabels();
   const { id = "" } = useParams();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -230,7 +224,7 @@ export default function CustomerProfile() {
   if (loading || !customer) return <Loading text="بارگیری پروفایل مشتری…" />;
 
   const name = `${customer.firstname || ""} ${customer.lastname || ""}`.trim() || "(بی‌نام)";
-  const type = customer.built_in === "yes" ? "حساب سیستمی" : TYPE_LABEL[customer.type] || "مشتری";
+  const type = customer.built_in === "yes" ? "حساب سیستمی" : customerTypeLabel(customer.type);
   const printPhone = String(customer.phone || "").trim();
   const printAddress = String(customer.address || "").trim();
   const hasPhone = !!printPhone && printPhone !== "0";
@@ -675,7 +669,6 @@ function OpeningModal({ open, onClose, customerUid, onSaved }: {
 function EditCustomerModal({ open, onClose, customer, onSaved }: {
   open: boolean; onClose: () => void; customer: any; onSaved: () => void;
 }) {
-  const TYPE_LABEL = typeLabels();
   const toast = useToast();
   const [f, setF] = useState<any>(customer || {});
   const [busy, setBusy] = useState(false);
@@ -696,6 +689,10 @@ function EditCustomerModal({ open, onClose, customer, onSaved }: {
         type: f.type, type_h_k: f.type_h_k, tazkira: f.tazkira, father_name: f.father_name,
         job: f.job, source_of_income: f.source_of_income, monthly_income: f.monthly_income,
         goal_of_account: f.goal_of_account, danger_grade: f.danger_grade,
+        // با تغییر نوعیت، پرچم is_customer فقط برای نمایندگی/خروج از آن هماهنگ
+        // می‌شود؛ تغییر نوعیت نباید قیدها یا اطلاعات دیگر را دست بزند.
+        is_customer: isRepCustomerType(f.type) ? "yes"
+          : (isRepCustomerType(customer.type) ? "no" : customer.is_customer),
         is_temporary: f.is_temporary, statement_access: f.statement_access,
       });
       toast.push("معلومات مشتری به‌روز شد");
@@ -718,7 +715,7 @@ function EditCustomerModal({ open, onClose, customer, onSaved }: {
       <Field label="آدرس" style={{ marginBottom: 12 }}><input className="input" value={f.address || ""} onChange={(e) => set("address", e.target.value)} /></Field>
       <div className="grid grid-3" style={{ marginBottom: 12 }}>
         <Field label="نوعیت"><select className="select" value={f.type || "general"} onChange={(e) => set("type", e.target.value)}>
-          {Object.entries(TYPE_LABEL).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+          {customerTypeOptions(f.type || "general").map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
         </select></Field>
         <Field label="تذکره"><input className="input ltr" value={f.tazkira || ""} onChange={(e) => set("tazkira", e.target.value)} /></Field>
         <Field label="نام پدر"><input className="input" value={f.father_name || ""} onChange={(e) => set("father_name", e.target.value)} /></Field>

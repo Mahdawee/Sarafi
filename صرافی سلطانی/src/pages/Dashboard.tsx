@@ -25,6 +25,13 @@ export default function Dashboard() {
   const debt = (data?.byCur ?? []).reduce((s: number, r: any) => s + Math.max(0, r.net), 0);
   const credit = (data?.byCur ?? []).reduce((s: number, r: any) => s + Math.max(0, -r.net), 0);
 
+  // موجودی تا امروز و گردش روزانه از موتور نقدی روزنامچه می‌آید؛
+  // ماندهٔ مشتریان (byCur) قرض/طلب است، نه پول نقد صندوق.
+  const cashRows = currencies;
+  const cashStock = useMemo(
+    () => new Map<string, number>((data?.cashStock ?? []).map((r: any) => [r.currency, r.net])),
+    [data]
+  );
   const cashToday = useMemo(
     () => new Map<string, number>((data?.cashToday ?? []).map((r: any) => [r.currency, r.net])),
     [data]
@@ -41,15 +48,21 @@ export default function Dashboard() {
     return m;
   }, [cashToday, cashYesterday]);
 
-  function lines(pick: (r: any) => number, symbol = true, skipUsd = false) {
-    return rows.map((r: any) => {
+  function lines(
+    pick: (r: any) => number,
+    symbol = true,
+    skipUsd = false,
+    source = rows,
+    showZero = false
+  ) {
+    return source.map((r: any) => {
       const c: any = ccy.get(r.uid);
       if (skipUsd && (c?.name === "دالر" || c?.symbol === "$" || String(c?.code || "").toUpperCase() === "USD")) return null;
       const raw = pick(r);
       // منفی‌صفر و باقی‌مانده‌های ممیز شناور در موبایل «-۰» نشان داده می‌شدند.
       const v = Object.is(raw, -0) || Math.abs(raw) < 0.005 ? 0 : raw;
       return (
-        <div className={`ms-dash-line${v === 0 ? " is-zero" : ""}`} key={r.uid}>
+        <div className={`ms-dash-line${v === 0 && !showZero ? " is-zero" : ""}${showZero ? " cash-line" : ""}`} key={r.uid}>
           <span>{fmt(v, 0)}</span>
           {symbol && <small>{ccy.get(r.uid)?.symbol || r.symbol || ""}</small>}
         </div>
@@ -58,7 +71,9 @@ export default function Dashboard() {
   }
 
   function cashLines(vals: Map<string, number>) {
-    return lines((r) => vals.get(r.uid) || 0);
+    // صفرها در کارت نقد پنهان نمی‌شوند؛ «همهٔ ارزها» یعنی همان ارزهایی که
+    // در تنظیمات وجود دارند، حتی وقتی گردش امروزشان صفر است.
+    return lines((r) => vals.get(r.uid) || 0, true, false, cashRows, true);
   }
 
   return (
@@ -72,7 +87,7 @@ export default function Dashboard() {
               <div className="card-body">
                 <div className="ms-dash-stack">
                   <a className="ms-dash-title">دخل/کیش</a>
-                  {lines((r) => -r.net)}
+                  {lines((r) => cashStock.get(r.uid) || 0, true, false, cashRows, true)}
                 </div>
               </div>
             </div>
