@@ -132,7 +132,7 @@ function Get-EcdsaPrivate {
   $q.X = $qx
   $q.Y = $qy
   $par.Q = $q
-  return New-EcdsaFromParameters $par
+  return (New-EcdsaFromParameters $par)
 }
 
 function Get-EcdsaPublic {
@@ -152,7 +152,7 @@ function Get-EcdsaPublic {
   $q.X = [byte[]]($t.Content[2..33])
   $q.Y = [byte[]]($t.Content[34..65])
   $par.Q = $q
-  return New-EcdsaFromParameters $par
+  return (New-EcdsaFromParameters $par)
 }
 
 function Initialize-Keys {
@@ -166,7 +166,7 @@ function Initialize-Keys {
     $Script:KeyError = "کلید خصوصی پیدا نشد: $($Script:PrivatePath)"
   }
   if (Test-Path -LiteralPath $Script:PublicPath) {
-    try { $Script:PubKey = Get-EcdsaPublic $Script:PublicPath } catch { # خطا بعداً گزارش می‌شود }
+    try { $Script:PubKey = Get-EcdsaPublic $Script:PublicPath } catch { }  # خطا بعداً گزارش می‌شود
   }
   if (-not $Script:PubKey -and $Script:Key) { $Script:PubKey = $Script:Key }
 }

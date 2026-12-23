@@ -56,7 +56,9 @@ jobs:
             echo "::group::جزئیات شکست تست"
             tail -80 test-out.txt
             echo "::endgroup::"
-            grep -E "^(FAIL|ERROR): |AssertionError|LicenseError|\[FAIL\]|SELFTEST|UIPROBE" test-out.txt | head -30 | sed 's/^/::error:: /' || true
+            awk 'f || /^FAIL: / || /^ERROR: / || /^Traceback / {f=1; print}' test-out.txt \
+              | head -60 | tr -d '\r' | sed -e 's/%/%25/g' -e 's/$/%0A/' \
+              | tr -d '\n' | cut -c1-60000 | sed 's/^/::error::/' || true
           fi
           exit $rc
 
