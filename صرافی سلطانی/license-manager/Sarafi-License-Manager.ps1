@@ -1,4 +1,4 @@
-#Requires -Version 5.1
+﻿#Requires -Version 5.1
 <#
 .SYNOPSIS
   مدیر لایسنس صرافی سلطانی — نسخهٔ گرافیکی بومی ویندوز (PowerShell + WinForms).
@@ -115,7 +115,16 @@ function Get-EcdsaPrivate {
       $qy = [byte[]]($bs.Content[34..65])
     }
   }
-  if ($null -eq $qx) { throw "کلید عمومی داخل فایل کلید خصوصی نیست" }
+  if ($null -eq $qx) {
+    $sibling = Join-Path (Split-Path -Parent $Path) "public.pem"
+    if (Test-Path -LiteralPath $sibling) {
+      $pp = (Get-EcdsaPublic $sibling).ExportParameters($false)
+      $qx = $pp.Q.X
+      $qy = $pp.Q.Y
+    } else {
+      throw "کلید عمومی داخل فایل کلید خصوصی نیست"
+    }
+  }
   $par = New-Object System.Security.Cryptography.ECParameters
   $par.Curve = [System.Security.Cryptography.ECCurve+NamedCurves]::nistP256
   $par.D = $d
@@ -315,7 +324,7 @@ function Assert-True {
 }
 
 function Invoke-SelfTest {
-  [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
+  try { [Console]::OutputEncoding = [System.Text.Encoding]::UTF8 } catch { }
   Write-Host "SelfTest — مدیر لایسنس صرافی سلطانی (PowerShell بومی)"
   Initialize-Keys
   Assert-True "کلید خصوصی بارگذاری شد" ($null -ne $Script:Key) $Script:KeyError
@@ -377,12 +386,7 @@ function Invoke-SelfTest {
 }
 
 if ($SelfTest -or $VerifyFile -or $IssueFile) {
-  try {
-    Invoke-SelfTest
-  } catch {
-    Write-Host "SELFTEST ERROR: $($_.Exception.Message)"
-    exit 1
-  }
+  Invoke-SelfTest
 }
 
 function Show-Alert {
@@ -820,9 +824,10 @@ $form.Add_Shown({
 })
 
 if ($UiProbe) {
-  [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
+  try { [Console]::OutputEncoding = [System.Text.Encoding]::UTF8 } catch { }
   $Script:Quiet = $true
   $Script:OutDir = Join-Path ([System.IO.Path]::GetTempPath()) ("lm-probe-" + [Guid]::NewGuid().ToString("N"))
+  $probeError = ""
   try {
     Assert-True "ساخت پنجره و کنترل‌ها" ($null -ne $form)
     Refresh-List
@@ -840,14 +845,13 @@ if ($UiProbe) {
     $Script:OwnerHash = Get-OwnerCodeHash "probe-code-123"
     Assert-True "کد owner در مسیر فرم پذیرفته می‌شود" ((Test-OwnerCode "probe-code-123") -and (-not (Test-OwnerCode "nope-124")))
     $Script:OwnerHash = $savedHash
-    if ($Script:FailCount -gt 0) { Write-Host "UIPROBE FAILED ($($Script:FailCount))"; exit 1 }
-    Write-Host "UIPROBE OK"
-    exit 0
   } catch {
-    Write-Host "UIPROBE ERROR: $($_.Exception.Message)"
-    Write-Host $_.ScriptStackTrace
-    exit 1
+    $probeError = "$($_.Exception.Message)`n$($_.ScriptStackTrace)"
   }
+  if ($probeError) { Write-Host "UIPROBE ERROR: $probeError"; exit 1 }
+  if ($Script:FailCount -gt 0) { Write-Host "UIPROBE FAILED ($($Script:FailCount))"; exit 1 }
+  Write-Host "UIPROBE OK"
+  exit 0
 }
 
 try {

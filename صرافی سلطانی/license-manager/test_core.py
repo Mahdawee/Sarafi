@@ -146,7 +146,12 @@ class LicenseCoreTests(unittest.TestCase):
 
         ps1_path = core.HERE / "Sarafi-License-Manager.ps1"
         self.assertTrue(ps1_path.exists(), "Sarafi-License-Manager.ps1 نیست")
-        ps1 = ps1_path.read_text(encoding="utf-8")
+        # پاورشل ۵.۱ فایل بدون BOM را با کدپیج سیستم می‌خواند و فارسی خراب می‌شود
+        self.assertTrue(
+            ps1_path.read_bytes().startswith(b"\xef\xbb\xbf"),
+            "Sarafi-License-Manager.ps1 باید UTF-8 با BOM باشد",
+        )
+        ps1 = ps1_path.read_text(encoding="utf-8-sig")
         self.assertIn(f'$Script:OwnerHash = "{core.OWNER_CODE_SHA256}"', ps1)
         self.assertIn(f'$Script:OwnerContext = "{core.OWNER_CODE_CONTEXT}"', ps1)
 

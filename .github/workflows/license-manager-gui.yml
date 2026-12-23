@@ -50,7 +50,15 @@ jobs:
         shell: bash
         run: |
           cd "صرافی سلطانی/license-manager"
-          python -m unittest -v test_core.py
+          rc=0
+          python -m unittest -v test_core.py 2>&1 | tee test-out.txt || rc=$?
+          if [ "$rc" -ne 0 ]; then
+            echo "::group::جزئیات شکست تست"
+            tail -80 test-out.txt
+            echo "::endgroup::"
+            grep -E "^(FAIL|ERROR): |AssertionError|LicenseError|\[FAIL\]|SELFTEST|UIPROBE" test-out.txt | head -30 | sed 's/^/::error:: /' || true
+          fi
+          exit $rc
 
       - name: ساخت فایل اجرایی گرافیکی
         shell: bash
