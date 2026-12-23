@@ -114,13 +114,49 @@ export async function ensureDefaultAdmin(): Promise<void> {
   });
 }
 
+/**
+ * تغییر نام کاربری کاربر موجود.
+ * یکتایی هم روی username و هم روی name بررسی می‌شود چون ورود با هر دو انجام
+ * می‌شود و تکراری‌شدن، انتخاب کاربر هنگام ورود را مبهم می‌کند.
+ */
+export async function changeUsername(userId: number, newUsername: string): Promise<void> {
+  const u = String(newUsername || "").trim();
+  if (!u) throw new Error("نام کاربری ضروری است");
+  const dup = await first(
+    `SELECT id FROM users WHERE id<>? AND (LOWER(username)=LOWER(?) OR LOWER(name)=LOWER(?)) LIMIT 1`,
+    [userId, u, u]
+  );
+  if (dup) throw new Error("این نام کاربری قبلاً وجود دارد");
+  await run(`UPDATE users SET username=? WHERE id=?`, [u, userId]);
+}
+
+/** تغییر رمز عبور با تأیید رمز فعلی؛ رمز جدید باید حداقل ۶ حرف و متفاوت باشد. */
+export async function changePassword(userId: number, currentPassword: string, newPassword: string): Promise<void> {
+  const row = await first<any>(`SELECT password FROM users WHERE id=?`, [userId]);
+  if (!row) throw new Error("کاربر پیدا نشد");
+  if (!verifyPassword(currentPassword, String(row.password || ""))) throw new Error("رمز عبور فعلی نادرست است");
+  const np = String(newPassword || "");
+  if (np.length < 6) throw new Error("رمز عبور باید حداقل ۶ حرف باشد");
+  if (np === currentPassword) throw new Error("رمز جدید باید با رمز فعلی متفاوت باشد");
+  await run(`UPDATE users SET password=? WHERE id=?`, [hashPassword(np), userId]);
+}
+
 export async function createUser(input: {
   name: string; username: string; password: string; role: string; branchId?: string;
   language?: string; listType?: string; status?: string;
 }): Promise<void> {
   if (!input.username.trim()) throw new Error("نام کاربری ضروری است");
   if (input.password.length < 6) throw new Error("رمز عبور باید حداقل ۶ حرف باشد");
-  const dup = await first(`SELECT id FROM users WHERE LOWER(username)=LOWER(?)`, [input.username.trim()]);
+  // ورود هم با username و هم با name انجام می‌شود؛ تکراری‌شدن هر کدام با دیگری
+  // باعث می‌شود ورود، کاربر اشتباهی را انتخاب کند (LIMIT 1 بدون ORDER BY).
+  // نام‌های تکراریِ صرفاً نمایشی آزادند (اسم‌های مشترک) ولی name نباید با
+  // username کسی یکی شود.
+  const u = input.username.trim();
+  const n = String(input.name || "").trim();
+  const conds = ["LOWER(username)=LOWER(?)", "LOWER(name)=LOWER(?)"];
+  const args: any[] = [u, u];
+  if (n) { conds.push("LOWER(username)=LOWER(?)"); args.push(n); }
+  const dup = await first(`SELECT id FROM users WHERE ${conds.join(" OR ")} LIMIT 1`, args);
   if (dup) throw new Error("این نام کاربری قبلاً وجود دارد");
   await insertRow("users", {
     uid: uid("USR"),

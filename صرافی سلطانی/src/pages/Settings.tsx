@@ -2,8 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import {
   AlertTriangle, Check, CheckCheck, CheckCircle2, Contrast, Database, FileJson,
-  HardDriveDownload, Info, Loader2, LogOut, Moon, Palette, RefreshCw,
-  RotateCcw, SlidersHorizontal, Sparkles, Sun, Upload, Wallet,
+  HardDriveDownload, Info, KeyRound, Loader2, LogOut, Moon, Palette, RefreshCw,
+  RotateCcw, SlidersHorizontal, Sparkles, Sun, Upload, UserCog, Wallet,
 } from "lucide-react";
 import { useApp } from "../state/app";
 import { useBackgroundTasks } from "../state/tasks";
@@ -13,11 +13,11 @@ import {
 } from "../db/database";
 import { importSqlFile, type ImportProgress, type ImportResult } from "../db/sql-import";
 import { databaseStats, exportJsonBackup, exportSqlBackup } from "../db/export";
-import { ensureDefaultAdmin } from "../db/auth";
+import { changePassword, changeUsername, ensureDefaultAdmin } from "../db/auth";
 import { approvePendingTransactions } from "../db/accounting";
-import { Confirm, CustomerPicker, DatePicker, Logo, Notice, PageHead, SearchSelect, useToast } from "../components/ui";
+import { Confirm, CustomerPicker, DatePicker, Field, Logo, Notice, PageHead, SearchSelect, useToast } from "../components/ui";
 import { fmt } from "../lib/format";
-import { clearSession, isAdmin } from "../state/session";
+import { clearSession, isAdmin, setSession } from "../state/session";
 import { TABLES } from "../db/schema.generated";
 import { LANGS, t, translationStats, useI18n } from "../i18n/runtime";
 import { applyPrefs, DEFAULT_PREFS, getPrefs, savePrefs, type Accent, type Density, type Prefs } from "../lib/prefs";
@@ -28,7 +28,7 @@ import { clearPageMemory, clearScrollMemory } from "../lib/pageMemory";
 import { LetterheadBlock } from "../components/Letterhead";
 import { LicenseInfoCard } from "../components/LicenseGate";
 
-type TabId = "general" | "appearance" | "accounting" | "backup" | "system";
+type TabId = "general" | "appearance" | "accounting" | "account" | "backup" | "system";
 
 const THEME_ICON: Record<ThemeId, any> = {
   light: Sun,
@@ -63,6 +63,7 @@ function tabs(): Array<{ id: TabId; label: string; icon: any }> {
     { id: "general", label: "عمومی", icon: SlidersHorizontal },
     { id: "appearance", label: "ظاهر", icon: Palette },
     { id: "accounting", label: "حسابداری", icon: Wallet },
+    { id: "account", label: "حساب کاربری", icon: UserCog },
     { id: "backup", label: "داده و پشتیبان", icon: Database },
     { id: "system", label: "سیستم", icon: Info },
   ];
@@ -71,7 +72,7 @@ function tabs(): Array<{ id: TabId; label: string; icon: any }> {
 export default function Settings() {
   const [params, setParams] = useSearchParams();
   const raw = params.get("tab") || "general";
-  const tab: TabId = (["general", "appearance", "accounting", "backup", "system"] as string[]).includes(raw)
+  const tab: TabId = (["general", "appearance", "accounting", "account", "backup", "system"] as string[]).includes(raw)
     ? (raw as TabId)
     : raw === "languages" ? "general" : raw === "expense-account" ? "accounting" : "general";
 
@@ -88,6 +89,7 @@ export default function Settings() {
       {tab === "general" && <GeneralTab />}
       {tab === "appearance" && <AppearanceTab />}
       {tab === "accounting" && <AccountingTab />}
+      {tab === "account" && <AccountTab />}
       {tab === "backup" && <BackupTab />}
       {tab === "system" && <SystemTab />}
     </>
@@ -224,6 +226,132 @@ function GeneralTab() {
               </label>
             </div>
             {lh.logo && <div className="field"><label>پیش‌نمایش لوگو</label><img src={lh.logo} alt="" style={{ width: 48, height: 48, objectFit: "contain", borderRadius: 10, border: "1px solid var(--line)" }} /><button className="btn btn-sm btn-ghost" style={{ marginTop: 6 }} onClick={() => patchLh({ logo: "" })}>حذف لوگو</button></div>}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* حساب کاربری — تغییر نام کاربری و رمز عبور                          */
+/* ------------------------------------------------------------------ */
+function AccountTab() {
+  const { user, setUser, refresh } = useApp();
+  const toast = useToast();
+  const [uname, setUname] = useState(user?.username || "");
+  const [busyU, setBusyU] = useState(false);
+  const [pw, setPw] = useState({ current: "", next: "", repeat: "" });
+  const [busyP, setBusyP] = useState(false);
+
+  // اگر نام کاربری در تب دیگری عوض شد، ورودی این‌جا هم تازه بماند؛
+  // وگرنه ذخیره با مقدار قدیمی، تغییر تب دیگر را برمی‌گرداند.
+  useEffect(() => { setUname(user?.username || ""); }, [user?.username]);
+
+  if (!user) return null;
+
+  const roleText = user.role === "admin" ? "مدیر سیستم" : user.role === "viewer" ? "بیننده" : "مدیر";
+
+  // توابع به‌صورت const هستند تا بعد از بررسی null بودن user، تایپ‌اسکریپت
+  // هم مقدار non-null را داخلشان حفظ کند (اعلان تابع hoist می‌شود و narrow نمی‌شود).
+  const saveUsername = async () => {
+    const next = uname.trim();
+    if (!next) { toast.push("نام کاربری جدید را وارد کنید", "error"); return; }
+    if (next === user.username) { toast.push("نام کاربری تغییری نکرده است"); return; }
+    setBusyU(true);
+    try {
+      await changeUsername(user.id, next);
+      const updated = { ...user, username: next };
+      setSession(updated);
+      setUser(updated);
+      refresh();
+      setUname(next);
+      toast.push("نام کاربری تغییر کرد");
+    } catch (e: any) {
+      toast.push(t(String(e?.message || e)), "error");
+    } finally {
+      setBusyU(false);
+    }
+  };
+
+  const savePassword = async () => {
+    if (pw.next !== pw.repeat) { toast.push("رمز جدید و تکرار آن یکسان نیست", "error"); return; }
+    setBusyP(true);
+    try {
+      await changePassword(user.id, pw.current, pw.next);
+      setPw({ current: "", next: "", repeat: "" });
+      toast.push("رمز عبور تغییر کرد");
+    } catch (e: any) {
+      toast.push(t(String(e?.message || e)), "error");
+    } finally {
+      setBusyP(false);
+    }
+  };
+
+  return (
+    <div className="grid grid-2">
+      <div className="card">
+        <div className="card-head"><div><h3>اطلاعات حساب</h3><div className="sub">هویت فعلی شما در این سیستم</div></div></div>
+        <div className="card-body">
+          <div className="grid grid-2">
+            <div className="stat" style={{ boxShadow: "none" }}>
+              <div className="label">نام</div>
+              <div className="value">{user.name}</div>
+            </div>
+            <div className="stat" style={{ boxShadow: "none" }}>
+              <div className="label">نام کاربری</div>
+              <div className="value" dir="ltr">{user.username}</div>
+            </div>
+            <div className="stat" style={{ boxShadow: "none" }}>
+              <div className="label">نقش</div>
+              <div className="value">{roleText}</div>
+            </div>
+            <div className="stat" style={{ boxShadow: "none" }}>
+              <div className="label">شناسه</div>
+              <div className="value" dir="ltr">{user.uid || String(user.id)}</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div className="card">
+        <div className="card-head"><div><h3>تغییر نام کاربری</h3><div className="sub">برای ورود بعدی به برنامه</div></div></div>
+        <div className="card-body">
+          <Field label="نام کاربری جدید" req>
+            <input className="input" dir="ltr" value={uname} onChange={(e) => setUname(e.target.value)} autoComplete="off" />
+          </Field>
+          <div style={{ display: "flex", gap: 8, marginTop: 4 }}>
+            <button className="btn btn-primary" disabled={busyU} onClick={saveUsername}>
+              {busyU ? <span className="spinner light" /> : <UserCog size={15} />} ذخیره نام کاربری
+            </button>
+          </div>
+          <div className="notice info" style={{ marginTop: 12 }}>
+            <div>نام کاربری جدید بلافاصله اعمال می‌شود و از ورود بعدی با همین نام استفاده خواهد شد.</div>
+          </div>
+        </div>
+      </div>
+
+      <div className="card" style={{ gridColumn: "1 / -1" }}>
+        <div className="card-head"><div><h3>تغییر رمز عبور</h3><div className="sub">برای حفظ امنیت، رمز فعلی لازم است</div></div></div>
+        <div className="card-body">
+          <div className="grid grid-3">
+            <Field label="رمز عبور فعلی" req>
+              <input className="input" dir="ltr" type="password" value={pw.current} onChange={(e) => setPw({ ...pw, current: e.target.value })} autoComplete="current-password" />
+            </Field>
+            <Field label="رمز عبور جدید" req hint="حداقل ۶ حرف">
+              <input className="input" dir="ltr" type="password" value={pw.next} onChange={(e) => setPw({ ...pw, next: e.target.value })} autoComplete="new-password" />
+            </Field>
+            <Field label="تکرار رمز جدید" req>
+              <input className="input" dir="ltr" type="password" value={pw.repeat} onChange={(e) => setPw({ ...pw, repeat: e.target.value })} autoComplete="new-password" />
+            </Field>
+          </div>
+          <div style={{ display: "flex", gap: 8, marginTop: 8 }}>
+            <button className="btn btn-primary" disabled={busyP} onClick={savePassword}>
+              {busyP ? <span className="spinner light" /> : <KeyRound size={15} />} تغییر رمز عبور
+            </button>
+          </div>
+          <div className="notice info" style={{ marginTop: 12 }}>
+            <div>رمز عبور باید حداقل ۶ حرف باشد و با رمز فعلی فرق کند. پس از تغییر، همچنان وارد همین نشست هستید.</div>
           </div>
         </div>
       </div>

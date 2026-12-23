@@ -1924,8 +1924,8 @@
 "ps": "رسیدګي"
 },
 "رفتن به پایین صفحه": {
-"en": "Go to page bottom",
-"ps": "د پاڼې لاندې ته لاړ شئ"
+"en": "Go to bottom of page",
+"ps": "د پاڼې پای ته لاړ شه"
 },
 "رمز عبور باید حداقل ۶ حرف باشد": {
 "en": "Password must be at least 6 characters",
@@ -5306,8 +5306,7 @@
 "پرداخت به": {
 "en": "Paid to",
 "ps": "ورکړل شو ته"
-}
-,
+},
 "آمد و رفت نقدی حساب شرکت بر اساس ارزهای نمایش‌داده‌شده؛ کیش هر روز = آمد منهای رفت همان روز": {
 "en": "Cash inflow and outflow of the company account by displayed currencies; daily cash = inflow minus outflow of that day",
 "ps": "د شرکت حساب نغدي راتګ او وتل د ښودل شوو پیسو له مخې؛ د هرې ورځې کیش = هماغې ورځې راتګ منفي وتل"
@@ -5359,13 +5358,11 @@
 "کیش کل دوره": {
 "en": "Cash of the whole period",
 "ps": "د ټولې دورې کیش"
-}
-,
+},
 "موجودی تا این روز": {
 "en": "Balance up to this day",
 "ps": "تر دې ورځې پورې موجودي"
-}
-,
+},
 "تاریخ ثبت در استیتمنت": {
 "en": "Statement posting date",
 "ps": "د استیتمنت کې د ثبت نېټه"
@@ -5385,8 +5382,7 @@
 "همهٔ ردیف‌های افتتاحیهٔ این مشتری با همین تاریخ در استیتمنت ثبت می‌شوند.": {
 "en": "All opening-balance rows of this customer are posted with this date.",
 "ps": "د دې پیرودونکي ټول افتتاحیه قیدونه په همدې نېټه ثبت کیږي."
-}
-,
+},
 "آیا قید": {
 "en": "Delete entry",
 "ps": "قید حذف"
@@ -5415,10 +5411,6 @@
 "en": "Go to top of page",
 "ps": "د پاڼې سر ته لاړ شه"
 },
-"رفتن به پایین صفحه": {
-"en": "Go to bottom of page",
-"ps": "د پاڼې پای ته لاړ شه"
-},
 "مصرف ویرایش شد": {
 "en": "Expense updated",
 "ps": "مصرف سم شو"
@@ -5446,8 +5438,7 @@
 "نتیجه)": {
 "en": "results)",
 "ps": "پایلي)"
-}
-,
+},
 "جمع کل": {
 "en": "Total",
 "ps": "ټول"
@@ -6023,8 +6014,7 @@
 "مبلغ برد و مبلغ رسید را وارد کنید": {
 "en": "Enter both paid and received amounts",
 "ps": "د ورکړل شوې او ترلاسه شوې پیسو دواړه مقدارونه ولیکئ"
-}
-,
+},
 "اطلاعات ضروری مشتری": {
 "en": "Essential customer information",
 "ps": "د مشتری اړین معلومات"
@@ -6056,8 +6046,7 @@
 "موجودی قبلی برای انتقال حساب‌ها از کتاب به کامپیوتر": {
 "en": "Previous balance for transferring accounts from the book to the computer",
 "ps": "پخوانی بیلانس د حسابونو له کتاب څخه کمپیوټر ته د لېږد لپاره"
-}
-,
+},
 "آرشیو": {
 "en": "Archive",
 "ps": "آرشیف"
@@ -6157,8 +6146,7 @@
 "کپی کد دستگاه": {
 "en": "Copy device code",
 "ps": "د وسیلې کوډ کاپي کړئ"
-}
-,
+},
 "انقضا": {
 "en": "Expiry",
 "ps": "پای پای"
@@ -6182,10 +6170,101 @@
 "نامشخص": {
 "en": "Unknown",
 "ps": "نامعلوم"
-}
-,
+},
 "مشتری «{{0}}» قبلاً با همین هویت ثبت شده بود؛ همان حساب انتخاب شد": {
 "en": "Customer \"{{0}}\" already exists with this identity; the same account was selected",
 "ps": "پیرودونکی «{{0}}» لا دمخه په همدې هویت ثبت و؛ هماغه حساب وټاکل شو"
+},
+"اطلاعات حساب": {
+"en": "Account information",
+"ps": "د حساب معلومات"
+},
+"برای حفظ امنیت، رمز فعلی لازم است": {
+"en": "Current password required for security",
+"ps": "د امنیت لپاره، اوسنی رمز اړین دی"
+},
+"برای ورود بعدی به برنامه": {
+"en": "For your next sign-in",
+"ps": "د راتلونکي ننوتل لپاره"
+},
+"تغییر رمز عبور": {
+"en": "Change password",
+"ps": "رمز بدل کول"
+},
+"تغییر نام کاربری": {
+"en": "Change username",
+"ps": "کارن نوم بدل کول"
+},
+"تکرار رمز جدید": {
+"en": "Repeat new password",
+"ps": "نوی رمز تکرار"
+},
+"حداقل ۶ حرف": {
+"en": "At least 6 characters",
+"ps": "لږ تر لږه ۶ حروف"
+},
+"حساب کاربری": {
+"en": "Account",
+"ps": "حساب"
+},
+"ذخیره نام کاربری": {
+"en": "Save username",
+"ps": "کارن نوم خوندي کول"
+},
+"رمز جدید و تکرار آن یکسان نیست": {
+"en": "New password and its repeat do not match",
+"ps": "نوی رمز او یوسا یو نه دي"
+},
+"رمز عبور باید حداقل ۶ حرف باشد و با رمز فعلی فرق کند. پس از تغییر، همچنان وارد همین نشست هستید.": {
+"en": "Password must be at least 6 characters and differ from the current one. You stay signed in after the change.",
+"ps": "رمز باید لږ تر لږه ۶ حروف وي او له اوسني رمز جلا وي. له بدلولو وروسته تاسو هم دا نشست کې ننوتل."
+},
+"رمز عبور تغییر کرد": {
+"en": "Password changed",
+"ps": "رمز بدل شو"
+},
+"رمز عبور جدید": {
+"en": "New password",
+"ps": "نوی رمز"
+},
+"رمز عبور فعلی": {
+"en": "Current password",
+"ps": "اوسنی رمز"
+},
+"شناسه": {
+"en": "ID",
+"ps": "پېژند"
+},
+"نام کاربری تغییر کرد": {
+"en": "Username changed",
+"ps": "کارن نوم بدل شو"
+},
+"نام کاربری تغییری نکرده است": {
+"en": "Username has not changed",
+"ps": "کارن نوم نه دی بدل شوی"
+},
+"نام کاربری جدید": {
+"en": "New username",
+"ps": "نوی کارن نوم"
+},
+"نام کاربری جدید بلافاصله اعمال می‌شود و از ورود بعدی با همین نام استفاده خواهد شد.": {
+"en": "The new username takes effect immediately and will be used for your next sign-in.",
+"ps": "نوی کارن نوم سمدیل پلي کېږي او د راتلونکي ننوتل کې یې کار کوي."
+},
+"نام کاربری جدید را وارد کنید": {
+"en": "Enter the new username",
+"ps": "نوی کارن نوم ولیکئ"
+},
+"هویت فعلی شما در این سیستم": {
+"en": "Your current identity in this system",
+"ps": "دا سیسټم کې تاسو اوسنی"
+},
+"رمز عبور فعلی نادرست است": {
+"en": "Current password is incorrect",
+"ps": "اوسنی رمز نادرست دی"
+},
+"رمز جدید باید با رمز فعلی متفاوت باشد": {
+"en": "New password must differ from the current one",
+"ps": "نوی رمز باید له اوسني رمز جلا وي"
 }
 }
