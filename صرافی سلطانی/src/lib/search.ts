@@ -45,7 +45,8 @@ export function compactSearchText(value: unknown): string {
 
 function numericForSearch(compact: string): string | undefined {
   if (!/^-?\d+(?:\.\d+)?$/.test(compact)) return undefined;
-  const [int, frac = ""] = compact.split(".");
+  const [rawInt, frac = ""] = compact.split(".");
+  const int = rawInt.replace(/^(-?)0+(?=\d)/, "$1");
   const trimmed = frac.replace(/0+$/, "");
   return trimmed ? `${int}.${trimmed}` : int;
 }

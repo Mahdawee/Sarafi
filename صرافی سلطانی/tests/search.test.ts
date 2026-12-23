@@ -60,6 +60,7 @@ describe("جستجوی یکدست اعداد و متن", () => {
     expect(matchesSearch(["-476969.0"], "۴۷۶٬۹۶۹")).toBe(true);
     expect(prepareSearch("81,096,235.00")?.numericText).toBe("81096235");
     expect(matchesSearch(["81096235"], "81,096,235.00")).toBe(true);
+    expect(prepareSearch("۰۰۱۲۳")?.numericText).toBe("123");
   });
 
   it("در استتمنت، مبلغ واقعی با ویرگول یا ارقام فارسی پیدا می‌شود", async () => {
