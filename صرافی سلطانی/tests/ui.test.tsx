@@ -610,9 +610,14 @@ it("از فرم جمع/بنام می‌توان مشتری جدید ساخت و 
   const name = `JP ${Date.now()}`;
   const input = quick.querySelector<HTMLInputElement>(".customer-form input.input")!;
   const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!;
+  const phoneField = Array.from(quick.querySelectorAll<HTMLElement>(".field"))
+    .find((f) => (f.querySelector("label")?.textContent || "").includes("تلیفون"));
+  const phone = phoneField?.querySelector<HTMLInputElement>("input.input")!;
   await act(async () => {
     setter.call(input, name);
     input.dispatchEvent(new Event("input", { bubbles: true }));
+    setter.call(phone, "0700111222");
+    phone.dispatchEvent(new Event("input", { bubbles: true }));
   });
   await act(async () => { input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true })); });
   await settle(800);
@@ -621,6 +626,54 @@ it("از فرم جمع/بنام می‌توان مشتری جدید ساخت و 
   expect(picker?.value || "").toContain(name);
   const saved = await first<any>(`SELECT * FROM customers WHERE firstname=? ORDER BY id DESC LIMIT 1`, [name]);
   expect(saved?.uid).toBeTruthy();
+}, 30000);
+
+it("مشتری متفرقه در تب جدا دیده می‌شود و جستجوی سراسری آن را پیدا می‌کند", async () => {
+  await go("#/journal?new=1");
+  await settle(450);
+  const quickBtn = Array.from(document.querySelectorAll<HTMLButtonElement>("button"))
+    .find((b) => b.title === "مشتری جدید");
+  expect(quickBtn).toBeTruthy();
+  await act(async () => { quickBtn!.click(); });
+  await settle(250);
+  const modals = document.querySelectorAll<HTMLElement>(".overlay .modal");
+  const quick = modals[modals.length - 1];
+  const name = `TEMPTAB ${Date.now()}`;
+  const input = quick.querySelector<HTMLInputElement>(".customer-form input.input")!;
+  const phoneField = Array.from(quick.querySelectorAll<HTMLElement>(".field"))
+    .find((f) => (f.querySelector("label")?.textContent || "").includes("تلیفون"));
+  const phone = phoneField?.querySelector<HTMLInputElement>("input.input")!;
+  const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!;
+  await act(async () => {
+    setter.call(input, name);
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    setter.call(phone, `0700${String(Date.now()).slice(-6)}`);
+    phone.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  await act(async () => { input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true })); });
+  await settle(700);
+
+  await go("#/customers");
+  await settle(500);
+  expect(document.querySelector(".table-wrap")?.textContent || "").not.toContain(name);
+  const tab = Array.from(document.querySelectorAll<HTMLButtonElement>(".customer-scope-tabs button"))
+    .find((b) => (b.textContent || "").trim() === "متفرقه");
+  expect(tab).toBeTruthy();
+  await act(async () => { tab!.click(); });
+  await settle(600);
+  expect(document.querySelector(".table-wrap")?.textContent || "").toContain(name);
+
+  const permanentTab = Array.from(document.querySelectorAll<HTMLButtonElement>(".customer-scope-tabs button"))
+    .find((b) => (b.textContent || "").trim() === "دائمی");
+  await act(async () => { permanentTab!.click(); });
+  await settle(250);
+  const search = document.querySelector<HTMLInputElement>(".search-field input.input")!;
+  await act(async () => {
+    setter.call(search, name);
+    search.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  await settle(700);
+  expect(document.querySelector(".table-wrap")?.textContent || "").toContain(name);
 }, 30000);
 
 it("حوالهٔ ارسالی هیچ دکمهٔ لغو ندارد", async () => {

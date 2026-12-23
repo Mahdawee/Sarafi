@@ -521,7 +521,7 @@ export function NewJournalModal({ open, onClose, currencies, company, customers,
         </button>
       </div>
     </Modal>
-    <CustomerFormModal open={quickCustomerOpen} quick onClose={() => setQuickCustomerOpen(false)}
+    <CustomerFormModal open={quickCustomerOpen} quick temporaryDefault onClose={() => setQuickCustomerOpen(false)}
       onSaved={quickCustomerSaved} branchId={company?.branchId} />
     </>
   );

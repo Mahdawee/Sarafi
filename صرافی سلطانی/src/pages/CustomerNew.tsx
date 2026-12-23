@@ -86,6 +86,7 @@ export default function CustomerNew() {
         cnic_img: f.cnic_img || null,
         signature_img: f.signature_img || null,
         status: "active",
+        is_temporary: "no",
         created_at: nowSql(),
         import_query: "no",
       });

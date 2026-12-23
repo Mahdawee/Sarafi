@@ -6,6 +6,7 @@ import { toNum } from "./util";
 import { addDays, monthRange } from "../lib/jalali";
 import { todaySql } from "./util";
 import { listOrderBy, type ListSortDir } from "../lib/listSort";
+import { runTemporaryCustomerMaintenance } from "./customerLifecycle";
 
 export interface CurrencyBalance {
   uid: string;
@@ -140,7 +141,9 @@ export async function dashboardData() {
     pendingRec, pendingTx, pendingCheque,
     recentJournal, activity, monthCounts, rates,
   ] = await Promise.all([
-    scalar<number>(`SELECT COUNT(*) FROM customers`).then((v) => Number(v ?? 0)),
+    scalar<number>(`SELECT COUNT(*) FROM customers
+      WHERE COALESCE(is_temporary,'no')<>'yes' AND COALESCE(status,'active')<>'archived'`
+    ).then((v) => Number(v ?? 0)),
     scalar<number>(`SELECT COUNT(*) FROM journal`).then((v) => Number(v ?? 0)),
     scalar<number>(`SELECT COUNT(*) FROM sent_hawala`).then((v) => Number(v ?? 0)),
     scalar<number>(`SELECT COUNT(*) FROM recieved_hawala`).then((v) => Number(v ?? 0)),
@@ -324,9 +327,16 @@ export async function hawalaList(kind: "sent" | "rec", opts: {
   return { rows, total, pages: Math.max(1, Math.ceil(total / pageSize)) };
 }
 
-export async function customerList(opts: { q?: string; type?: string; temp?: boolean; page?: number; pageSize?: number }) {
+export async function customerList(opts: {
+  q?: string; type?: string; temp?: boolean; scope?: "permanent" | "temporary" | "archived" | "all";
+  page?: number; pageSize?: number;
+}) {
   const page = opts.page ?? 1;
   const pageSize = opts.pageSize ?? 100;
+  let scope = opts.scope;
+  if (!scope && opts.type === "temporary") scope = "temporary";
+  if (!scope && opts.temp) scope = "temporary";
+  if (scope) await runTemporaryCustomerMaintenance();
   // در دامپ MasterSoft همهٔ ۴۴۹ حساب در جدول customers هستند؛ پرچم is_customer
   // فقط دسترسی پورتال مشتری را نشان می‌دهد، نه حساب بودن را.
   const where: string[] = ["1=1"];
@@ -341,12 +351,18 @@ export async function customerList(opts: { q?: string; type?: string; temp?: boo
     ], opts.q, params);
     if (clause) where.push(clause);
   }
-  if (opts.type === "temporary") where.push(`c.is_temporary='yes'`);
+  if (scope === "permanent") {
+    where.push(`COALESCE(c.is_temporary,'no')<>'yes' AND COALESCE(c.status,'active')<>'archived'`);
+  } else if (scope === "temporary") {
+    where.push(`c.is_temporary='yes' AND COALESCE(c.status,'active')<>'archived'`);
+  } else if (scope === "archived") {
+    where.push(`COALESCE(c.status,'active')='archived'`);
+  }
+  if (opts.type === "temporary") { /* scope بالا این کار را انجام می‌دهد */ }
   else if (opts.type === "customer") { where.push(`COALESCE(c.type,'') IN ('customer','general','hakiki','hokmy','')`); }
   else if (opts.type === "sarafy") { where.push(`COALESCE(c.type,'') IN ('sarafy','sarafi')`); }
   else if (opts.type === "branch") { where.push(`COALESCE(c.type,'') IN ('branch','rep')`); }
   else if (opts.type) { where.push(`c.type=?`); params.push(opts.type); }
-  if (opts.temp) where.push(`c.is_temporary='yes'`);
   const w = where.join(" AND ");
   const total = Number(await scalar<number>(`SELECT COUNT(*) FROM customers c WHERE ${w}`, params) ?? 0);
   const rows = await all<any>(

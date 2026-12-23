@@ -6057,4 +6057,135 @@
 "en": "Previous balance for transferring accounts from the book to the computer",
 "ps": "پخوانی بیلانس د حسابونو له کتاب څخه کمپیوټر ته د لېږد لپاره"
 }
+,
+"آرشیو": {
+"en": "Archive",
+"ps": "آرشیف"
+},
+"ادغام انجام شد؛ {{0}} ارز منتقل و حساب تکراری آرشیو شد": {
+"en": "Merge completed; {{0}} currency balance(s) transferred and the duplicate account archived",
+"ps": "ادغام بشپړ شو؛ {{0}} اسعار انتقال او تکراري حساب آرشیف شو"
+},
+"ادغام با حساب دیگر": {
+"en": "Merge with another account",
+"ps": "له بل حساب سره ادغام"
+},
+"ادغام مشتری متفرقه": {
+"en": "Merge temporary customer",
+"ps": "د متفرقه مشتری ادغام"
+},
+"ادغام و انتقال مانده": {
+"en": "Merge and transfer balance",
+"ps": "ادغام او د بیلانس انتقال"
+},
+"این کد را هنگام سفارش لایسنس به مدیر بدهید.": {
+"en": "Give this code to the license manager when ordering a license.",
+"ps": "دا کوډ د لایسنس غوښتنې پر مهال مدیر ته ورکړئ."
+},
+"برای استفاده از برنامه، لایسنس این دستگاه را فعال کنید.": {
+"en": "Activate this device's license to use the application.",
+"ps": "د اپلیکیشن کارولو لپاره د دې وسیلې لایسنس فعال کړئ."
+},
+"جستجو در همهٔ مشتریان انجام می‌شود: دائم، متفرقه و آرشیو — برچسب هر ردیف را ببینید.": {
+"en": "Search covers all customers: permanent, temporary, and archived — check each row's badge.",
+"ps": "لټون په ټولو مشتریانو کې کیږي: دایمي، متفرقه او آرشیف — د هرې کرښې نښه وګورئ."
+},
+"حساب «{{0}}» به حساب انتخاب‌شده منتقل می‌شود. استیتمنت هر دو حساب پاک نمی‌شود؛ فقط حساب تکراری آرشیو می‌گردد.": {
+"en": "Account «{{0}}» will be merged into the selected account. Both statements are preserved; only the duplicate account is archived.",
+"ps": "حساب «{{0}}» په ټاکل شوي حساب کې ادغام کیږي. د دواړو حسابونو سټیټمینټ نه پاکیږي؛ یوازې تکراري حساب آرشیف کیږي."
+},
+"حساب اصلی / مقصد": {
+"en": "Primary / target account",
+"ps": "اصلي / هدف حساب"
+},
+"دائم": {
+"en": "Permanent",
+"ps": "دایمي"
+},
+"در حال بررسی لایسنس…": {
+"en": "Checking license…",
+"ps": "لایسنس کتل کیږي…"
+},
+"صرافی سلطانی · نسخهٔ حرفه‌ای ·": {
+"en": "Sarafi Soltani · Professional edition ·",
+"ps": "صرافي سلطاني · مسلکي نسخه ·"
+},
+"فعال‌سازی برنامه": {
+"en": "Activate application",
+"ps": "اپلیکیشن فعالول"
+},
+"فقط حساب‌های فعال (دائم یا متفرقه) برای مقصد نمایش داده می‌شوند. اگر دو نفر با نام مشابه دارید، حتماً تلیفون و نمبر حساب را مقایسه کنید.": {
+"en": "Only active accounts (permanent or temporary) are shown as targets. If two people share a name, compare phone and account number first.",
+"ps": "یوازې فعال حسابونه (دایمي یا متفرقه) د هدف لپاره ښودل کیږي. که دوه کسان یو نوم ولري، لومړی تلیفون او حساب شمیره پرتله کړئ."
+},
+"لایسنس با امضای دیجیتال محافظت می‌شود؛ تغییر متن آن را باطل می‌کند. اگر لایسنس به کد دستگاه قفل شده باشد، فقط روی همین دستگاه معتبر است.": {
+"en": "The license is protected by a digital signature; editing its text invalidates it. A device-bound license only works on this device.",
+"ps": "لایسنس د ډیجیټل لاسلیک له خوا ساتل کیږي؛ د هغې متن بدلول یې باطلوي. د وسیلې سره تړلی لایسنس یوازې پر همدې وسیله کار کوي."
+},
+"متفرقه": {
+"en": "Temporary",
+"ps": "متفرقه"
+},
+"متن لایسنس": {
+"en": "License text",
+"ps": "د لایسنس متن"
+},
+"محتوای فایل .license.txt یا توکن v1.… را اینجا بچسبانید": {
+"en": "Paste the contents of the .license.txt file or the v1.… token here",
+"ps": "د .license.txt فایل منځپانګه یا v1.… ټوکن دلته ونیسئ"
+},
+"مشتری متفرقهٔ «{{0}}» قبلاً ثبت شده بود؛ همان حساب انتخاب شد": {
+"en": "Temporary customer «{{0}}» already existed; the same account was selected",
+"ps": "متفرقه مشتری «{{0}}» لا دمخه ثبت و؛ هماغه حساب وټاکل شو"
+},
+"نوع مشتری": {
+"en": "Customer type",
+"ps": "د مشتری ډول"
+},
+"کد دستگاه": {
+"en": "Device code",
+"ps": "د وسیلې کوډ"
+},
+"کپی": {
+"en": "Copy",
+"ps": "کاپي"
+},
+"کپی شد": {
+"en": "Copied",
+"ps": "کاپي شو"
+},
+"کپی کد دستگاه": {
+"en": "Copy device code",
+"ps": "د وسیلې کوډ کاپي کړئ"
+}
+,
+"انقضا": {
+"en": "Expiry",
+"ps": "پای پای"
+},
+"برای تمدید یا ساخت لایسنس تازه، کد دستگاه را به مدیر بدهید.": {
+"en": "To renew or issue a new license, give the device code to the license manager.",
+"ps": "د تمدید یا نوي لایسنس لپاره، د وسیلې کوډ مدیر ته ورکړئ."
+},
+"تغییر لایسنس": {
+"en": "Change license",
+"ps": "لایسنس بدلول"
+},
+"دارنده": {
+"en": "Licensee",
+"ps": "لایسنس لرونکی"
+},
+"لایسنس برنامه": {
+"en": "Application license",
+"ps": "د اپلیکیشن لایسنس"
+},
+"نامشخص": {
+"en": "Unknown",
+"ps": "نامعلوم"
+}
+,
+"مشتری «{{0}}» قبلاً با همین هویت ثبت شده بود؛ همان حساب انتخاب شد": {
+"en": "Customer \"{{0}}\" already exists with this identity; the same account was selected",
+"ps": "پیرودونکی «{{0}}» لا دمخه په همدې هویت ثبت و؛ هماغه حساب وټاکل شو"
+}
 }

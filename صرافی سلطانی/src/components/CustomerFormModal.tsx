@@ -5,6 +5,7 @@ import { insertRow, nowSql, todaySql, uid, updateRow } from "../db/util";
 import { customerAccountExists, getCompany, nextCustomerAccount, setOpeningBalance } from "../db/accounting";
 import { DatePicker, Field, Modal, useToast } from "./ui";
 import { customerTypeOptions, isRepCustomerType } from "../lib/customerTypes";
+import { displayName, findReusableTemporaryCustomer, reopenTemporaryCustomer, temporaryIdentityError } from "../db/customerLifecycle";
 import { num } from "../lib/format";
 
 /**
@@ -50,7 +51,7 @@ function fileField(
 }
 
 export function CustomerFormModal({
-  open, onClose, onSaved, branchId, initial, quick = false,
+  open, onClose, onSaved, branchId, initial, quick = false, temporaryDefault = false,
 }: {
   open: boolean;
   onClose: () => void;
@@ -58,6 +59,7 @@ export function CustomerFormModal({
   branchId?: string;
   initial?: any;
   quick?: boolean;
+  temporaryDefault?: boolean;
 }) {
   const { currencies } = useApp();
   const toast = useToast();
@@ -80,20 +82,43 @@ export function CustomerFormModal({
       setF({ ...blankCustomer(), ...initial });
       return;
     }
-    setF(blankCustomer());
+    setF({
+      ...blankCustomer(),
+      is_temporary: temporaryDefault ? "yes" : "no",
+      customer_type: temporaryDefault ? "temporary" : "regular",
+    });
     let alive = true;
     nextCustomerAccount().then((n) => {
       if (alive) setF((x: any) => (String(x.account || "").trim() ? x : { ...x, account: n }));
     }).catch(() => { /* ثبت دستی هم ممکن است */ });
     return () => { alive = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, initial?.uid]);
+  }, [open, initial?.uid, temporaryDefault]);
 
   async function submit() {
     if (busy) return;
     if (!String(f.firstname || "").trim() && !String(f.lastname || "").trim()) {
       toast.push("نام مشتری را وارد کنید", "error");
       return;
+    }
+    const isTemporary = String(f.is_temporary || "") === "yes" || String(f.customer_type || "") === "temporary";
+    if (!isEditing && isTemporary) {
+      const identityError = temporaryIdentityError({
+        firstname: f.firstname, lastname: f.lastname, phone: f.phone, tazkira: f.tazkira,
+        father_name: f.father_name, address: f.address,
+      });
+      if (identityError) { toast.push(identityError, "error"); return; }
+      const existing = await findReusableTemporaryCustomer({
+        firstname: f.firstname, lastname: f.lastname, phone: f.phone, tazkira: f.tazkira,
+        father_name: f.father_name, address: f.address,
+      });
+      if (existing) {
+        const reopened = await reopenTemporaryCustomer(existing);
+        toast.push(`مشتری «${displayName(reopened)}» قبلاً با همین هویت ثبت شده بود؛ همان حساب انتخاب شد`);
+        onSaved?.({ ...reopened, name_full: displayName(reopened) });
+        onClose();
+        return;
+      }
     }
     let account = String(f.account || "").trim();
     if (!account && !isEditing) {
@@ -121,9 +146,11 @@ export function CustomerFormModal({
         tazkira: f.tazkira, father_name: f.father_name, job: f.job || f.position,
         source_of_income: f.source_of_income, monthly_income: f.monthly_income,
         goal_of_account: f.goal_of_account, danger_grade: f.danger_grade,
-        is_temporary: f.is_temporary, statement_access: f.statement_access,
+        is_temporary: isTemporary ? "yes" : "no",
+        customer_type: isTemporary ? "temporary" : (f.customer_type || "regular"),
+        statement_access: f.statement_access,
         username: access ? f.username : null, password: access ? f.password : null,
-        business_name: f.business_name, customer_type: f.customer_type || "regular", tin: f.tin,
+        business_name: f.business_name, tin: f.tin,
         business_license: f.business_license, type_of_activity: f.type_of_activity,
         business_phone: f.business_phone, office_number: f.office_number,
         no_of_shareholders: f.no_of_shareholders, position: f.position,
@@ -208,6 +235,18 @@ export function CustomerFormModal({
           </select>
         </Field>
       </div>
+      <div className="grid grid-3" style={{ marginBottom: 12 }}>
+        <Field label="نمبر تذکره"><input className="input ltr" value={f.tazkira} onChange={(e) => set("tazkira", e.target.value)} /></Field>
+        <Field label="نوعیت دائمی / موقت">
+          <select className="select" value={f.is_temporary === "yes" ? "yes" : "no"} onChange={(e) => {
+            set("is_temporary", e.target.value);
+            set("customer_type", e.target.value === "yes" ? "temporary" : "regular");
+          }}>
+            <option value="no">دائمی</option><option value="yes">متفرقه</option>
+          </select>
+        </Field>
+        <Field label="نام پدر"><input className="input" value={f.father_name} onChange={(e) => set("father_name", e.target.value)} /></Field>
+      </div>
       <Field label="آدرس"><input className="input" value={f.address} onChange={(e) => set("address", e.target.value)} /></Field>
     </>
   );
@@ -230,7 +269,10 @@ export function CustomerFormModal({
         <Field label="نوعیت حساب"><select className="select" value={f.type} onChange={(e) => set("type", e.target.value)}>
           {TYPES.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
         </select></Field>
-        <Field label="نوعیت مشتری"><select className="select" value={f.customer_type} onChange={(e) => set("customer_type", e.target.value)}>
+        <Field label="نوعیت مشتری"><select className="select" value={f.customer_type} onChange={(e) => {
+          set("customer_type", e.target.value);
+          set("is_temporary", e.target.value === "temporary" ? "yes" : "no");
+        }}>
           <option value="regular">عادی</option><option value="temporary">موقت</option><option value="vip">ویژه</option>
         </select></Field>
       </div>
@@ -246,10 +288,16 @@ export function CustomerFormModal({
       <div className="grid grid-4" style={{ marginBottom: 12 }}>
         <Field label="ادرس مشتری"><input className="input" value={f.address} onChange={(e) => set("address", e.target.value)} /></Field>
         <Field label="ادرس نمایندگی"><input className="input" value={f.branch_address} onChange={(e) => set("branch_address", e.target.value)} placeholder="کابل یا دیگر" /></Field>
-        <Field label="نوعیت دائمی / موقت"><select className="select" value={f.is_temporary} onChange={(e) => set("is_temporary", e.target.value)}>
-          <option value="no">دائمی</option><option value="yes">موقت</option>
+        <Field label="نوعیت دائمی / موقت"><select className="select" value={f.is_temporary === "yes" ? "yes" : "no"} onChange={(e) => {
+          set("is_temporary", e.target.value);
+          set("customer_type", e.target.value === "yes" ? "temporary" : "regular");
+        }}>
+          <option value="no">دائمی</option><option value="yes">متفرقه</option>
         </select></Field>
-        <Field label="وضعیت حساب"><select className="select" value={f.status || "active"} onChange={(e) => set("status", e.target.value)}><option value="active">فعال</option><option value="inactive">غیرفعال</option></select></Field>
+        <Field label="وضعیت حساب"><select className="select" value={f.status || "active"} onChange={(e) => set("status", e.target.value)}>
+          <option value="active">فعال</option><option value="inactive">غیرفعال</option>
+          {f.status === "archived" && <option value="archived">آرشیو</option>}
+        </select></Field>
       </div>
 
       <div className="section-title">اطلاعات هویتی (KYC)</div>

@@ -278,7 +278,9 @@ export default function CustomerProfile() {
             </div>
             <div style={{ display: "flex", gap: 6, marginTop: 8, flexWrap: "wrap" }}>
               {customer.type_h_k === "k" && <span className="chip gold">حقوقی</span>}
-              {customer.is_temporary === "yes" && <span className="chip amber">موقت</span>}
+              {customer.status === "archived"
+                ? <span className="chip gray">آرشیو</span>
+                : customer.is_temporary === "yes" ? <span className="chip amber">متفرقه</span> : null}
               {customer.danger_grade && customer.danger_grade !== "low" && <span className="chip red"><ShieldAlert size={11} /> خطر {customer.danger_grade}</span>}
               <span className="chip green">فعال</span>
             </div>

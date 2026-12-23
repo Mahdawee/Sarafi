@@ -2968,3 +2968,39 @@ html[dir] .topbar-history .icon-btn.history-btn:hover:not(:disabled) {
 .customer-inline-add { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
 .customer-inline-add .select-wrap { flex: 1 1 160px; min-width: 0; }
 .customer-inline-add .btn { flex: 0 0 auto; white-space: nowrap; }
+
+/* فهرست مشتریان: تفکیک دائمی/متفرقه/آرشیو و برچسب هویت */
+.customer-scope-tabs { margin: 12px 14px 0; }
+.customer-search-hint {
+  margin: 8px 14px 0; padding: 7px 10px; border-radius: 9px;
+  background: color-mix(in srgb, var(--accent-2) 10%, transparent);
+  color: var(--muted); font-size: 10.5px; line-height: 1.8;
+}
+
+/* صفحهٔ فعال‌سازی لایسنس */
+.license-screen {
+  min-height: 100dvh; display: grid; place-items: center; padding: 22px;
+  background: radial-gradient(circle at 20% 10%, rgba(212, 168, 83, .16), transparent 42%),
+              radial-gradient(circle at 90% 90%, rgba(20, 120, 130, .13), transparent 42%),
+              var(--bg);
+}
+.license-card {
+  width: min(560px, 100%); background: var(--card); border: 1px solid var(--line);
+  border-radius: 22px; padding: 28px 26px 20px; box-shadow: 0 24px 70px rgba(0, 0, 0, .16);
+}
+.license-logo { width: 74px; height: 74px; border-radius: 20px; display: grid; place-items: center; margin: 0 auto 10px; background: var(--line-2); }
+.license-card h1 { text-align: center; margin: 0; font-size: 20px; }
+.license-sub { text-align: center; color: var(--muted); font-size: 11.5px; margin: 7px 0 18px; line-height: 1.9; }
+.license-checking { display: flex; align-items: center; justify-content: center; gap: 9px; padding: 26px 0; color: var(--muted); font-size: 12px; }
+.license-error { background: color-mix(in srgb, #d9534f 12%, transparent); color: #b23b38; border: 1px solid color-mix(in srgb, #d9534f 30%, transparent); border-radius: 10px; padding: 9px 11px; font-size: 11px; margin-bottom: 12px; line-height: 1.8; }
+.license-device { border: 1px solid var(--line); border-radius: 13px; padding: 11px 12px; display: flex; gap: 10px; align-items: center; justify-content: space-between; flex-wrap: wrap; margin-bottom: 12px; }
+.license-device b { display: block; font-size: 11.5px; }
+.license-device small { display: block; color: var(--muted); font-size: 9.5px; margin-top: 3px; }
+.license-code { display: flex; align-items: center; gap: 7px; }
+.license-code span { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; letter-spacing: .5px; direction: ltr; }
+.license-field { display: block; margin-bottom: 12px; }
+.license-field > span { display: flex; align-items: center; gap: 6px; font-size: 11px; font-weight: 700; margin-bottom: 5px; }
+.license-field textarea { width: 100%; min-height: 92px; resize: vertical; border: 1px solid var(--line); border-radius: 10px; padding: 9px 10px; background: var(--input-bg, var(--card)); color: var(--ink); font-size: 10px; direction: ltr; line-height: 1.6; }
+.license-activate { width: 100%; justify-content: center; }
+.license-note { color: var(--muted-2); font-size: 9.5px; line-height: 1.9; margin-top: 10px; }
+.license-foot { border-top: 1px solid var(--line); margin-top: 16px; padding-top: 10px; text-align: center; color: var(--muted-2); font-size: 9.5px; }

@@ -1,6 +1,7 @@
 import React from "react";
 import ReactDOM from "react-dom/client";
 import App from "./App";
+import { LicenseGate } from "./components/LicenseGate";
 import { initI18n } from "./i18n/runtime";
 import { applyPrefs, bindZoomGestures } from "./lib/prefs";
 import "./styles/app.css";
@@ -13,7 +14,9 @@ bindZoomGestures();
 
 ReactDOM.createRoot(document.getElementById("root")!).render(
   <React.StrictMode>
-    <App />
+    <LicenseGate>
+      <App />
+    </LicenseGate>
   </React.StrictMode>
 );
 

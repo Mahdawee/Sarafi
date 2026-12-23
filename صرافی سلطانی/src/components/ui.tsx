@@ -817,7 +817,11 @@ export function CustomerPicker({
                 <span className="select2-acc" dir="ltr">{c.account != null && c.account !== "" ? c.account : "—"}</span>
                 <div style={{ minWidth: 0 }}>
                   <b>{name || "(بی‌نام)"}</b>
-                  <span>{c.type_label || c.type || "مشتری"}</span>
+                  <span>
+                    {c.type_label || c.type || "مشتری"}
+                    {c.phone ? ` · ${c.phone}` : ""}
+                    {c.is_temporary === "yes" ? ` · ${t("متفرقه")}` : ""}
+                  </span>
                 </div>
                 {c.uid === value && <Check className="check" size={12} />}
               </div>

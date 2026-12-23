@@ -26,6 +26,7 @@ import { nowClock, TIMEZONE_IDS, todayIso, todayJalali } from "../lib/jalali";
 import { getLetterhead, resetLetterhead, saveLetterhead } from "../lib/letterhead";
 import { clearPageMemory, clearScrollMemory } from "../lib/pageMemory";
 import { LetterheadBlock } from "../components/Letterhead";
+import { LicenseInfoCard } from "../components/LicenseGate";
 
 type TabId = "general" | "appearance" | "accounting" | "backup" | "system";
 
@@ -704,6 +705,8 @@ function SystemTab() {
           </table>
         </div>
       </div>
+
+      <LicenseInfoCard />
 
       <div className="card">
         <div className="card-head"><h3>حافظهٔ صفحه‌ها</h3></div>

@@ -130,9 +130,11 @@ export async function loadCustomersForPicker(limit = 100000): Promise<any[]> {
   const generation = pickerGeneration;
   const request = (async () => {
     const rows = await all<any>(
-      `SELECT uid, firstname, lastname, phone, whatsapp, account, type, is_safe_equalance, built_in,
+      `SELECT uid, firstname, lastname, phone, whatsapp, account, type, is_temporary, status,
+              is_safe_equalance, built_in,
               TRIM(COALESCE(firstname,'') || ' ' || COALESCE(lastname,'')) AS name_full
        FROM customers
+       WHERE COALESCE(status,'active')<>'archived'
        ORDER BY CASE WHEN account GLOB '[0-9]*' THEN CAST(account AS INTEGER) ELSE 2147483647 END,
                 account COLLATE NOCASE, id
        LIMIT ?`,

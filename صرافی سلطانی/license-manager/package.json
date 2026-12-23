@@ -1,0 +1,13 @@
+{
+  "name": "sarafi-license-manager",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "description": "مدیر لایسنس آفلاین صرافی سلطانی",
+  "scripts": {
+    "start": "node cli.mjs",
+    "issue": "node cli.mjs issue",
+    "verify": "node cli.mjs verify",
+    "list": "node cli.mjs list"
+  }
+}
