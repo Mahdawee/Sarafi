@@ -16,6 +16,7 @@ import { EntryEditModal } from "../components/EntryEdit";
 import { fmt, num } from "../lib/format";
 import { preferredCurrency } from "../lib/prefs";
 import { todaySql } from "../db/util";
+import { searchSql } from "../lib/search";
 import { printPage } from "../lib/print";
 
 function typeLabels(): Record<string, string> {
@@ -57,7 +58,18 @@ export default function Exchange() {
   const { data, loading, error, reload } = useAsync(async () => {
     const where = ["1=1"];
     const p: any[] = [];
-    if (dq) { where.push("(e.description LIKE ? OR e.purchase_account_name LIKE ? OR e.sale_account_name LIKE ? OR e.uid LIKE ?)"); const l = `%${dq}%`; p.push(l, l, l, l); }
+    if (dq) {
+      const clause = searchSql([
+        "e.uid", "e.description", "e.exchange_date", "e.sorting_date_time", "e.exchange_type",
+        "e.purchase_currency", "e.purchase_currency_name", "e.purchase_currency_symbol",
+        "e.purchase_amount", "e.purchase_account", "e.purchase_account_name",
+        "e.sale_currency", "e.sale_currency_name", "e.sale_currency_symbol",
+        "e.sale_amount", "e.sale_account", "e.sale_account_name", "e.rate",
+        "e.rate_field_default", "e.sale_amount_default", "e.profit_loss", "e.profit_status",
+        "e.journal_account", "e.cash_account_name", "e.user_name",
+      ], dq, p);
+      if (clause) where.push(clause);
+    }
     if (type) { where.push("e.exchange_type=?"); p.push(type); }
     if (currency) { where.push("(e.purchase_currency=? OR e.sale_currency=?)"); p.push(currency, currency); }
     if (account) { where.push("(e.purchase_account=? OR e.sale_account=?)"); p.push(account, account); }

@@ -8,6 +8,7 @@ import {
 import { useApp } from "../state/app";
 import { t } from "../i18n/runtime";
 import { customerTypeLabel, customerTypeOptions, isRepCustomerType } from "../lib/customerTypes";
+import { searchSql } from "../lib/search";
 import { useAsync, useTablePageSize } from "../lib/hooks";
 import { usePageMemory } from "../lib/pageMemory";
 import { all, first } from "../db/database";
@@ -95,7 +96,17 @@ export default function CustomerProfile() {
     if (module) { where.push("module_name=?"); p.push(module); }
     if (from) { where.push("statement_date >= ?"); p.push(from); }
     if (to) { where.push("statement_date <= ?"); p.push(to); }
-    if (kw) { where.push("(description LIKE ? OR module_name LIKE ?)"); const l = `%${kw}%`; p.push(l, l); }
+    if (kw) {
+      // مبلغ (جمع/بنام)، تاریخ، شماره حواله/سند و ارز هم بخشی از جستجو هستند؛
+      // قبلاً فقط شرح و نام ماژول گشته می‌شد و جستجوی عدد نتیجه نداشت.
+      const clause = searchSql([
+        "description", "module_name", "debit", "credit", "statement_date", "sorting_date_time",
+        "currency", "currency_name", "currency_symbol", "entry_type", "sender", "receiver",
+        "hawala", "send_amount", "rec_amount", "rate", "province", "module_details", "remarks",
+        "uid", "cross_check_id", "link", "check_status", "user_name", "customer_name",
+      ], kw, p);
+      if (clause) where.push(clause);
+    }
     if (direction === "credit") where.push("CAST(credit AS REAL) > 0");
     if (direction === "debit") where.push("CAST(debit AS REAL) > 0");
     const list = await all<any>(`SELECT * FROM statement WHERE ${where.join(" AND ")} ORDER BY statement_date ASC, sorting_date_time ASC, id ASC`, p);
@@ -300,7 +311,7 @@ export default function CustomerProfile() {
             <div className="toolbar stmt-toolbar">
               <div className="stmt-filter" style={{ minWidth: 180 }}>
                 <label>کلیدواژه</label>
-                <SearchInput value={kw} onChange={setKw} placeholder="شرح یا ماژول…" />
+                <SearchInput value={kw} onChange={setKw} placeholder="شرح، ماژول، مبلغ یا شماره…" />
               </div>
               <div className="stmt-filter">
                 <label>واحد پول</label>

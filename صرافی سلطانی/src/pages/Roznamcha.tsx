@@ -11,6 +11,7 @@ import { all } from "../db/database";
 import { isRecHawalaCash, isRecHawalaPassedToCustomer, receivedCashHawalas } from "../db/queries";
 import { Confirm, DatePicker, DateText, Empty, ErrorBox, Loading, PageHead, Pagination, SearchInput, useToast } from "../components/ui";
 import { fmt, num } from "../lib/format";
+import { matchesSearch } from "../lib/search";
 import { todaySql } from "../db/util";
 import { printPage } from "../lib/print";
 import { deleteByUid } from "../db/accounting";
@@ -491,17 +492,18 @@ export default function Roznamcha() {
   // فیلترهای مشترک هر سه بخش روزنامچه: جستجو + ماژول + ارز.
   // در «دخل و کیش» ارز از نوار ارزها انتخاب می‌شود و در دو بخش دیگر از همین select.
   const cashFiltered = useMemo(() => {
-    const needle = dq.trim().toLowerCase();
+    const hasSearch = !!dq.trim();
     const match = (r: CashRow) => {
       if (module && r.kind !== module) return false;
-      if (!needle) return true;
+      if (!hasSearch) return true;
       const c = cmap.get(String(r.ccy));
-      return [
+      return matchesSearch([
         r.description, r.module, r.user, r.date, r.time, c?.name, c?.symbol,
         fmt(r.inAmount), fmt(r.outAmount), r.inAmount, r.outAmount,
-      ].join(" ").toLowerCase().includes(needle);
+        ...(r.raw ? Object.values(r.raw) : []),
+      ], dq);
     };
-    if (!needle && !module) return cashRows;
+    if (!hasSearch && !module) return cashRows;
     const matched = cashRows.filter(match);
     if (!matched.length) return [];
     // قید کمیشن باید همراه حوالهٔ والدش بماند و اگر خودش پیدا شد، والدش هم نمایش داده شود.
@@ -517,16 +519,16 @@ export default function Roznamcha() {
   const cashOut = cashCurrencyFiltered.filter((r) => r.outAmount > 0);
 
   const periodEntries = useMemo(() => {
-    const needle = dq.trim().toLowerCase();
     return entries.filter((e) => {
       if (module && e.kind !== module) return false;
       if (onlyCcy && e.debitCcy !== onlyCcy && e.creditCcy !== onlyCcy) return false;
-      if (!needle) return true;
-      return [
+      return matchesSearch([
         e.description, e.debitAccount, e.creditAccount, e.module, e.user, e.date,
         e.debitCcy, e.creditCcy, e.cash ? "نقد" : "",
         csym(e.debitCcy), csym(e.creditCcy), fmt(e.debitAmount), fmt(e.creditAmount),
-      ].join(" ").toLowerCase().includes(needle);
+        e.debitAmount, e.creditAmount,
+        ...(e.raw ? Object.values(e.raw) : []),
+      ], dq);
     });
   }, [entries, module, onlyCcy, dq, cmap]);
 

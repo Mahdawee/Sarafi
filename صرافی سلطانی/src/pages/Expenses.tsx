@@ -17,6 +17,7 @@ import { ColumnHider, ColumnMenu, ExportTools, SortTh, useColumnVisibility, useS
 import { fmt } from "../lib/format";
 import { preferredCurrency } from "../lib/prefs";
 import { todaySql } from "../db/util";
+import { searchSql } from "../lib/search";
 import { getSession } from "../state/session";
 
 export default function Expenses() {
@@ -49,7 +50,15 @@ export default function Expenses() {
 
   const { data, loading, error, reload } = useAsync(async () => {
     const where = ["1=1"]; const p: any[] = [];
-    if (dq) { where.push("(e.expense_title LIKE ? OR e.expense_category_name LIKE ? OR e.description LIKE ?)"); const l = `%${dq}%`; p.push(l, l, l); }
+    if (dq) {
+      const clause = searchSql([
+        "e.uid", "e.expense_title", "e.expense_category", "e.expense_category_name",
+        "e.expense_date", "e.sorting_date_time", "e.expense_amount_1", "e.expense_amount_2",
+        "e.expense_currency_1", "e.expense_currency_2", "e.expense_currency_name_1",
+        "e.expense_currency_name_2", "e.description", "e.paid", "e.user_name",
+      ], dq, p);
+      if (clause) where.push(clause);
+    }
     if (from) { where.push("e.expense_date >= ?"); p.push(from); }
     if (to) { where.push("e.expense_date <= ?"); p.push(to); }
     if (currency) { where.push("(e.expense_currency_1=? OR e.expense_currency_2=?)"); p.push(currency, currency); }

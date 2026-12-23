@@ -1,6 +1,7 @@
 import { all, first, scalar } from "./database";
 import { currencies, getCompany, toUsd, type Currency } from "./accounting";
 import { cashEffectsFromRows, summarizeCash } from "../lib/cash";
+import { searchSql } from "../lib/search";
 import { toNum } from "./util";
 import { addDays, monthRange } from "../lib/jalali";
 import { todaySql } from "./util";
@@ -212,9 +213,14 @@ export async function journalList(opts: {
   const where: string[] = ["1=1"];
   const params: any[] = [];
   if (opts.q) {
-    where.push(`(j.account_name LIKE ? OR j.description LIKE ? OR j.uid LIKE ? OR j.voucher_id LIKE ?)`);
-    const like = `%${opts.q}%`;
-    params.push(like, like, like, like);
+    const clause = searchSql([
+      "j.account", "j.account_name", "j.description", "j.uid", "j.voucher_id",
+      "j.journal_date", "j.sorting_date_time", "j.transaction_type", "j.journal_type",
+      "j.paid_currency", "j.paid_currency_name", "j.paid_currency_symbol", "j.paid_amount",
+      "j.recieved_currency", "j.recieved_currency_name", "j.recieved_currency_symbol",
+      "j.recieved_amount", "j.rate", "j.user_name", "j.mashkok", "j.comm",
+    ], opts.q, params);
+    if (clause) where.push(clause);
   }
   if (opts.type === "debit" || opts.type === "credit") { where.push(`j.transaction_type=?`); params.push(opts.type); }
   if (opts.currency) { where.push(`(j.paid_currency=? OR j.recieved_currency=?)`); params.push(opts.currency, opts.currency); }
@@ -253,8 +259,27 @@ export async function hawalaList(kind: "sent" | "rec", opts: {
       : ["COALESCE(h.status,'') <> 'cancelled'"];
   const params: any[] = [];
   if (opts.q) {
-    where.push(`(h.sender_name LIKE ? OR h.reciever_name LIKE ? OR CAST(h.${numCol} AS TEXT) LIKE ? OR h.uid LIKE ?)`);
-    const l = `%${opts.q}%`; params.push(l, l, l, l);
+    const common = [
+      "h.uid", "h.from_account", "h.from_account_name", "h.to_account", "h.to_account_name",
+      "h.sender_name", "h.reciever_name", "h.description", "h.province", "h.mobile", "h.nic",
+      "h.send_currency", "h.send_currency_name", "h.send_currency_symbol", "h.send_amount",
+      "h.rate", "h.status", "h.status_details", "h.user_name", "h.sender_info_name", "h.sender_info_mobile",
+      "h.reciever_info_name", "h.reciever_info_mobile",
+    ];
+    const sentOnly = [
+      "h.hawala_num", "h.hawala_date", "h.sorting_date_time", "h.commission", "h.credit_commission", "h.credit_commission_currency",
+      "h.debit_commission", "h.debit_commission_currency",
+      "h.recieved_currency", "h.recieved_currency_name", "h.recieved_currency_symbol", "h.recieved_amount",
+    ];
+    const recOnly = [
+      "h.rec_hawala_num", "h.hawala_num_manual", "h.rec_hawala_date", "h.sorting_date_time", "h.status_date", "h.rec_amount",
+      "h.rec_currency", "h.rec_currency_name", "h.rec_currency_symbol",
+      "h.com", "h.commission", "h.credit_commission", "h.credit_commission_currency",
+      "h.debit_commission", "h.debit_commission_currency",
+      "h.pass_commission", "h.pass_commission_currency", "h.transfer_details",
+    ];
+    const clause = searchSql([...common, ...(kind === "sent" ? sentOnly : recOnly)], opts.q, params);
+    if (clause) where.push(clause);
   }
   if (opts.status) { where.push(`h.status=?`); params.push(opts.status); }
   if (opts.currency) {
@@ -286,9 +311,14 @@ export async function customerList(opts: { q?: string; type?: string; temp?: boo
   const where: string[] = ["1=1"];
   const params: any[] = [];
   if (opts.q) {
-    const like = `%${opts.q}%`;
-    where.push(`(c.firstname LIKE ? OR c.lastname LIKE ? OR (COALESCE(c.firstname,'') || ' ' || COALESCE(c.lastname,'')) LIKE ? OR c.phone LIKE ? OR c.whatsapp LIKE ? OR c.email LIKE ? OR CAST(c.account AS TEXT) LIKE ? OR c.uid LIKE ? OR c.business_name LIKE ? OR c.tazkira LIKE ?)`);
-    params.push(like, like, like, like, like, like, like, like, like, like);
+    const clause = searchSql([
+      "c.firstname", "c.lastname", "c.phone", "c.whatsapp", "c.email", "c.account",
+      "c.uid", "c.business_name", "c.tazkira", "c.address", "c.branch_address",
+      "c.type", "c.type_h_k", "c.customer_type", "c.father_name", "c.tin",
+      "c.business_phone", "c.office_number", "c.position", "c.username", "c.status",
+      "TRIM(COALESCE(c.firstname,'') || ' ' || COALESCE(c.lastname,''))",
+    ], opts.q, params);
+    if (clause) where.push(clause);
   }
   if (opts.type === "temporary") where.push(`c.is_temporary='yes'`);
   else if (opts.type === "customer") { where.push(`COALESCE(c.type,'') IN ('customer','general','hakiki','hokmy','')`); }

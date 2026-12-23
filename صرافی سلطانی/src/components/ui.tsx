@@ -10,6 +10,7 @@ import {
 } from "../lib/jalali";
 import { t } from "../i18n/runtime";
 import { faDigits, persianDigitsEnabled } from "../lib/format";
+import { matchesSearch } from "../lib/search";
 
 /* ------------------------------------------------------------------ */
 /* Toast                                                               */
@@ -479,7 +480,7 @@ export function SearchSelect({
     // وقتی متن جستجو همان برچسب انتخاب فعلی است، یعنی کاربر فقط فوکوس کرده؛
     // همهٔ گزینه‌ها نمایش داده می‌شوند تا برای تغییر انتخاب لازم نباشد اول متن را پاک کند.
     if (!needle || (selected && q.trim() === selected.label.trim())) return all;
-    return all.filter((o) => o.label.toLowerCase().includes(needle) || String(o.sub || "").toLowerCase().includes(needle));
+    return all.filter((o) => matchesSearch([o.label, o.sub], q));
   }, [all, q, selected]);
 
   useEffect(() => { setActive((i) => Math.max(0, Math.min(i, filtered.length - 1))); }, [filtered.length]);
@@ -641,14 +642,11 @@ export function CustomerPicker({
   const atSelectedLabel = !!selected && q.trim() === selectedLabel.trim();
   const filtered = useMemo(() => ordered.filter((c) => {
     if (!needle || atSelectedLabel) return true;
-    const label = (c.name_full || `${c.firstname ?? ""} ${c.lastname ?? ""}`).toLowerCase();
-    return label.includes(needle)
-      || String(c.account ?? "").toLowerCase().includes(needle)
-      || String(c.phone ?? "").includes(needle)
-      || String(c.whatsapp ?? "").includes(needle)
-      || String(c.uid ?? "").toLowerCase().includes(needle)
-      || String(c.type_label ?? "").toLowerCase().includes(needle);
-  }), [ordered, needle, atSelectedLabel]);
+    return matchesSearch([
+      c.name_full, c.firstname, c.lastname, c.account, c.phone,
+      c.whatsapp, c.uid, c.type_label,
+    ], deferredQ);
+  }), [ordered, needle, atSelectedLabel, deferredQ]);
 
   // برای سرعت، ابتدا ۶۰ نتیجه نشان می‌دهیم؛ ولی با دکمهٔ «نمایش همه» کاربر
   // می‌تواند تمام مشتریان را ببیند. دیگر پیام «جستجو را دقیق‌تر کنید» بدون

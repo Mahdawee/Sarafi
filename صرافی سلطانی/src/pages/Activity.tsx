@@ -4,6 +4,7 @@ import { useApp } from "../state/app";
 import { useAsync, useDebounced, useTablePageSize } from "../lib/hooks";
 import { usePageMemory } from "../lib/pageMemory";
 import { all, scalar } from "../db/database";
+import { searchSql } from "../lib/search";
 import { DatePicker, DateText, Empty, Loading, PageHead, Pagination, SearchInput, SearchSelect } from "../components/ui";
 import { ColumnHider, ColumnMenu, ExportTools, SortTh, useColumnVisibility, useSortable } from "../components/DataTools";
 
@@ -21,7 +22,10 @@ export default function Activity() {
   const cols = useColumnVisibility("activity");
   const { data, loading } = useAsync(async () => {
     const where = ["1=1"]; const p: any[] = [];
-    if (dq) { where.push("(details LIKE ? OR user_name LIKE ? OR activity LIKE ?)"); const l = `%${dq}%`; p.push(l, l, l); }
+    if (dq) {
+      const clause = searchSql(["activity", "module", "details", "user_name", "activity_time"], dq, p);
+      if (clause) where.push(clause);
+    }
     if (module) { where.push("module=?"); p.push(module); }
     if (from) { where.push("date(activity_time) >= ?"); p.push(from); }
     if (to) { where.push("date(activity_time) <= ?"); p.push(to); }

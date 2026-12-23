@@ -4407,6 +4407,10 @@
 "en": "Description or module…",
 "ps": "تشریح یا ماډل…"
 },
+"شرح، ماژول، مبلغ یا شماره…": {
+"en": "Description, module, amount or number…",
+"ps": "تشریح، ماډل، اندازه یا شمېره…"
+},
 "معلومات": {
 "en": "Info",
 "ps": "معلومات"

@@ -6,6 +6,7 @@ import { useAsync, useDebounced } from "../lib/hooks";
 import { usePageMemory } from "../lib/pageMemory";
 import { all, run } from "../db/database";
 import { insertRow, nowSql, uid, updateRow } from "../db/util";
+import { matchesSearch } from "../lib/search";
 import { Confirm, CustomerPicker, DateText, Empty, Field, Loading, Modal, PageHead, SearchInput, useToast } from "../components/ui";
 import { ColumnHider, ColumnMenu, ExportTools, SortTh, useColumnVisibility, useSortable } from "../components/DataTools";
 
@@ -105,8 +106,7 @@ export default function Directory() {
   const rows = useMemo(() => {
     const list = data || [];
     if (!dq.trim()) return list;
-    const needle = dq.trim().toLowerCase();
-    return list.filter((r: any) => Object.values(r).some((v) => String(v ?? "").toLowerCase().includes(needle)));
+    return list.filter((r: any) => matchesSearch(Object.values(r), dq));
   }, [data, dq]);
   const sorted = useSortable<any>(rows);
   const customerNames = useMemo(() => new Map(customers.map((c: any) => [

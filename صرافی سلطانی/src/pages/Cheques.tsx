@@ -15,6 +15,7 @@ import { ColumnHider, ColumnMenu, ExportTools, SortTh, useColumnVisibility, useS
 import { fmt, num } from "../lib/format";
 import { preferredCurrency } from "../lib/prefs";
 import { todaySql } from "../db/util";
+import { searchSql } from "../lib/search";
 
 export default function Cheques() {
   const { currencies, revision, refresh } = useApp();
@@ -47,7 +48,14 @@ export default function Cheques() {
   const { data, loading, error, reload } = useAsync(async () => {
     const where = ["1=1"];
     const p: any[] = [];
-    if (dq) { where.push("(ch.cheque_num LIKE ? OR ch.account_name LIKE ? OR ch.description LIKE ?)"); const l = `%${dq}%`; p.push(l, l, l); }
+    if (dq) {
+      const clause = searchSql([
+        "ch.uid", "ch.cheque_num", "ch.cheque_date", "ch.sorting_date_time", "ch.cheque_amount",
+        "ch.cheque_currency", "ch.currency_symbol", "ch.currency_name", "ch.cheque_account",
+        "ch.account_name", "ch.description", "ch.status", "ch.user_name",
+      ], dq, p);
+      if (clause) where.push(clause);
+    }
     if (status) { where.push("ch.status=?"); p.push(status); }
     if (from) { where.push("ch.cheque_date >= ?"); p.push(from); }
     if (to) { where.push("ch.cheque_date <= ?"); p.push(to); }

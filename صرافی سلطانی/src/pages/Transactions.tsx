@@ -16,6 +16,7 @@ import { EntryEditModal } from "../components/EntryEdit";
 import { fmt, num } from "../lib/format";
 import { preferredCurrency } from "../lib/prefs";
 import { todaySql } from "../db/util";
+import { searchSql } from "../lib/search";
 import { printPage } from "../lib/print";
 
 export default function Transactions() {
@@ -49,7 +50,22 @@ export default function Transactions() {
   const { data, loading, error, reload } = useAsync(async () => {
     const where = ["1=1"];
     const p: any[] = [];
-    if (dq) { where.push("(t.transaction_from_account_name LIKE ? OR t.transaction_to_account_name LIKE ? OR t.description LIKE ? OR t.transaction_num LIKE ?)"); const l = `%${dq}%`; p.push(l, l, l, l); }
+    if (dq) {
+      const clause = searchSql([
+        "t.uid", "t.transaction_num", "t.transaction_date", "t.sorting_date_time",
+        "t.transaction_type", "t.description", "t.status",
+        "t.transaction_from_account", "t.transaction_from_account_name",
+        "t.transaction_to_account", "t.transaction_to_account_name",
+        "t.transaction_debit_account", "t.transaction_debit_account_name",
+        "t.transaction_credit_account", "t.transaction_credit_account_name",
+        "t.transaction_currency", "t.transaction_currency_name", "t.transaction_currency_symbol",
+        "t.transaction_debit_currency", "t.transaction_debit_currency_name", "t.transaction_debit_currency_symbol",
+        "t.transaction_debit_amount", "t.transaction_credit_currency", "t.transaction_credit_currency_name",
+        "t.transaction_credit_currency_symbol", "t.transaction_credit_amount", "t.transaction_amount",
+        "t.transaction_from_commission", "t.transaction_to_commission", "t.user_name",
+      ], dq, p);
+      if (clause) where.push(clause);
+    }
     if (status) { where.push("t.status=?"); p.push(status); }
     if (from) { where.push("t.transaction_date >= ?"); p.push(from); }
     if (to) { where.push("t.transaction_date <= ?"); p.push(to); }
