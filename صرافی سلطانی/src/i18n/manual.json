@@ -131,6 +131,10 @@
 "en": "Send currency",
 "ps": "لېږلو کرنسی"
 },
+"ارز ارسال را انتخاب کنید": {
+"en": "Choose the send currency",
+"ps": "د لېږلو کرنسی وټاکئ"
+},
 "ارز اضافه شد": {
 "en": "Currency added",
 "ps": "کرنسی اضافه شو"
@@ -5827,5 +5831,65 @@
 "۲۰ — بازسازی قیدهای استیتمنت حواله‌ها، انتقالات، تبادله و چک…": {
 "en": "20 — Repairing hawala, transaction, exchange and cheque statement entries…",
 "ps": "۲۰ — د حوالو، انتقالاتو، تبادلې او چک د بیان قیدونو بیا رغونه…"
+},
+" (بنام)": {
+"en": " (Debit)",
+"ps": " (بنام)"
+},
+" (جمع)": {
+"en": " (Credit)",
+"ps": " (جمع)"
+},
+"انتقال ویرایش شد": {
+"en": "Transfer updated",
+"ps": "انتقال تازه شو"
+},
+"بیلانس مشتری": {
+"en": "Customer balance",
+"ps": "د مشتری بیلانس"
+},
+"تبادله ویرایش شد": {
+"en": "Exchange updated",
+"ps": "تبادله تازه شو"
+},
+"جزئیات / تفصیل": {
+"en": "Details / description",
+"ps": "تفصیلات / شرح"
+},
+"موجودی حساب بنام — خرید": {
+"en": "Debit account balance — purchase",
+"ps": "د بنام حساب بیلانس — پیرود"
+},
+"موجودی حساب بنام — فروش": {
+"en": "Debit account balance — sale",
+"ps": "د بنام حساب بیلانس — پلور"
+},
+"موجودی حساب جمع — خرید": {
+"en": "Credit account balance — purchase",
+"ps": "د جمع حساب بیلانس — پیرود"
+},
+"موجودی حساب جمع — فروش": {
+"en": "Credit account balance — sale",
+"ps": "د جمع حساب بیلانس — پلور"
+},
+"موجودی حساب مبدأ": {
+"en": "Source account balance",
+"ps": "د سرچینې حساب بیلانس"
+},
+"موجودی حساب مقصد": {
+"en": "Destination account balance",
+"ps": "د مقصد حساب بیلانس"
+},
+"موجودی خرید از حساب": {
+"en": "Purchase account balance",
+"ps": "د پیرود حساب بیلانس"
+},
+"موجودی فروش به حساب": {
+"en": "Sale account balance",
+"ps": "د پلور حساب بیلانس"
+},
+"ویرایش این معامله": {
+"en": "Edit this transaction",
+"ps": "دا معامله سمول"
 }
 }

@@ -70,6 +70,36 @@ describe("رفع باگ‌های محاسباتی", () => {
     expect(rows.length).toBe(2);
   });
 
+  it("متن تفصیل/جزئیات فقط یادداشت است و در مبلغ یا تعداد قیدها اثر ندارد", async () => {
+    // سناریوی گزارش‌شده: حوالهٔ ۳٬۷۷۳ دالری با یادداشت «درک ۱۴۰۰۰ درهم».
+    // عدد داخل تفصیل نباید به مبلغ حواله یا قیدهای استیتمنت راه پیدا کند.
+    await createSentHawala([{
+      date, hawalaType: "sent_hawala_cash", hawalaIsRate: "simple",
+      hawalaNum: "910900", sender: "یادداشت", receiver: "آزمون",
+      sendCurrency: usd, sendAmount: 3773,
+      description: "درک 14000 درهم",
+    }]);
+    const h = await first<any>(`SELECT uid FROM sent_hawala WHERE hawala_num='910900'`);
+    const rows = await all<any>(`SELECT debit, credit, description FROM statement WHERE module_uid=?`, [h.uid]);
+    const totalDebit = rows.reduce((sum, row) => sum + Number(row.debit || 0), 0);
+    expect(totalDebit).toBe(3773);
+    expect(rows.some((row) => Number(row.debit) === 14000 || Number(row.credit) === 14000)).toBe(false);
+    expect(rows.every((row) => String(row.description).includes("درک 14000 درهم"))).toBe(true);
+
+    const account = accounts[2].uid;
+    await createJournal([{
+      date, account, transType: "credit", journalType: "simple",
+      currency: usd, amount: 123.45, description: "درک 999999 درهم",
+    }]);
+    const journal = await first<any>(`SELECT uid FROM journal WHERE account=? ORDER BY id DESC LIMIT 1`, [account]);
+    const jrows = await all<any>(`SELECT debit, credit, customer FROM statement WHERE module_uid=?`, [journal.uid]);
+    const accountRow = jrows.find((row) => row.customer === account)!;
+    expect(accountRow).toBeTruthy();
+    expect(Number(accountRow.credit)).toBe(123.45);
+    expect(Number(accountRow.debit)).toBe(0);
+    expect(jrows.every((row) => Number(row.debit) !== 999999 && Number(row.credit) !== 999999)).toBe(true);
+  });
+
   it("اجرای گروهی حواله‌های دریافتی اتمیک است و نقد/به‌حساب را درست ثبت می‌کند", async () => {
     await createReceivedHawala([
       { date: "2024-03-01", recHawalaType: "rec_hawala_with_account", hawalaIsRate: "simple", fromAccount: accounts[0].uid, toAccount: accounts[1].uid, hawalaNum: "940001", sender: "الف", receiver: "ب", sendCurrency: usd, sendAmount: 100, status: "pending" },

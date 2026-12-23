@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { getPrefs, savePrefs } from "./prefs";
+import { balancesByCurrency, type CurrencyBalance } from "../db/queries";
 
 export function useAsync<T>(fn: () => Promise<T>, deps: any[] = [], opts: { enabled?: boolean } = {}) {
   const [data, setData] = useState<T | null>(null);
@@ -22,6 +23,15 @@ export function useAsync<T>(fn: () => Promise<T>, deps: any[] = [], opts: { enab
 
   const reload = useCallback(() => setNonce((n) => n + 1), []);
   return { data, loading, error, reload, setData };
+}
+
+/** بیلانس یک حساب را به تفکیک ارز می‌گیرد؛ برای نمایش زندهٔ موجودی در فرم‌ها. */
+export function useCustomerBalances(customer?: string | null, revision?: number) {
+  return useAsync<CurrencyBalance[]>(
+    () => customer ? balancesByCurrency({ customer }) : Promise.resolve([]),
+    [customer, revision],
+    { enabled: !!customer }
+  );
 }
 
 export function useDebounced<T>(value: T, ms = 250): T {

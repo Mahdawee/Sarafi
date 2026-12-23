@@ -12,7 +12,7 @@ import {
   DatePicker,
 } from "../components/ui";
 import { ColumnHider, ColumnMenu, ExportTools, SortTh, useColumnVisibility, useSortable } from "../components/DataTools";
-import { EntryEditModal } from "../components/EntryEdit";
+import { CustomerBalanceLine } from "../components/BalanceHint";
 import { fmt, num } from "../lib/format";
 import { preferredCurrency } from "../lib/prefs";
 import { todaySql } from "../db/util";
@@ -190,6 +190,8 @@ export default function Exchange() {
 
       <ExchangeModal open={open} onClose={() => setOpen(false)} currencies={currencies} customers={customers}
         company={company} onSaved={() => { reload(); refresh(); }} />
+      <ExchangeModal open={!!editing} initial={editing} onClose={() => setEditing(null)} currencies={currencies} customers={customers}
+        company={company} onSaved={() => { reload(); refresh(); }} />
 
       <Modal open={!!selected} onClose={() => setSelected(null)} title="جزئیات تبادله"
         footer={<><button className="btn btn-danger" onClick={() => { setDeleting(selected); setSelected(null); }}><Trash2 size={14} /> حذف</button><button className="btn" onClick={() => setSelected(null)}>بستن</button></>}>
@@ -208,17 +210,16 @@ export default function Exchange() {
         )}
       </Modal>
 
-      <EntryEditModal open={!!editing} kind="exchange" row={editing} currencies={currencies} customers={customers}
-        onClose={() => setEditing(null)} onSaved={() => { reload(); refresh(); }} />
       <Confirm open={!!deleting} onClose={() => setDeleting(null)} onConfirm={remove}
         text="این تبادله و قیدهای حساب مرتبط با آن حذف شوند؟" />
     </>
   );
 }
 
-function ExchangeModal({ open, onClose, currencies, customers, company, onSaved }: {
-  open: boolean; onClose: () => void; currencies: any[]; customers: any[]; company: any; onSaved: () => void;
+export function ExchangeModal({ open, onClose, currencies, customers, company, onSaved, initial }: {
+  open: boolean; onClose: () => void; currencies: any[]; customers: any[]; company: any; onSaved: () => void; initial?: any;
 }) {
+  const isEdit = !!initial;
   const customerNames = useMemo(() => new Map((customers || []).map((c: any) => [c.uid, c.name_full])), [customers]);
   const TYPE_LABEL = typeLabels();
   const toast = useToast();
@@ -237,12 +238,44 @@ function ExchangeModal({ open, onClose, currencies, customers, company, onSaved 
 
   useEffect(() => {
     if (!open) return;
+    if (initial) {
+      const lost = Number(initial.profit_loss || 0);
+      setF({
+        date: initial.exchange_date || todaySql(),
+        exchangeType: initial.exchange_type || "account_exchange",
+        salePurchase: initial.sale_purchase_ex || "purchase",
+        purchaseAccount: initial.purchase_account || company.uid,
+        saleAccount: initial.sale_account || company.uid,
+        purchaseCurrency: initial.purchase_currency || preferredCurrency(currencies),
+        saleCurrency: initial.sale_currency || currencies.find((c) => c.is_afghani)?.uid || currencies[1]?.uid || "",
+        purchaseAmount: initial.purchase_amount ?? "",
+        saleAmount: initial.sale_amount ?? "",
+        rate: initial.rate ?? "",
+        description: initial.description || "",
+        formula: initial.exchange_calculation_type === "divide" ? "divide" : "multiply",
+        profitLoss: initial.profit_status === "loss" && lost ? -lost : lost || "",
+      });
+      const customerInfo = {
+        name: initial.customer_info_name || "",
+        father: initial.customer_info_father_name || "",
+        phone: initial.customer_info_mobile || "",
+        address: initial.customer_info_address || "",
+        tazkira: initial.customer_info_tazkira || "",
+        source: initial.source_of_income || "",
+        goal: initial.goal_of_exchange || "",
+      };
+      setInfo(customerInfo);
+      setShowCustomerInfo(Object.values(customerInfo).some(Boolean));
+      setFileName(initial.exchange_doc || "");
+      return;
+    }
     setF((x: any) => ({
       ...x, date: todaySql(), purchaseAmount: "", saleAmount: "", rate: "", description: "", profitLoss: "",
       purchaseAccount: company.uid, saleAccount: company.uid,
     }));
+    setInfo({ name: "", father: "", phone: "", address: "", tazkira: "", source: "", goal: "" });
     setShowCustomerInfo(false); setFileName("");
-  }, [open, company.uid]);
+  }, [open, company.uid, initial]);
 
   const computed = useMemo(() => {
     const r = num(f.rate);
@@ -280,25 +313,29 @@ function ExchangeModal({ open, onClose, currencies, customers, company, onSaved 
         description: f.description,
         profitLoss: num(f.profitLoss) || 0,
         profitStatus: num(f.profitLoss) > 0 ? "profit" : num(f.profitLoss) < 0 ? "loss" : "neutral",
-        customerInfo: info.name ? info : undefined,
+        customerInfo: Object.values(info).some(Boolean) ? info : undefined,
+        doc: fileName || undefined,
       }]);
-      toast.push(`${n} تبادله ثبت شد`);
+      if (isEdit) await deleteByUid("Exchange", initial.uid);
+      toast.push(isEdit ? "تبادله ویرایش شد" : `${n} تبادله ثبت شد`);
       onSaved(); onClose();
     } catch (e: any) { toast.push(String(e?.message || e), "error"); } finally { setBusy(false); }
   }
 
   return (
-    <Modal open={open} onClose={onClose} size="lg" title="ورودی تبادل"
+    <Modal open={open} onClose={onClose} size="lg" title={isEdit ? "ویرایش تبادله" : "ورودی تبادل"}
       footer={
         <div style={{ display: "flex", gap: 8, justifyContent: "flex-start" }}>
           <button className="btn btn-danger" onClick={onClose}>لغو</button>
-          <button className="btn btn-gold" disabled={busy} onClick={submit}>{busy ? <span className="spinner light" /> : "ثبت"}</button>
+          <button className="btn btn-gold" disabled={busy} onClick={submit}>{busy ? <span className="spinner light" /> : isEdit ? "ذخیره تغییرات" : "ثبت"}</button>
         </div>
       }>
       <div className="entry-modal">
         <div className="entry-grid entry-grid-2" style={{ marginBottom: 10, borderBottom: "1px solid lightgray", paddingBottom: 6 }}>
-          <div className="entry-balance-line" style={{ justifyContent: "flex-start" }}><span>خرید ازحساب</span><b>0.00</b></div>
-          <div className="entry-balance-line" style={{ justifyContent: "flex-start" }}><span>فروش بحساب</span><b>0.00</b></div>
+          <CustomerBalanceLine label="موجودی حساب جمع — خرید" customer={f.purchaseAccount} currency={f.purchaseCurrency} mode="credit" />
+          <CustomerBalanceLine label="موجودی حساب بنام — خرید" customer={f.purchaseAccount} currency={f.saleCurrency} mode="debit" />
+          <CustomerBalanceLine label="موجودی حساب جمع — فروش" customer={f.saleAccount} currency={f.purchaseCurrency} mode="credit" />
+          <CustomerBalanceLine label="موجودی حساب بنام — فروش" customer={f.saleAccount} currency={f.saleCurrency} mode="debit" />
         </div>
 
         {showCustomerInfo && (

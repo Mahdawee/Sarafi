@@ -14,6 +14,7 @@ import {
 } from "../components/ui";
 import { ColumnHider, ColumnMenu, SortTh, useColumnVisibility, useSortable } from "../components/DataTools";
 import { HawalaEditModal } from "../components/HawalaEdit";
+import { CustomerBalanceLine } from "../components/BalanceHint";
 import { fmt, num } from "../lib/format";
 import { preferredCurrency } from "../lib/prefs";
 import { hawalaRepCustomers } from "../lib/hawala";
@@ -275,7 +276,7 @@ export default function SentHawala() {
   );
 }
 
-function SentModal({ open, onClose, currencies, customers, company, onSaved }: {
+export function SentModal({ open, onClose, currencies, customers, company, onSaved }: {
   open: boolean; onClose: () => void; currencies: any[]; customers: any[]; company: any; onSaved: () => void;
 }) {
   const customerNames = useMemo(() => new Map((customers || []).map((c: any) => [c.uid, c.name_full])), [customers]);
@@ -492,6 +493,10 @@ function SentModal({ open, onClose, currencies, customers, company, onSaved }: {
               : <CustomerPicker customers={customers} value={f.fromAccount} onChange={(v) => set("fromAccount", v)} allowEmpty={false} />}
           </Field>
           <Field label="به کجا"><CustomerPicker customers={toReps} value={f.toAccount} allowEmpty={false} onChange={(v) => { resetting.current = false; set("toAccount", v); }} /></Field>
+        </div>
+        <div className="entry-grid entry-grid-2" style={{ marginTop: 8 }}>
+          <CustomerBalanceLine label="موجودی حساب مبدأ" customer={f.hawalaType === "sent_hawala_cash" ? company.uid : f.fromAccount} currency={f.sendCurrency} mode="pair" />
+          <CustomerBalanceLine label="موجودی حساب مقصد" customer={f.toAccount} currency={isExchange ? f.recCurrency : f.sendCurrency} mode="pair" />
         </div>
 
         <div className="entry-grid" style={{ marginTop: 10, alignItems: "end" }}>

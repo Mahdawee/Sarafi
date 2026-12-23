@@ -12,7 +12,7 @@ import {
   DatePicker,
 } from "../components/ui";
 import { ColumnHider, ColumnMenu, ExportTools, SortTh, useColumnVisibility, useSortable } from "../components/DataTools";
-import { EntryEditModal } from "../components/EntryEdit";
+import { CustomerBalanceLine } from "../components/BalanceHint";
 import { fmt, num } from "../lib/format";
 import { preferredCurrency } from "../lib/prefs";
 import { todaySql } from "../db/util";
@@ -204,8 +204,8 @@ export default function Transactions() {
 
       <TxModal open={open} onClose={() => setOpen(false)} currencies={currencies} customers={customers}
         onSaved={() => { reload(); refresh(); }} />
-      <EntryEditModal open={!!editing} kind="transaction" row={editing} currencies={currencies} customers={customers}
-        onClose={() => setEditing(null)} onSaved={() => { reload(); refresh(); }} />
+      <TxModal open={!!editing} initial={editing} onClose={() => setEditing(null)} currencies={currencies} customers={customers}
+        onSaved={() => { reload(); refresh(); }} />
       <Confirm open={!!deleting} onClose={() => setDeleting(null)} onConfirm={remove}
         text="این انتقال و قیدهای حساب مرتبط حذف شوند؟" />
       <Confirm open={approveOpen} onClose={() => setApproveOpen(false)} onConfirm={approvePending}
@@ -218,9 +218,10 @@ export default function Transactions() {
   );
 }
 
-function TxModal({ open, onClose, currencies, customers, onSaved }: {
-  open: boolean; onClose: () => void; currencies: any[]; customers: any[]; onSaved: () => void;
+export function TxModal({ open, onClose, currencies, customers, onSaved, initial }: {
+  open: boolean; onClose: () => void; currencies: any[]; customers: any[]; onSaved: () => void; initial?: any;
 }) {
+  const isEdit = !!initial;
   const customerNames = useMemo(() => new Map((customers || []).map((c: any) => [c.uid, c.name_full])), [customers]);
   const currencyNames = useMemo(() => new Map(currencies.map((c: any) => [c.uid, c.name])), [currencies]);
   const toast = useToast();
@@ -238,9 +239,25 @@ function TxModal({ open, onClose, currencies, customers, onSaved }: {
 
   useEffect(() => {
     if (!open) return;
+    if (initial) {
+      setQueue([]);
+      setF({
+        date: initial.transaction_date || todaySql(),
+        num: String(initial.transaction_num || ""),
+        currency: initial.transaction_currency || preferredCurrency(currencies),
+        amount: initial.transaction_amount ?? initial.transaction_debit_amount ?? "",
+        fromAccount: initial.transaction_from_account || initial.transaction_debit_account || "",
+        toAccount: initial.transaction_to_account || initial.transaction_credit_account || "",
+        fromCommission: initial.transaction_from_commission ?? "",
+        toCommission: initial.transaction_to_commission ?? "",
+        description: initial.description || "",
+        status: initial.status || "pending",
+      });
+      return;
+    }
     setQueue([]);
     nextNumber("transactions", "transaction_num").then((n) => setF({ ...emptyForm(), num: n }));
-  }, [open]);
+  }, [open, initial]);
 
   const nameOf = (uid: string) => customerNames.get(uid) || uid || "—";
 
@@ -254,6 +271,26 @@ function TxModal({ open, onClose, currencies, customers, onSaved }: {
   }
 
   async function submit() {
+    if (isEdit) {
+      if (!f.currency) return toast.push("واحد پول را انتخاب کنید", "error");
+      if (!num(f.amount)) return toast.push("مبلغ را وارد کنید", "error");
+      if (!f.fromAccount || !f.toAccount) return toast.push("حساب بنام و جمع را انتخاب کنید", "error");
+      if (f.fromAccount === f.toAccount) return toast.push("حساب بنام و جمع نباید یکی باشد", "error");
+      setBusy(true);
+      try {
+        await createTransactions([{
+          date: f.date, transactionType: initial.transaction_type || undefined,
+          num: f.num, currency: f.currency, amount: num(f.amount),
+          fromAccount: f.fromAccount, toAccount: f.toAccount,
+          fromCommission: num(f.fromCommission), toCommission: num(f.toCommission),
+          description: f.description, status: f.status,
+        }]);
+        await deleteByUid("Transaction", initial.uid);
+        toast.push("انتقال ویرایش شد");
+        onSaved(); onClose();
+      } catch (e: any) { toast.push(String(e?.message || e), "error"); } finally { setBusy(false); }
+      return;
+    }
     if (!queue.length) return toast.push("حداقل یک معامله را به لیست اضافه کنید", "error");
     setBusy(true);
     try {
@@ -276,14 +313,12 @@ function TxModal({ open, onClose, currencies, customers, onSaved }: {
   const toAccountCount = new Set(queue.map((r) => r.toAccount).filter(Boolean)).size;
 
   return (
-    <Modal open={open} onClose={onClose} size="lg" title="ورود معامله"
-      footer={<button className="entry-submit" disabled={busy || !queue.length} onClick={submit}>{busy ? <span className="spinner light" /> : `ثبت (${queue.length.toLocaleString("fa-AF")})`}</button>}>
+    <Modal open={open} onClose={onClose} size="lg" title={isEdit ? "ویرایش انتقال" : "ورود معامله"}
+      footer={<button className="entry-submit" disabled={busy || (!isEdit && !queue.length)} onClick={submit}>{busy ? <span className="spinner light" /> : isEdit ? "ذخیره تغییرات" : `ثبت (${queue.length.toLocaleString("fa-AF")})`}</button>}>
       <div className="entry-modal">
-        <div className="entry-grid" style={{ marginBottom: 12 }}>
-          <div className="entry-balance-line"><span>موجودی حساب بنام</span></div>
-          <div />
-          <div className="entry-balance-line"><span>موجودی حساب رسید</span></div>
-          <div />
+        <div className="entry-grid entry-grid-2" style={{ marginBottom: 12 }}>
+          <CustomerBalanceLine label="موجودی حساب بنام" customer={f.fromAccount} currency={f.currency} mode="debit" />
+          <CustomerBalanceLine label="موجودی حساب رسید" customer={f.toAccount} currency={f.currency} mode="credit" />
         </div>
 
         <div className="entry-grid">
@@ -314,6 +349,8 @@ function TxModal({ open, onClose, currencies, customers, onSaved }: {
           </div>
         </div>
 
+        {!isEdit && (
+          <>
         <div className={`queue-meter ${queue.length ? "active" : ""}`} aria-live="polite">
           <div className="queue-meter-main">
             <span className="queue-meter-num">{queue.length.toLocaleString("fa-AF")}</span>
@@ -366,6 +403,8 @@ function TxModal({ open, onClose, currencies, customers, onSaved }: {
             </tfoot>
           </table>
         </div>
+          </>
+        )}
       </div>
     </Modal>
   );

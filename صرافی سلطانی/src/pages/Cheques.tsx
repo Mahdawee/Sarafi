@@ -151,7 +151,7 @@ export default function Cheques() {
   );
 }
 
-function ChequeModal({ open, initial, onClose, currencies, customers, onSaved }: any) {
+export function ChequeModal({ open, initial, onClose, currencies, customers, onSaved }: any) {
   const toast = useToast();
   const [busy, setBusy] = useState(false);
   const [f, setF] = useState<any>({ date: todaySql(), num: "", account: "", currency: preferredCurrency(currencies), amount: "", description: "", status: "pending", img: "", });

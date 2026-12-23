@@ -3,6 +3,7 @@ import { Loader2 } from "lucide-react";
 import { createExchange, createJournal, createTransactions, deleteByUid } from "../db/accounting";
 import { DatePicker, CustomerPicker, Field, Modal, SearchSelect, useToast } from "./ui";
 import { num } from "../lib/format";
+import { CustomerBalanceLine } from "./BalanceHint";
 
 /** ویرایش اسناد ژورنال، تبادله و انتقالات با بازسازی امن قیدها. */
 export function EntryEditModal({
@@ -144,8 +145,8 @@ export function EntryEditModal({
           </Field>}
           {kind === "journal" && <Field label="نوع سند">
             <select className="select" value={f.transType} onChange={(e) => set("transType", e.target.value)}>
-              <option value="debit">بدهکار (برد)</option>
-              <option value="credit">بستانکار (رسید)</option>
+              <option value="debit">بنام</option>
+              <option value="credit">جمع</option>
             </select>
           </Field>}
         </div>
@@ -158,9 +159,13 @@ export function EntryEditModal({
             </div>
             <div className="entry-grid entry-grid-4" style={{ marginTop: 10 }}>
               <Field label="ارز"><SearchSelect value={f.currency} onChange={(v) => set("currency", v)} options={ccyOptions} /></Field>
-              <Field label="مبلغ"><input className="input ltr" value={f.amount} onChange={(e) => set("amount", e.target.value)} /></Field>
-              <Field label="کمیشن مبدأ"><input className="input ltr" value={f.fromCommission} onChange={(e) => set("fromCommission", e.target.value)} /></Field>
-              <Field label="کمیشن مقصد"><input className="input ltr" value={f.toCommission} onChange={(e) => set("toCommission", e.target.value)} /></Field>
+              <Field label="مبلغ"><input className="input ltr" value={f.amount ?? ""} onChange={(e) => set("amount", e.target.value)} /></Field>
+              <Field label="کمیشن مبدأ"><input className="input ltr" value={f.fromCommission ?? ""} onChange={(e) => set("fromCommission", e.target.value)} /></Field>
+              <Field label="کمیشن مقصد"><input className="input ltr" value={f.toCommission ?? ""} onChange={(e) => set("toCommission", e.target.value)} /></Field>
+            </div>
+            <div className="entry-grid entry-grid-2" style={{ marginTop: 8 }}>
+              <CustomerBalanceLine label="موجودی حساب بنام" customer={f.fromAccount} currency={f.currency} mode="debit" />
+              <CustomerBalanceLine label="موجودی حساب رسید" customer={f.toAccount} currency={f.currency} mode="credit" />
             </div>
           </>
         )}
@@ -169,13 +174,13 @@ export function EntryEditModal({
           <>
             <div className="entry-grid entry-grid-4" style={{ marginTop: 10 }}>
               <Field label="ارز خرید"><SearchSelect value={f.purchaseCurrency} onChange={(v) => set("purchaseCurrency", v)} options={ccyOptions} /></Field>
-              <Field label="مبلغ خرید"><input className="input ltr" value={f.purchaseAmount} onChange={(e) => set("purchaseAmount", e.target.value)} /></Field>
+              <Field label="مبلغ خرید"><input className="input ltr" value={f.purchaseAmount ?? ""} onChange={(e) => set("purchaseAmount", e.target.value)} /></Field>
               <Field label="ارز فروش"><SearchSelect value={f.saleCurrency} onChange={(v) => set("saleCurrency", v)} options={ccyOptions} /></Field>
-              <Field label="مبلغ فروش"><input className="input ltr" value={f.saleAmount} onChange={(e) => set("saleAmount", e.target.value)} /></Field>
+              <Field label="مبلغ فروش"><input className="input ltr" value={f.saleAmount ?? ""} onChange={(e) => set("saleAmount", e.target.value)} /></Field>
             </div>
             <div className="entry-grid entry-grid-4" style={{ marginTop: 10 }}>
-              <Field label="نرخ"><input className="input ltr" value={f.rate} onChange={(e) => set("rate", e.target.value)} /></Field>
-              <Field label="سود / ضرر"><input className="input ltr" value={f.profitLoss} onChange={(e) => {
+              <Field label="نرخ"><input className="input ltr" value={f.rate ?? ""} onChange={(e) => set("rate", e.target.value)} /></Field>
+              <Field label="سود / ضرر"><input className="input ltr" value={f.profitLoss ?? ""} onChange={(e) => {
                 const v = e.target.value;
                 const n = num(v);
                 setF((x: any) => ({ ...x, profitLoss: v, profitStatus: n < 0 ? "loss" : n > 0 ? "profit" : "neutral" }));
@@ -185,6 +190,11 @@ export function EntryEditModal({
             </div>
             <div className="entry-grid" style={{ marginTop: 10 }}>
               <Field label="حساب فروش"><CustomerPicker customers={customers} value={f.saleAccount} onChange={(v) => set("saleAccount", v)} /></Field>
+              <Field label="نوع محاسبه"><select className="select" value={f.formula} onChange={(e) => set("formula", e.target.value)}><option value="multiply">ضرب</option><option value="divide">تقسیم</option></select></Field>
+            </div>
+            <div className="entry-grid entry-grid-2" style={{ marginTop: 8 }}>
+              <CustomerBalanceLine label="موجودی خرید از حساب" customer={f.purchaseAccount} currency={f.purchaseCurrency} mode="pair" />
+              <CustomerBalanceLine label="موجودی فروش به حساب" customer={f.saleAccount} currency={f.saleCurrency} mode="pair" />
             </div>
           </>
         )}
@@ -195,21 +205,30 @@ export function EntryEditModal({
               <Field label="حساب"><CustomerPicker customers={customers} value={f.account} onChange={(v) => set("account", v)} allowEmpty={false} /></Field>
             </div>
             {!isExchangeJournal ? (
-              <div className="entry-grid" style={{ marginTop: 10 }}>
-                <Field label="ارز"><SearchSelect value={f.currency} onChange={(v) => set("currency", v)} options={ccyOptions} /></Field>
-                <Field label="مبلغ"><input className="input ltr" value={f.amount} onChange={(e) => set("amount", e.target.value)} /></Field>
-              </div>
+              <>
+                <div className="entry-grid" style={{ marginTop: 10 }}>
+                  <Field label="ارز"><SearchSelect value={f.currency} onChange={(v) => set("currency", v)} options={ccyOptions} /></Field>
+                  <Field label="مبلغ"><input className="input ltr" value={f.amount ?? ""} onChange={(e) => set("amount", e.target.value)} /></Field>
+                </div>
+                <div className="entry-grid" style={{ marginTop: 8 }}>
+                  <CustomerBalanceLine label="بیلانس مشتری" customer={f.account} currency={f.currency} mode="net" />
+                </div>
+              </>
             ) : (
               <>
                 <div className="entry-grid entry-grid-4" style={{ marginTop: 10 }}>
                   <Field label="ارز برد"><SearchSelect value={f.paidCurrency} onChange={(v) => set("paidCurrency", v)} options={ccyOptions} /></Field>
-                  <Field label="مبلغ برد"><input className="input ltr" value={f.paidAmount} onChange={(e) => set("paidAmount", e.target.value)} /></Field>
+                  <Field label="مبلغ برد"><input className="input ltr" value={f.paidAmount ?? ""} onChange={(e) => set("paidAmount", e.target.value)} /></Field>
                   <Field label="ارز رسید"><SearchSelect value={f.recCurrency} onChange={(v) => set("recCurrency", v)} options={ccyOptions} /></Field>
-                  <Field label="مبلغ رسید"><input className="input ltr" value={f.recAmount} onChange={(e) => set("recAmount", e.target.value)} /></Field>
+                  <Field label="مبلغ رسید"><input className="input ltr" value={f.recAmount ?? ""} onChange={(e) => set("recAmount", e.target.value)} /></Field>
                 </div>
                 <div className="entry-grid" style={{ marginTop: 10 }}>
-                  <Field label="نرخ"><input className="input ltr" value={f.rate} onChange={(e) => set("rate", e.target.value)} /></Field>
+                  <Field label="نرخ"><input className="input ltr" value={f.rate ?? ""} onChange={(e) => set("rate", e.target.value)} /></Field>
                   <Field label="نوع محاسبه"><select className="select" value={f.formula} onChange={(e) => set("formula", e.target.value)}><option value="multiply">ضرب</option><option value="divide">تقسیم</option></select></Field>
+                </div>
+                <div className="entry-grid entry-grid-2" style={{ marginTop: 8 }}>
+                  <CustomerBalanceLine label="موجودی حساب جمع" customer={f.account} currency={f.recCurrency} mode="credit" />
+                  <CustomerBalanceLine label="موجودی حساب بنام" customer={f.account} currency={f.paidCurrency} mode="debit" />
                 </div>
               </>
             )}

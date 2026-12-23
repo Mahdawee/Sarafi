@@ -20,6 +20,7 @@ import { useI18n } from "../i18n/runtime";
 import { AutoColumns } from "./AutoColumns";
 import { RouteMemory } from "./RouteMemory";
 import { cleanupPrint, preparePrint } from "../lib/print";
+import { QUICK_ACTIONS, QuickActionModal, type QuickKind } from "./QuickAction";
 
 function navItems(): any[] {
   return [
@@ -164,6 +165,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
   const [balanceRows, setBalanceRows] = useState<CurrencyBalance[] | null>(null);
   const [balanceLoading, setBalanceLoading] = useState(false);
   const [quickOpen, setQuickOpen] = useState(false);
+  const [quickForm, setQuickForm] = useState<QuickKind | null>(null);
   const [quickPos, setQuickPos] = useState<{ top: number; left: number } | null>(null);
   const quickBtnRef = useRef<HTMLButtonElement>(null);
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>(() => {
@@ -394,17 +396,9 @@ export function Layout({ children }: { children: React.ReactNode }) {
       {quickOpen && (
         <div className="quick-menu" role="menu" style={quickPos || undefined}>
           <span className="quick-menu-title">ثبت معاملات</span>
-          {[
-            { to: "/journal?new=1", label: "جمع و بنام" },
-            { to: "/exchange?new=1", label: "تبادله" },
-            { to: "/transactions?new=1", label: "انتقالات" },
-            { to: "/cheques", label: "چک" },
-            { to: "/expenses", label: "مصارف" },
-            { to: "/sent?new=1", label: "ارسال حواله" },
-            { to: "/received?new=1", label: "دریافت حواله" },
-          ].map((q, i) => (
-            <button key={q.to} className={`quick-menu-item qmi-${i}`} role="menuitem"
-              onClick={() => { setQuickOpen(false); navigate(q.to); }}><Plus size={15} />{t(q.label)}</button>
+          {QUICK_ACTIONS.map((q, i) => (
+            <button key={q.kind} className={`quick-menu-item qmi-${i}`} role="menuitem"
+              onClick={() => { setQuickOpen(false); setQuickForm(q.kind); }}><Plus size={15} />{t(q.label)}</button>
           ))}
         </div>
       )}
@@ -458,6 +452,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
           <div className="bal-popup-hint">برای دیدن استیتمنت هر ارز، روی همان ردیف کلیک کنید.</div>
         </div>
       </Modal>
+      <QuickActionModal kind={quickForm} onClose={() => setQuickForm(null)} />
       <ScrollJump />
       <nav className="bottom-nav">
         <NavLink to="/" end><LayoutDashboard /><span>داشبورد</span></NavLink>

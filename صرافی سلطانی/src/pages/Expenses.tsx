@@ -143,7 +143,7 @@ export default function Expenses() {
   );
 }
 
-function ExpenseModal({ open, initial, onClose, currencies, onSaved }: any) {
+export function ExpenseModal({ open, initial, onClose, currencies, onSaved }: any) {
   const toast = useToast();
   const [busy, setBusy] = useState(false);
   const [cats, setCats] = useState<string[]>([]);
@@ -180,6 +180,7 @@ function ExpenseModal({ open, initial, onClose, currencies, onSaved }: any) {
       const payload = {
         date: f.date, category: f.category, currency: f.currency, amount: num(f.amount),
         description: f.description, recipient: f.recipient, expenseType: f.type,
+        account: initial?.account || undefined,
         currency2: f.type === "exchange_expense" ? f.currency2 : undefined,
         amount2: f.type === "exchange_expense" ? num(f.amount2) : undefined,
       };

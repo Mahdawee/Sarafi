@@ -7,7 +7,8 @@ import initSqlJs from "sql.js";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import App from "../src/App";
-import { first, installAdapter, run, type RunResult, type SqlAdapter, type SqlValue } from "../src/db/database";
+import { all, first, installAdapter, run, type RunResult, type SqlAdapter, type SqlValue } from "../src/db/database";
+import { createExchange } from "../src/db/accounting";
 import { importSqlDump } from "../src/db/sql-import";
 import { ensureDefaultAdmin } from "../src/db/auth";
 import { setSession } from "../src/state/session";
@@ -471,3 +472,117 @@ it("شمارندهٔ صف ثبت معاملات بنام / جمع و دکمهٔ 
   await act(async () => { document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" })); });
   await settle(40);
 });
+
+it("هفت عمل ثبت سریع فرم را روی همان صفحه باز می‌کنند", async () => {
+  const actions: Array<[string, string]> = [
+    ["جمع و بنام", "مطلب ثبت شده در روزنامه، فلم روزنامه، دفتر روزنامه"],
+    ["تبادله", "ورودی تبادل"],
+    ["انتقالات", "ورود معامله"],
+    ["چک", "ثبت چک"],
+    ["مصارف", "ثبت مصرف"],
+    ["ارسال حواله", "ورودی حواله های ارسالی"],
+    ["دریافت حواله", "ورودی حواله های دریافتی"],
+  ];
+  for (const [label, title] of actions) {
+    await go("#/settings");
+    const add = container.querySelector(".topbar-add") as HTMLElement;
+    expect(add, label).toBeTruthy();
+    await act(async () => { add.click(); });
+    await settle(80);
+    const item = Array.from(document.querySelectorAll(".quick-menu-item"))
+      .find((el) => (el.textContent || "").includes(label)) as HTMLElement;
+    expect(item, label).toBeTruthy();
+    await act(async () => { item.click(); });
+    await settle(900);
+    expect((document.body.textContent || ""), label).toContain(title);
+    expect(window.location.hash, label).toBe("#/settings");
+    const close = document.querySelector(".overlay .modal .modal-head .close") as HTMLElement;
+    if (close) await act(async () => { close.click(); });
+    await settle(80);
+  }
+}, 30000);
+
+it("ردیف استیتمنت در همان صفحه و بدون تغییر مسیر ویرایش می‌شود", async () => {
+  const row = await first<any>(
+    `SELECT customer FROM statement WHERE COALESCE(link,'') LIKE '%/edit/%' AND COALESCE(customer,'')<>'' ORDER BY id DESC LIMIT 1`
+  );
+  expect(row?.customer).toBeTruthy();
+  await go(`#/customers/${row.customer}`);
+  await settle(900);
+  const edit = container.querySelector("table.tbl tbody .tbl-act button.act:not(.danger)") as HTMLElement;
+  expect(edit).toBeTruthy();
+  await act(async () => { edit.click(); });
+  await settle(1200);
+  const modal = document.querySelector(".overlay .modal") as HTMLElement;
+  expect(modal).toBeTruthy();
+  expect(modal.textContent || "").toContain("ویرایش");
+  expect(window.location.hash).toContain(`#/customers/${row.customer}`);
+  const close = modal.querySelector(".modal-head .close") as HTMLElement;
+  if (close) await act(async () => { close.click(); });
+  await settle(80);
+}, 30000);
+
+it("بیلانس مشتری پس از انتخاب حساب و ارز زنده می‌شود", async () => {
+  await go("#/settings");
+  const add = container.querySelector(".topbar-add") as HTMLElement;
+  await act(async () => { add.click(); });
+  let item: HTMLElement | undefined;
+  for (let i = 0; i < 12 && !item; i++) {
+    await settle(100);
+    item = Array.from(document.querySelectorAll(".quick-menu-item"))
+      .find((el) => (el.textContent || "").includes("جمع و بنام")) as HTMLElement | undefined;
+  }
+  await act(async () => { item.click(); });
+  await settle(1100);
+  const modal = document.querySelector(".overlay .modal") as HTMLElement;
+  expect(modal).toBeTruthy();
+  const input = modal.querySelector("input.select2-input") as HTMLInputElement;
+  expect(input).toBeTruthy();
+  const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!;
+  await act(async () => {
+    setter.call(input, "کمال");
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  await settle(350);
+  const choice = document.querySelector(".drop-panel .drop-row") as HTMLElement;
+  expect(choice).toBeTruthy();
+  await act(async () => { choice.click(); });
+  await settle(900);
+  const line = Array.from(modal.querySelectorAll(".entry-balance-line"))
+    .find((el) => (el.textContent || "").includes("بیلانس مشتری")) as HTMLElement;
+  expect(line).toBeTruthy();
+  expect(line.textContent || "").not.toContain("—");
+  const close = modal.querySelector(".modal-head .close") as HTMLElement;
+  if (close) await act(async () => { close.click(); });
+  await settle(80);
+}, 30000);
+
+it("فرم‌های ویرایش حواله، تبادله و انتقال همان فیلدهای فرم ورودی را دارند", async () => {
+  const sent = await first<any>(`SELECT uid FROM sent_hawala LIMIT 1`);
+  let exchange = await first<any>(`SELECT uid FROM exchange LIMIT 1`);
+  const transaction = await first<any>(`SELECT uid FROM transactions LIMIT 1`);
+  if (!exchange) {
+    const cs = await all<any>(`SELECT uid FROM currencies LIMIT 2`);
+    await createExchange([{
+      date: "2026-12-19", exchangeType: "cash_exchange", salePurchase: "purchase",
+      purchaseCurrency: cs[0].uid, saleCurrency: cs[1].uid,
+      rate: 2, purchaseAmount: 10, saleAmount: 20,
+    }]);
+    exchange = await first<any>(`SELECT uid FROM exchange LIMIT 1`);
+  }
+  const cases: Array<[string, string[]]> = [
+    [`#/sent?edit=${sent.uid}`, ["ویرایش حوالهٔ ارسالی", "تبادله/ساده؟", "حسابی/نقده؟", "از کمیشن رسید"]],
+    [`#/exchange?edit=${exchange.uid}`, ["ویرایش تبادله", "حساب/نقد؟", "نوعیت معامله", "فارمول"]],
+    [`#/transactions?edit=${transaction.uid}`, ["ویرایش انتقال", "کمیشن حساب بید", "بنام از حساب مشتری"]],
+  ];
+  for (const [hash, labels] of cases) {
+    await go(hash);
+    await settle(1000);
+    const modal = document.querySelector(".overlay .modal") as HTMLElement;
+    expect(modal, hash).toBeTruthy();
+    for (const label of labels) expect(modal.textContent || "", `${hash} ${label}`).toContain(label);
+    const close = modal.querySelector(".modal-head .close") as HTMLElement;
+    if (close) await act(async () => { close.click(); });
+    await settle(80);
+  }
+}, 30000);

@@ -26,6 +26,21 @@ import { formatCalendarTime, toJalaliLong, todayJalali } from "../lib/jalali";
 import { LetterheadBlock, LetterheadFooter } from "../components/Letterhead";
 import { getLetterhead } from "../lib/letterhead";
 import { todaySql } from "../db/util";
+import { StatementEditModal, type StatementEditTarget } from "../components/StatementEdit";
+
+/** لینک ذخیره‌شدهٔ هر قید استیتمنت را به معاملهٔ قابل ویرایش همان ردیف برمی‌گرداند. */
+function statementEditTarget(row: any): StatementEditTarget | null {
+  const raw = String(row?.link || "").trim();
+  const m = raw.match(/^(sent_hawala|recieved_hawala|journal|exchange|transactions|cheques|expenses)\/edit\/([^/?#]+)/);
+  const names: Record<string, StatementEditTarget["module"]> = {
+    "Sent Hawala": "sent_hawala", "Rec Hawala": "recieved_hawala", "Journal": "journal",
+    "Exchange": "exchange", "Transaction": "transactions", "Cheque": "cheques", "Expense": "expenses",
+  };
+  const module = m ? m[1] as StatementEditTarget["module"] : names[String(row?.module_name || "")];
+  const uid = m ? decodeURIComponent(m[2]) : String(row?.module_uid || "");
+  if (!module || !uid) return null;
+  return { module, uid, link: raw };
+}
 
 const MARK_COLORS = [
   { value: "#ffffff", label: "بدون رنگ" },
@@ -62,7 +77,7 @@ export default function CustomerProfile() {
   const [kw, setKw] = usePageMemory(`${memoryKey}.kw`, "");
   const [direction, setDirection] = usePageMemory(`${memoryKey}.direction`, "");
   const tableScope = useRef<HTMLDivElement>(null);
-  const colLabels = ["#", "تاریخ", "تفصیلات", "جمع", "بنام", "مانده حساب", "ملاحظہ شد", "رنگ", "حذف"];
+  const colLabels = ["#", "تاریخ", "تفصیلات", "جمع", "بنام", "مانده حساب", "ملاحظہ شد", "رنگ", "عملیات"];
   const cols = useColumnVisibility(`customer-statement-${id}`);
   const [page, setPage] = usePageMemory(`${memoryKey}.page`, 1);
   const [pageSize, setPageSize] = useTablePageSize();
@@ -70,6 +85,7 @@ export default function CustomerProfile() {
   const [openOB, setOpenOB] = useState(false);
   const activeFilters = [currency, module, from, to, kw, direction].filter(Boolean).length;
   const [openEdit, setOpenEdit] = useState(false);
+  const [editTarget, setEditTarget] = useState<StatementEditTarget | null>(null);
   // برای چاپ، همهٔ ردیف‌ها فقط در همان لحظه رندر می‌شوند؛ در حالت عادی فقط صفحهٔ جاری.
   const [printAll, setPrintAll] = useState(false);
   useEffect(() => {
@@ -402,7 +418,7 @@ export default function CustomerProfile() {
                         <SortTh label="جمع" col="credit" sort={sortedRows.sort} onSort={sortedRows.toggle} />
                         <SortTh label="بنام" col="debit" sort={sortedRows.sort} onSort={sortedRows.toggle} />
                         <SortTh label="مانده حساب" col="running" sort={sortedRows.sort} onSort={sortedRows.toggle} />
-                        <th>ملاحظہ شد</th><th>رنگ</th><th>حذف</th>
+                        <th>ملاحظہ شد</th><th>رنگ</th><th>عملیات</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -438,7 +454,17 @@ export default function CustomerProfile() {
                                 {MARK_COLORS.map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}
                               </select>}
                             </td>
-                            <td>{r.isPrior ? "—" : <button className="act danger" title="پنهان‌کردن ردیف" type="button" onClick={() => hideRow(r)}><Trash2 size={12} /></button>}</td>
+                            <td>
+                              {r.isPrior ? "—" : (
+                                <div className="tbl-act">
+                                  {statementEditTarget(r) && (
+                                    <button className="act" type="button" title="ویرایش این معامله"
+                                      onClick={() => setEditTarget(statementEditTarget(r))}><Pencil size={12} /></button>
+                                  )}
+                                  <button className="act danger" title="پنهان‌کردن ردیف" type="button" onClick={() => hideRow(r)}><Trash2 size={12} /></button>
+                                </div>
+                              )}
+                            </td>
                           </tr>
                         );
                       })}
@@ -598,6 +624,7 @@ export default function CustomerProfile() {
         onSaved={() => { reloadRows(); refresh(); }} />
       <EditCustomerModal open={openEdit} onClose={() => setOpenEdit(false)} customer={customer}
         onSaved={() => { reload(); refresh(); }} />
+      <StatementEditModal target={editTarget} onClose={() => setEditTarget(null)} />
     </>
   );
 }

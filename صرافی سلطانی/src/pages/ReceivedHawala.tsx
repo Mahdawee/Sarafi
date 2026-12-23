@@ -14,6 +14,7 @@ import {
 } from "../components/ui";
 import { ColumnHider, ColumnMenu, SortTh, useColumnVisibility, useSortable } from "../components/DataTools";
 import { HawalaEditModal } from "../components/HawalaEdit";
+import { CustomerBalanceLine } from "../components/BalanceHint";
 import { fmt, num } from "../lib/format";
 import { preferredCurrency } from "../lib/prefs";
 import { hawalaRepCustomers } from "../lib/hawala";
@@ -432,7 +433,7 @@ export default function ReceivedHawala() {
   );
 }
 
-function RecModal({ open, onClose, currencies, customers, company, onSaved }: {
+export function RecModal({ open, onClose, currencies, customers, company, onSaved }: {
   open: boolean; onClose: () => void; currencies: any[]; customers: any[]; company: any; onSaved: () => void;
 }) {
   const customerNames = useMemo(() => new Map((customers || []).map((c: any) => [c.uid, c.name_full])), [customers]);
@@ -576,7 +577,7 @@ function RecModal({ open, onClose, currencies, customers, company, onSaved }: {
         rate: r.hawalaIsRate === "exchange" ? num(r.rate) : 1, formula: r.formula,
         commissionCurrency: r.creditCommissionCurrency || r.sendCurrency, commission: num(r.commission),
         debitCommissionCurrency: r.debitCommissionCurrency || r.sendCurrency, debitCommission: num(r.debitCommission),
-        description: r.description, province: r.province, status: r.status, nic: r.nic,
+        description: r.description, province: r.province, status: r.status, nic: r.nic, nicCopy: r.nicCopy,
         senderInfo: { name: r.senderInfoName, fatherName: r.senderFather, mobile: r.senderMobile, address: r.senderAddress, tazkira: r.senderTazkira },
         recieverInfo: { name: r.recieverInfoName, fatherName: r.recieverFather, mobile: r.recieverMobile, address: r.recieverAddress, tazkira: r.recieverTazkira },
       })));
@@ -650,13 +651,13 @@ function RecModal({ open, onClose, currencies, customers, company, onSaved }: {
           )}
         </div>
 
-        <div style={{ display: "flex", justifyContent: "space-between", marginTop: 12, fontSize: 10.5, color: "var(--m-muted)" }}>
-          <span>از حساب <b style={{ color: "var(--m-danger)" }}>0.00</b></span>
-          <span>به حساب <b style={{ color: "var(--m-danger)" }}>0.00</b></span>
-        </div>
-        <div className="entry-grid entry-grid-2" style={{ marginTop: 4 }}>
+        <div className="entry-grid entry-grid-2" style={{ marginTop: 10 }}>
           <Field label="از حساب"><CustomerPicker customers={fromReps} value={f.fromAccount} onChange={(v) => { resetting.current = false; set("fromAccount", v); }} allowEmpty={false} /></Field>
           <Field label="به حساب"><CustomerPicker customers={customers} value={f.toAccount} onChange={(v) => set("toAccount", v)} /></Field>
+        </div>
+        <div className="entry-grid entry-grid-2" style={{ marginTop: 8 }}>
+          <CustomerBalanceLine label="موجودی حساب مبدأ" customer={f.fromAccount} currency={isExchange ? f.recCurrency : f.sendCurrency} mode="pair" />
+          <CustomerBalanceLine label="موجودی حساب مقصد" customer={f.toAccount} currency={isExchange ? f.recCurrency : f.sendCurrency} mode="pair" />
         </div>
 
         <div className="entry-grid" style={{ marginTop: 10, alignItems: "end" }}>

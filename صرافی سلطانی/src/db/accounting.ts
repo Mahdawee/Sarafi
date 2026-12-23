@@ -539,6 +539,7 @@ export interface ReceivedHawalaInput {
   passCommissionCurrency?: string;
   statusDate?: string;
   nic?: string;
+  nicCopy?: string;
   senderInfo?: { name?: string; fatherName?: string; mobile?: string; address?: string; tazkira?: string };
   recieverInfo?: { name?: string; fatherName?: string; mobile?: string; address?: string; tazkira?: string };
 }
@@ -602,7 +603,7 @@ export async function createReceivedHawala(rows: ReceivedHawalaInput[]): Promise
         pass_commission: r.passCommission != null ? String(r.passCommission) : null,
         pass_commission_currency: r.passCommissionCurrency || null,
         is_checked: "yes",
-        rec_hawala_calculation_type: `divide_rec_hawala`,
+        rec_hawala_calculation_type: formula === "multiply" ? "multiply" : "divide",
         rate: String(toNum(r.rate) || 1),
         com_currency: r.commissionCurrency || null,
         com: r.commission ? String(r.commission) : null,
@@ -612,6 +613,7 @@ export async function createReceivedHawala(rows: ReceivedHawalaInput[]): Promise
         debit_commission: r.debitCommission ? String(r.debitCommission) : null,
         province: r.province || null,
         nic: r.nic || null,
+        nic_copy: r.nicCopy || null,
         sender_info_name: r.senderInfo?.name || null,
         sender_info_father_name: r.senderInfo?.fatherName || null,
         sender_info_mobile: r.senderInfo?.mobile || null,
@@ -840,6 +842,9 @@ export interface ExchangeInput {
   profitLoss?: number;
   profitStatus?: "profit" | "loss" | "neutral";
   customerInfo?: Record<string, string>;
+  sourceOfIncome?: string;
+  goalOfExchange?: string;
+  doc?: string;
 }
 
 /** نرمال‌سازی حساب‌های تبادله مطابق Mastersoft؛ برای بازسازی قیدهای قدیمی هم استفاده می‌شود. */
@@ -985,7 +990,14 @@ export async function createExchange(rows: ExchangeInput[]): Promise<number> {
         purchase_account_name: await customerName(pacc),
         sale_account: sacc,
         sale_account_name: await customerName(sacc),
-        exchange_doc: "",
+        exchange_doc: r.doc || "",
+        customer_info_name: r.customerInfo?.name || null,
+        customer_info_father_name: r.customerInfo?.fatherName || null,
+        customer_info_mobile: r.customerInfo?.phone || null,
+        customer_info_address: r.customerInfo?.address || null,
+        customer_info_tazkira: r.customerInfo?.tazkira || null,
+        source_of_income: r.sourceOfIncome || r.customerInfo?.source || null,
+        goal_of_exchange: r.goalOfExchange || r.customerInfo?.goal || null,
         sale_purchase_ex: r.salePurchase || "purchase",
         is_journal: "no",
         is_sent_hawala: "no",

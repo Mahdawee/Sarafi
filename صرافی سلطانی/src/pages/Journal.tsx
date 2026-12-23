@@ -14,6 +14,7 @@ import {
 } from "../components/ui";
 import { ColumnHider, ColumnMenu, SortTh, useColumnVisibility, useSortable } from "../components/DataTools";
 import { EntryEditModal } from "../components/EntryEdit";
+import { CustomerBalanceLine } from "../components/BalanceHint";
 import { fmt, num } from "../lib/format";
 import { preferredCurrency } from "../lib/prefs";
 import { exportCsv, exportExcel } from "../lib/csv";
@@ -68,7 +69,7 @@ export default function Journal() {
     });
   }, [params]);
 
-  useEffect(() => { if (params.get("new") === "1") { setOpen(true); params.delete("new"); setParams(params, { replace: true }); } }, []);
+  useEffect(() => { if (params.get("new") === "1") { setOpen(true); params.delete("new"); setParams(params, { replace: true }); } }, [params]);
 
   function close() { setOpen(false); }
 
@@ -255,7 +256,7 @@ export default function Journal() {
   );
 }
 
-function NewJournalModal({ open, onClose, currencies, company, customers, onSaved }: {
+export function NewJournalModal({ open, onClose, currencies, company, customers, onSaved }: {
   open: boolean; onClose: () => void; currencies: any[]; company: any; customers: any[]; onSaved: () => void;
 }) {
   const customerNames = useMemo(() => new Map((customers || []).map((c: any) => [c.uid, c.name_full])), [customers]);
@@ -319,10 +320,8 @@ function NewJournalModal({ open, onClose, currencies, company, customers, onSave
     <Modal open={open} onClose={onClose} size="lg" title="مطلب ثبت شده در روزنامه، فلم روزنامه، دفتر روزنامه">
       <div className="entry-modal">
         <div className="entry-grid entry-grid-2" style={{ marginBottom: 10 }}>
-          <div className="entry-balance-line" style={{ alignItems: "flex-start" }}>
-            <span>موجودی حساب جمع</span>
-          </div>
-          <div className="entry-balance-line"><span>موجودی حساب بنام</span></div>
+          <CustomerBalanceLine label="بیلانس مشتری" customer={entry.account} currency={entry.currency} mode="net" />
+          <div className="entry-balance-line"><span>نوعیت</span><b>{entry.transType === "credit" ? "جمع" : "بنام"}</b></div>
         </div>
 
         <div className="entry-grid entry-grid-3">
