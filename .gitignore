@@ -8,3 +8,9 @@ node_modules/
 صرافی سلطانی/license-manager/licenses/*.txt
 صرافی سلطانی/license-manager/licenses/*.json
 صرافی سلطانی/license-manager/OWNER-LICENSE.txt
+
+# خروجی‌های محلی مدیر لایسنس
+صرافی سلطانی/license-manager/__pycache__/
+صرافی سلطانی/license-manager/build/
+صرافی سلطانی/license-manager/dist/
+lm-out/

@@ -1,0 +1,104 @@
+name: Build License Manager GUI
+
+# فایل اجرایی گرافیکی مدیر لایسنس را می‌سازد. کلید خصوصی هرگز داخل exe
+# جاسازی نمی‌شود؛ فقط پشتیبان رمزگذاری‌شده همراه بسته است.
+
+on:
+  push:
+    branches:
+      - arena/0ffe69f1-sarafi
+    paths:
+      - "صرافی سلطانی/license-manager/**"
+      - ".github/workflows/license-manager-gui.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: license-manager-gui-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: ساخت مدیر لایسنس گرافیکی
+    runs-on: windows-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: دریافت کد
+        uses: actions/checkout@v4
+
+      - name: نصب Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: نصب Node.js (برای آزمون سازگاری قالب)
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: نصب وابستگی‌ها
+        shell: bash
+        run: |
+          cd "صرافی سلطانی/license-manager"
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements-gui.txt pyinstaller
+
+      - name: آزمون هستهٔ لایسنس
+        shell: bash
+        run: |
+          cd "صرافی سلطانی/license-manager"
+          python -m unittest -v test_core.py
+
+      - name: ساخت فایل اجرایی گرافیکی
+        shell: bash
+        run: |
+          cd "صرافی سلطانی/license-manager"
+          python -m PyInstaller --noconfirm --clean --onefile --windowed \
+            --collect-all cryptography --name Sarafi-License-Manager gui.py
+
+      - name: بسته‌بندی فایل‌های همراه
+        shell: bash
+        run: |
+          cd "صرافی سلطانی/license-manager"
+          mkdir -p ../../lm-out
+          cp dist/Sarafi-License-Manager.exe ../../lm-out/
+          cp README.md requirements-gui.txt ../../lm-out/
+          mkdir -p ../../lm-out/keys ../../lm-out/licenses
+          cp keys/public.pem keys/public.spki.b64 keys/private-key-backup.enc ../../lm-out/keys/
+          cp keys/README.md ../../lm-out/keys/README.md
+          touch ../../lm-out/licenses/.gitkeep
+          cd ../../lm-out
+          ls -lh
+
+      - name: ساخت ZIP قابل‌حمل
+        shell: pwsh
+        run: |
+          Compress-Archive -Path "lm-out/*" -DestinationPath "Sarafi-License-Manager.zip" -Force
+
+      - name: بارگذاری آرتیفکت
+        uses: actions/upload-artifact@v4
+        with:
+          name: Sarafi-License-Manager-Windows
+          path: |
+            lm-out/Sarafi-License-Manager.exe
+            Sarafi-License-Manager.zip
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: انتشار در Releases
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          NOTES="مدیر لایسنس گرافیکی صرافی سلطانی — ساخته‌شده از کامیت ${GITHUB_SHA:0:7}"
+          gh release view license-manager-preview >/dev/null 2>&1 || \
+            gh release create license-manager-preview --prerelease \
+              --title "صرافی سلطانی — مدیر لایسنس (نسخهٔ آزمایشی)" --notes "$NOTES"
+          gh release edit license-manager-preview --notes "$NOTES"
+          gh release upload license-manager-preview \
+            lm-out/Sarafi-License-Manager.exe \
+            Sarafi-License-Manager.zip --clobber
+          echo "دانلود: https://github.com/${{ github.repository }}/releases/tag/license-manager-preview"

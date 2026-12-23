@@ -1,0 +1,11 @@
+{
+  "format": "sarafi-license-key-backup-v1",
+  "kdf": "scrypt",
+  "n": 32768,
+  "r": 8,
+  "p": 1,
+  "salt": "smn1zNbocVKDLLY/a55GeQ==",
+  "nonce": "VDt296+L9uwFomwR",
+  "data": "U8+Dt8wwsHe7apNPhBmv/FQo5wv/13EJAnolwruGpm8HnFQm0M/I17AXGeRJDunGJXt4b5aZgVdfzzREChGWWM7oKa62q9IKicscFSRFeBnfqpW+rsgjCtikstPUlSpdHPdrXseDfZhk0cHgWb+Y94w+d5oV19acpxmy8D7/taOKVqYpYTfdGW6JJlaJOhs74x4wLmagU2TDvZIFvhsjDv+xlQ5rDtRQXQstZqdKabBOx6T56osUCsfxRF/9QjVgz7YYdHHDeJWFgTiaMlWzGTqXFY2hYCzlBLokNkFNKfP/ZrQOGBHVPeZukHqPaiDM0xQxiD97i1WO9m0MESv08RU=",
+  "createdAt": "2026-12-23T11:27:23.873Z"
+}
