@@ -257,6 +257,7 @@ export function isTauri(): boolean {
 let adapter: SqlAdapter | null = null;
 let initPromise: Promise<SqlAdapter> | null = null;
 
+let firstDatabaseOpen = true;
 export async function initDatabase(onProgress?: (msg: string) => void): Promise<SqlAdapter> {
   if (adapter) return adapter;
   if (initPromise) return initPromise;
@@ -264,7 +265,13 @@ export async function initDatabase(onProgress?: (msg: string) => void): Promise<
     onProgress?.("آماده‌سازی موتور پایگاه‌داده…");
     const a = isTauri() ? await TauriAdapter.create() : await BrowserAdapter.create();
     adapter = a;
-    await ensureSchema(a, onProgress);
+    // پنجرهٔ دوم در نخستین باز شدن از ساختار موجود استفاده می‌کند؛ اجرای
+    // دوبارهٔ DDL/reconcile می‌تواند هنگام باز بودن تب اول قفل ایجاد کند.
+    // بازیابی/جایگزینی پایگاه‌داده در همان پنجره همچنان schema را می‌سازد.
+    const secondary = firstDatabaseOpen && typeof window !== "undefined"
+      && new URLSearchParams(window.location.search).get("sarafi-tab") === "1";
+    if (!secondary) await ensureSchema(a, onProgress);
+    firstDatabaseOpen = false;
     return a;
   })();
   try { return await initPromise; } catch (e) { initPromise = null; throw e; }

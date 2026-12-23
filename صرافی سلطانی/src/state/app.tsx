@@ -1,4 +1,4 @@
-import React, { createContext, useCallback, useContext, useEffect, useState } from "react";
+import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { all, first } from "../db/database";
 import { clearCompanyCache, clearCurrencyCache, clearCustomerNameCache, currencies as loadCurrencies, getCompany } from "../db/accounting";
 import { getSession, type SessionUser } from "./session";
@@ -24,6 +24,44 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [branchName, setBranchName] = useState("شعبهٔ مرکزی");
   const [branchId, setBranchId] = useState("");
   const [revision, setRevision] = useState(0);
+  // هر تب/پنجره یک شناسه دارد تا پیام خودش را دوباره پردازش نکند.
+  const tabIdRef = useRef(`tab-${Math.random().toString(36).slice(2)}`);
+  const channelRef = useRef<BroadcastChannel | null>(null);
+
+  /**
+   * اگر برنامه در دو تب باز باشد، پس از هر ذخیرهٔ موفق به تب‌های دیگر اطلاع
+   * می‌دهیم تا کش و فهرست‌ها را تازه کنند. این کار جایگزین تازه‌سازی دستی
+   * نیست، ولی از نمایش دادهٔ کهنه تا حد امکان جلوگیری می‌کند.
+   */
+  // ورود/خروج در یک تب، وضعیت کاربر در تب دیگر را هم هماهنگ می‌کند.
+  useEffect(() => {
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === "soltani.session.v1") setUserState(getSession());
+    };
+    window.addEventListener("storage", onStorage);
+    return () => window.removeEventListener("storage", onStorage);
+  }, []);
+
+  useEffect(() => {
+    if (typeof BroadcastChannel === "undefined") return;
+    let ch: BroadcastChannel | null = null;
+    try {
+      ch = new BroadcastChannel("soltani.app.data.v1");
+      // در محیط تست/Node این کانال نباید مانع پایان فرایند شود.
+      (ch as any).unref?.();
+      ch.onmessage = (event) => {
+        if (!event.data || event.data.source === tabIdRef.current) return;
+        invalidateCustomerPicker();
+        clearCustomerNameCache();
+        setRevision((r) => r + 1);
+      };
+      channelRef.current = ch;
+    } catch { /* محیط بدون BroadcastChannel */ }
+    return () => {
+      channelRef.current = null;
+      try { ch?.close(); } catch { /* noop */ }
+    };
+  }, []);
 
   const load = useCallback(async () => {
     try {
@@ -45,6 +83,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     invalidateCustomerPicker();
     clearCustomerNameCache();
     setRevision((r) => r + 1);
+    try {
+      channelRef.current?.postMessage({ source: tabIdRef.current, at: Date.now() });
+    } catch { /* noop */ }
   }, []);
   const setUser = useCallback((u: SessionUser | null) => setUserState(u), []);
 

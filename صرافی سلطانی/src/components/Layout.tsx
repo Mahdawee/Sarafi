@@ -1,15 +1,15 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { NavLink, useLocation, useNavigate } from "react-router-dom";
 import {
-  ArrowDown, ArrowLeftRight, BadgeDollarSign, BarChart3, Bell, BookOpen, CalendarDays,
-  ChevronDown, CreditCard, Download, FileSpreadsheet, Grid3X3, Landmark, LayoutDashboard, LogOut, Menu,
-  MessageSquare, ReceiptText, Search, Settings, SlidersHorizontal, Users, Wallet, X, ArrowUp,
-  Building2, CircleDollarSign, ArrowDownUp, UserCog, Clock3, UserPlus, Scale, ArrowRightLeft, Plus, Minus,
+  ArrowDown, ArrowLeftRight, BadgeDollarSign, BarChart3, BookOpen,
+  ChevronDown, CreditCard, FileSpreadsheet, LayoutDashboard, LogOut, Menu,
+  ReceiptText, Search, Settings, Users, Wallet, X, ArrowUp,
+  CircleDollarSign, ArrowDownUp, Clock3, Plus, Minus, ExternalLink,
 } from "lucide-react";
 import { useApp, loadCustomersForPicker } from "../state/app";
 import { logout } from "../db/auth";
 import { balancesByCurrency, type CurrencyBalance } from "../db/queries";
-import { CustomerPicker, Logo, Modal } from "./ui";
+import { CustomerPicker, Logo, Modal, useToast } from "./ui";
 import { LanguageSwitch } from "./LanguageSwitch";
 import { ThemeSwitch } from "./ThemeSwitch";
 import { fmt, initials } from "../lib/format";
@@ -21,72 +21,39 @@ import { AutoColumns } from "./AutoColumns";
 import { RouteMemory } from "./RouteMemory";
 import { cleanupPrint, preparePrint } from "../lib/print";
 import { QUICK_ACTIONS, QuickActionModal, type QuickKind } from "./QuickAction";
+import { HistoryControls } from "./HistoryControls";
+import { openSectionInNewTab } from "../lib/newTab";
 
 function navItems(): any[] {
   return [
-  { to: "/", label: "مدیریت", icon: LayoutDashboard, end: true },
-  { to: "/journal", label: "جمع/بنام", icon: ReceiptText },
-  {
-    key: "roznamcha",
-    label: "روزنامچه",
-    icon: BookOpen,
-    items: [
-      { to: "/roznamcha?view=cash", label: "دخل و کیش", icon: Wallet },
-      { to: "/roznamcha?view=ledger", label: "دفتر معاملات", icon: BookOpen },
-      { to: "/roznamcha?view=daily", label: "بستن روز", icon: Scale },
-    ],
-  },
-  {
-    key: "hawala",
-    label: "مدیریت حواله",
-    icon: ArrowLeftRight,
-    items: [
-      { to: "/sent", label: "حواله های ارسالی", icon: ArrowLeftRight },
-      { to: "/received", label: "حواله های دریافتی", icon: BadgeDollarSign },
-      { to: "/reports?tab=hawala-statement", label: "استیتمنت حواله ها", icon: FileSpreadsheet },
-    ],
-  },
-  { to: "/exchange", label: "تبادله اسعار", icon: ArrowDownUp },
-  {
-    key: "customers",
-    label: "مدیریت مشتریان",
-    icon: Users,
-    items: [
-      { to: "/customers/new", label: "ثبت مشتری جدید", icon: Users },
-      { to: "/customers", label: "لیست مشتریان", icon: Users },
-    ],
-  },
-  { to: "/cheques", label: "چک ها", icon: CreditCard },
-  { to: "/transactions", label: "لیست انتقالات", icon: ArrowLeftRight },
-  {
-    key: "reports",
-    label: "گزارشات",
-    icon: FileSpreadsheet,
-    items: [
-      { to: "/reports?tab=general", label: "ترازنامه عمومی", icon: BarChart3 },
-      { to: "/reports?tab=dollar", label: "موجودی بر اساس دالر", icon: BarChart3 },
-      { to: "/reports?tab=balance", label: "ترازنامه جمع/بنام", icon: BarChart3 },
-      { to: "/reports?tab=branches", label: "ترازنامه نمایندگی ها", icon: Building2 },
-      { to: "/reports?tab=pnl", label: "صورتحساب سود و زیان", icon: FileSpreadsheet },
-      { to: "/reports?tab=trial", label: "ترازنامه خورد", icon: FileSpreadsheet },
-      { to: "/reports?tab=customers", label: "گزارش مشتریان", icon: Users },
-      { to: "/reports?tab=commission", label: "گزارش کمیشن ها", icon: FileSpreadsheet },
-      { to: "/activity", label: "گزارش  EDIT و DELET معلومات", icon: Clock3 },
-      { to: "/reports?tab=mashkok", label: "گزارش معاملات مشکوک", icon: FileSpreadsheet },
-      { to: "/reports?tab=daily-capital", label: "گزارش سرمایه به اساس روز نرخ", icon: BarChart3 },
-      { to: "/reports?tab=income", label: "گزارش  مفاد و ضرر ( انکم استیتمنت)", icon: FileSpreadsheet },
-    ],
-  },
-  {
-    key: "expenses",
-    label: "مصارف",
-    icon: Wallet,
-    items: [
-      { to: "/expenses", label: "مصارف", icon: Wallet },
-    ],
-  },
-  { to: "/currencies", label: "اسعار و نرخ‌ها", icon: CircleDollarSign },
-  { to: "/settings", label: "تنظیمات", icon: Settings },
+    { to: "/", label: "داشبورد", icon: LayoutDashboard, end: true },
+    { to: "/roznamcha", label: "روزنامچه", icon: BookOpen },
+    { to: "/journal", label: "جمع/بنام", icon: ReceiptText },
+    {
+      key: "hawala",
+      label: "مدیریت حواله",
+      icon: ArrowLeftRight,
+      items: [
+        { to: "/sent", label: "حواله های ارسالی", icon: ArrowLeftRight },
+        { to: "/received", label: "حواله های دریافتی", icon: BadgeDollarSign },
+      ],
+    },
+    { to: "/exchange", label: "تبادله اسعار", icon: ArrowDownUp },
+    { to: "/customers", label: "مشتریان", icon: Users },
+    { to: "/cheques", label: "چک‌ها", icon: CreditCard },
+    { to: "/transactions", label: "انتقالات", icon: ArrowLeftRight },
+    { to: "/expenses", label: "مصارف", icon: Wallet },
+    {
+      key: "reports",
+      label: "گزارشات",
+      icon: FileSpreadsheet,
+      items: [
+        { to: "/reports", label: "ترازنامه و گزارش‌ها", icon: BarChart3 },
+        { to: "/activity", label: "گزارش فعالیت‌ها", icon: Clock3 },
+      ],
+    },
+    { to: "/currencies", label: "اسعار و نرخ‌ها", icon: CircleDollarSign },
+    { to: "/settings", label: "تنظیمات", icon: Settings },
   ];
 }
 
@@ -159,6 +126,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
   const { user, branchName, setUser, revision } = useApp();
   const location = useLocation();
   const navigate = useNavigate();
+  const toast = useToast();
   const [open, setOpen] = useState(false);
   const [customers, setCustomers] = useState<any[]>([]);
   const [balanceFor, setBalanceFor] = useState<any | null>(null);
@@ -184,7 +152,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
         return migrated;
       }
     } catch { /* ignore */ }
-    return { roznamcha: true, hawala: true, customers: true, office: true, balance: true, reports: true, expenses: true, system: true };
+    return { hawala: true };
   });
   const toggleGroup = (label: string) => setCollapsed((c) => {
     const next = { ...c, [label]: !c[label] };
@@ -193,6 +161,18 @@ export function Layout({ children }: { children: React.ReactNode }) {
   });
 
   useEffect(() => { setOpen(false); setQuickOpen(false); }, [location.pathname]);
+  const openTab = async (to: string, label: string) => {
+    const result = await openSectionInNewTab(to, label);
+    if (result === "opened") {
+      toast.push(t("بخش در تب جدید باز شد. برای دیدن تغییرات، تب دیگر را تازه‌سازی کنید."), "info");
+    } else if (result === "unsupported") {
+      toast.push(t("در این نسخه باز کردن تب جدید پشتیبانی نمی‌شود"), "error");
+    } else {
+      toast.push(t("مرورگر اجازهٔ باز کردن تب جدید را نداد"), "error");
+    }
+  };
+  const currentRoute = `${location.pathname}${location.search}`;
+
 
   useEffect(() => {
     const group = NAV.find((g) => g.items?.some((it: any) => String(it.to).split("?")[0] === location.pathname));
@@ -270,15 +250,6 @@ export function Layout({ children }: { children: React.ReactNode }) {
   const balanceTotal = -(balanceRows || []).reduce((s, r) => s + r.usd, 0);
   const money2 = (n: number) => `${Math.abs(n).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}${n < 0 ? "-" : ""}`;
 
-  const matches = (to: string) => {
-    const [path, qs] = String(to).split("?");
-    if (location.pathname !== path) return false;
-    if (!qs) return true;
-    const cur = new URLSearchParams(location.search);
-    for (const [k, v] of new URLSearchParams(qs).entries()) if (cur.get(k) !== v) return false;
-    return true;
-  };
-
   return (
     <div className="app">
       <aside className={`sidebar ${open ? "open" : ""}`}>
@@ -298,11 +269,26 @@ export function Layout({ children }: { children: React.ReactNode }) {
           {NAV.map((entry) => {
             if (!entry.items) {
               return (
-                <NavLink key={entry.to} to={entry.to} end={entry.end}
-                  className={({ isActive }) => `nav-item nav-top ${isActive ? "active" : ""}`}>
-                  <entry.icon />
-                  {t(entry.label)}
-                </NavLink>
+                <div className="nav-row" key={entry.to}>
+                  <NavLink to={entry.to} end={entry.end}
+                    onClick={(e) => {
+                      if (e.ctrlKey || e.metaKey) {
+                        e.preventDefault();
+                        setOpen(false);
+                        void openTab(entry.to, t(entry.label));
+                      }
+                    }}
+                    className={({ isActive }) => `nav-item nav-top ${isActive ? "active" : ""}`}>
+                    <entry.icon />
+                    {t(entry.label)}
+                  </NavLink>
+                  <button type="button" className="nav-tab-btn"
+                    title={`${t("باز کردن در تب جدید")} — ${t(entry.label)}`}
+                    aria-label={`${t("باز کردن در تب جدید")} — ${t(entry.label)}`}
+                    onClick={(e) => { e.preventDefault(); e.stopPropagation(); setOpen(false); void openTab(entry.to, t(entry.label)); }}>
+                    <ExternalLink size={12} />
+                  </button>
+                </div>
               );
             }
             const items = entry.items.filter((i: any) => !i.admin || user?.role === "admin");
@@ -334,11 +320,27 @@ export function Layout({ children }: { children: React.ReactNode }) {
                 {!isClosed && (
                   <div className="nav-group-items">
                     {items.map((item: any, idx: number) => (
-                      <NavLink key={item.to + idx} to={item.to}
-                        onClick={() => setOpen(false)}
-                        className={`nav-item ${item.to === activeTo ? "active" : ""}`}>
-                        {t(item.label)}
-                      </NavLink>
+                      <div className="nav-row" key={item.to + idx}>
+                        <NavLink to={item.to}
+                          onClick={(e) => {
+                            if (e.ctrlKey || e.metaKey) {
+                              e.preventDefault();
+                              setOpen(false);
+                              void openTab(item.to, t(item.label));
+                              return;
+                            }
+                            setOpen(false);
+                          }}
+                          className={`nav-item ${item.to === activeTo ? "active" : ""}`}>
+                          {t(item.label)}
+                        </NavLink>
+                        <button type="button" className="nav-tab-btn"
+                          title={`${t("باز کردن در تب جدید")} — ${t(item.label)}`}
+                          aria-label={`${t("باز کردن در تب جدید")} — ${t(item.label)}`}
+                          onClick={(e) => { e.preventDefault(); e.stopPropagation(); setOpen(false); void openTab(item.to, t(item.label)); }}>
+                          <ExternalLink size={12} />
+                        </button>
+                      </div>
                     ))}
                   </div>
                 )}
@@ -365,6 +367,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
       <div className="main">
       <header className="topbar">
         <button className="icon-btn hamburger" onClick={() => setOpen(true)} aria-label="منو"><Menu /></button>
+        <HistoryControls />
         <div className="topbar-title">
           <h2>{info.title}</h2>
           <div className="crumb">{info.crumb} · {todayDisplayTime()}</div>
@@ -383,6 +386,12 @@ export function Layout({ children }: { children: React.ReactNode }) {
         <ZoomControl />
         <LanguageSwitch />
         <ThemeSwitch />
+        <button type="button" className="icon-btn topbar-newtab"
+          title={`${t("باز کردن در تب جدید")} — ${info.title}`}
+          aria-label={`${t("باز کردن در تب جدید")} — ${info.title}`}
+          onClick={() => void openTab(currentRoute, info.title)}>
+          <ExternalLink />
+        </button>
         <button ref={quickBtnRef} className="icon-btn topbar-add" title="ثبت سریع" onClick={toggleQuick}><Plus /></button>
         <button className="topbar-user" title="تنظیمات" onClick={() => navigate("/settings")}>
           <span className="avatar">{initials(user?.name || "م")}</span>

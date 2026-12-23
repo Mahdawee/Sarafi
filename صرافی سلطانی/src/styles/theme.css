@@ -293,6 +293,20 @@ a { color: inherit; text-decoration: none; }
 .sidebar-nav .nav-group-items .nav-item.active::after { background: var(--accent-soft-2); }
 .sidebar-nav .nav-group-items .nav-item.active::before { display: none; }
 
+.nav-row { position: relative; }
+.nav-row > .nav-item { width: 100%; padding-inline-end: 36px; }
+.nav-tab-btn {
+  position: absolute; inset-inline-end: 6px; top: 50%; transform: translateY(-50%);
+  width: 25px; height: 25px; display: grid; place-items: center;
+  border: 0; border-radius: 7px; background: transparent; color: #747986;
+  opacity: 0; pointer-events: none; transition: opacity .15s, background .15s, color .15s;
+}
+.nav-row:hover .nav-tab-btn, .nav-row:focus-within .nav-tab-btn { opacity: 1; pointer-events: auto; }
+.nav-tab-btn:hover { background: rgba(255, 255, 255, .10); color: #f4f4f7; }
+.nav-tab-btn svg { width: 12px; height: 12px; }
+.nav-row > .nav-item.active + .nav-tab-btn { color: var(--accent-soft-2); opacity: .75; }
+@media (hover: none) { .nav-tab-btn { opacity: .55; pointer-events: auto; } }
+
 .sidebar-foot { padding: 12px 12px 14px; border-top: 1px solid rgba(255, 255, 255, .06); }
 .user-chip { display: flex; align-items: center; gap: 9px; padding: 6px; border-radius: 11px; }
 .user-chip:hover { background: rgba(255, 255, 255, .04); }
@@ -349,6 +363,21 @@ a { color: inherit; text-decoration: none; }
 .icon-btn:hover { border-color: #d5d3cc; background: var(--paper-2); color: var(--ink); }
 .icon-btn svg { width: 17px; height: 17px; }
 .icon-btn .ping { position: absolute; top: 8px; right: 9px; width: 6px; height: 6px; background: var(--red); border-radius: 9px; }
+.topbar-history {
+  display: inline-flex; align-items: center; gap: 2px; padding: 2px; flex: 0 0 auto;
+  border: 1px solid var(--line); border-radius: 11px; background: var(--card);
+}
+.topbar-history .history-btn {
+  width: 30px; height: 30px; border: 0; background: transparent; border-radius: 8px;
+  color: var(--muted); box-shadow: none;
+}
+.topbar-history .history-btn:hover:not(:disabled) { background: var(--paper-2); color: var(--ink); }
+.topbar-history .history-btn:disabled { opacity: .28; cursor: not-allowed; background: transparent; }
+.topbar-history .history-btn svg { width: 15px; height: 15px; }
+html[dir="rtl"] .history-back svg, html[dir="rtl"] .history-forward svg { transform: rotate(180deg); }
+.topbar-newtab { color: var(--muted); }
+.topbar-newtab:hover { color: var(--accent); border-color: var(--accent-2); background: var(--accent-soft); }
+
 .topbar-add {
   background: linear-gradient(180deg, var(--accent-2), var(--accent)); border-color: var(--accent); color: #fff;
   box-shadow: 0 8px 18px -10px rgba(79, 70, 229, .8);
@@ -1663,10 +1692,20 @@ html[data-theme="contrast-legacy"] .drop-empty { color: var(--muted-2); }
 .date-wrap { position: relative; min-width: 0; width: 100%; }
 /* فاصلهٔ آیکن باید فیزیکی باشد، نه منطقی: بعضی فیلدهای تاریخ داخل فرم‌ها
    کلاس ltr می‌گیرند و padding-inline-end آن‌ها به سمت مخالف آیکن می‌رفت. */
-.date-wrap .date-input { width: 100%; cursor: pointer; padding-left: 32px; padding-right: 12px; }
-.date-chev { position: absolute; left: 9px; right: auto; top: 50%; transform: translateY(-50%); color: var(--muted-2); pointer-events: none; }
+.date-wrap .date-input { width: 100%; cursor: text; padding-left: 32px; padding-right: 12px; }
+.date-chev {
+  position: absolute; left: 4px; right: auto; top: 50%; transform: translateY(-50%);
+  width: 26px; height: 26px; display: grid; place-items: center; border: 0; border-radius: 7px;
+  background: transparent; color: var(--muted-2); cursor: pointer; transition: .15s;
+}
+.date-chev:hover { color: var(--accent); background: var(--accent-soft); }
+.date-chev:focus-visible { outline: 2px solid var(--accent-2); outline-offset: 1px; }
+.date-input.is-invalid, .date-input[aria-invalid="true"] {
+  border-color: var(--red) !important;
+  box-shadow: 0 0 0 3px rgba(220, 38, 38, .09) !important;
+}
 html[dir="ltr"] .date-wrap .date-input { padding-left: 12px; padding-right: 32px; }
-html[dir="ltr"] .date-chev { left: auto; right: 9px; }
+html[dir="ltr"] .date-chev { left: auto; right: 4px; }
 .date-panel {
   position: fixed; z-index: 165; width: 306px; padding: 11px;
   background: var(--card); border: 1px solid var(--line); border-radius: 16px;
@@ -2889,4 +2928,25 @@ html[data-skin="aurora"] .queue-meter.active { background: linear-gradient(90deg
   html[data-theme="contrast-legacy"] .chip.pink {
     background: #f3f3f3 !important; color: #111 !important; border-color: #aaa !important;
   }
+}
+
+/* نوار ناوبری مرورگر در صفحه‌های باریک */
+@media (max-width: 760px) {
+  .topbar-history .history-btn { width: 28px; height: 28px; }
+}
+@media (max-width: 560px) {
+  .topbar-history { gap: 0; padding: 1px; }
+  .topbar-history .history-btn { width: 27px; height: 27px; }
+  .topbar-newtab { display: none !important; }
+}
+
+/* دکمه‌های تاریخچه یک گروه واحدند و نباید در تم تاریک کارت جداگانه شوند */
+html[dir] .topbar-history .icon-btn.history-btn {
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+}
+html[dir] .topbar-history .icon-btn.history-btn:hover:not(:disabled) {
+  background: var(--paper-2);
+  border-color: transparent;
 }

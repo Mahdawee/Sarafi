@@ -296,6 +296,52 @@ export function calendarToIso(p: CalendarParts): string {
   return isoFromParts(g.y, g.m, g.d);
 }
 
+/** ارقام فارسی/عربی را به ارقام لاتین تبدیل می‌کند تا ورودی دستی تاریخ یکدست شود. */
+export function normalizeDateDigits(value: string): string {
+  return String(value || "")
+    .replace(/[۰-۹]/g, (d) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(d)))
+    .replace(/[٠-٩]/g, (d) => String("٠١٢٣٤٥٦٧٨٩".indexOf(d)));
+}
+
+/** نمونهٔ قالب تاریخِ تقویم فعال برای راهنمای ورودی دستی، مثلاً ۱۴۰۵/۰۹/۲۸. */
+export function calendarInputExample(): string {
+  const p = todayCalendar();
+  return withDigits(`${p.y}/${pad2(p.m)}/${pad2(p.d)}`);
+}
+
+/**
+ * تاریخ تایپ‌شده را به ISO میلادی تبدیل می‌کند.
+ * ورودی می‌تواند ۱۴۰۵/۰۹/۲۸، 1405-9-28، 14050928 یا ISO میلادی 2026-12-19 باشد.
+ * در تقویم شمسی/هجری، سال‌های چهاررقمیِ ۱۷۰۰ تا ۲۲۰۰ به‌صورت میلادی تفسیر می‌شوند
+ * تا کاربر بتواند تاریخ میلادی را هم مستقیم تایپ کند.
+ */
+export function parseDateInput(text: string): string | null {
+  const raw = normalizeDateDigits(text).trim();
+  if (!raw) return null;
+  const groups = raw.split(/[^0-9]+/).filter(Boolean);
+  let y = 0, m = 0, d = 0;
+  if (groups.length === 3) {
+    [y, m, d] = groups.map(Number);
+  } else {
+    const compact = raw.replace(/[^0-9]/g, "");
+    if (compact.length !== 8) return null;
+    y = Number(compact.slice(0, 4));
+    m = Number(compact.slice(4, 6));
+    d = Number(compact.slice(6, 8));
+  }
+  if (!y || m < 1 || m > 12 || d < 1) return null;
+
+  // ورودی میلادی در تقویم شمسی/هجری: سال‌های رایج میلادی را تشخیص می‌دهیم.
+  if (DISPLAY.calendar !== "gregorian" && y >= 1700 && y <= 2200) {
+    const dt = new Date(Date.UTC(y, m - 1, d));
+    if (dt.getUTCFullYear() !== y || dt.getUTCMonth() !== m - 1 || dt.getUTCDate() !== d) return null;
+    return isoFromParts(y, m, d);
+  }
+
+  if (d > monthLength(y, m)) return null;
+  return calendarToIso({ y, m, d });
+}
+
 export function isoToCalendar(iso: string | null | undefined): CalendarParts | null {
   const p = dateOnlyParts(iso);
   if (!p) return null;

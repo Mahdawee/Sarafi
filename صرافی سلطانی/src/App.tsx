@@ -104,6 +104,19 @@ function Shell() {
 
 export default function App() {
   const [ready, setReady] = useState(false);
+  // منوی پیش‌فرض کلیک راست در رابط حذف می‌شود (از صفحهٔ ورود تا همهٔ بخش‌ها).
+  // در فیلدهای متنی و متن انتخاب‌شده دست‌نخورده می‌ماند تا کپی/چسباندن و
+  // ویرایش داده مختل نشود.
+  useEffect(() => {
+    const guard = (e: MouseEvent) => {
+      const el = e.target instanceof Element ? e.target : null;
+      if (!el || el.closest("[data-allow-context-menu], input, textarea, select, [contenteditable]")) return;
+      if (window.getSelection()?.toString().trim()) return;
+      e.preventDefault();
+    };
+    document.addEventListener("contextmenu", guard);
+    return () => document.removeEventListener("contextmenu", guard);
+  }, []);
   const [progress, setProgress] = useState(t("شروع راه‌اندازی…"));
   const [error, setError] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
@@ -141,14 +154,19 @@ export default function App() {
       try {
         await initDatabase((m) => !cancelled && setProgress(m));
         if (cancelled) return;
-        // ترمیم یک‌بارهٔ قیدهای افتتاحیه‌ای که در بکاپ قدیمی در استیتمنت نیامده‌اند.
-        try { await ensureOpeningBalanceStatements(); } catch (e) { console.warn("opening balance repair", e); }
-        if (!cancelled) setProgress("۲۰ — بازسازی قیدهای استیتمنت حواله‌ها، انتقالات، تبادله و چک…");
-        try { await ensureTradeStatements(); } catch (e) { console.warn("trade statements repair", e); }
-        if (cancelled) return;
-        setProgress("۲۵ — آماده‌سازی داده‌های اولیه…");
-        await ensureSeed();
-        await ensureDefaultAdmin();
+        // تب/پنجرهٔ دوم فقط به همان پایگاه داده وصل می‌شود؛ تعمیرات و seed را
+        // دوباره اجرا نمی‌کند تا هنگام کار هم‌زمان دو تب قفل ایجاد نشود.
+        const secondaryTab = new URLSearchParams(window.location.search).get("sarafi-tab") === "1";
+        if (!secondaryTab) {
+          // ترمیم یک‌بارهٔ قیدهای افتتاحیه‌ای که در بکاپ قدیمی در استیتمنت نیامده‌اند.
+          try { await ensureOpeningBalanceStatements(); } catch (e) { console.warn("opening balance repair", e); }
+          if (!cancelled) setProgress("۲۰ — بازسازی قیدهای استیتمنت حواله‌ها، انتقالات، تبادله و چک…");
+          try { await ensureTradeStatements(); } catch (e) { console.warn("trade statements repair", e); }
+          if (cancelled) return;
+          setProgress("۲۵ — آماده‌سازی داده‌های اولیه…");
+          await ensureSeed();
+          await ensureDefaultAdmin();
+        }
         setProgress("۱۰۰ — آماده است");
         if (!cancelled) setReady(true);
       } catch (e: any) {

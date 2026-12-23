@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { afterAll, beforeAll, expect, it } from "vitest";
+import { afterAll, beforeAll, expect, it, vi } from "vitest";
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
 import { act } from "react";
 import { createRoot } from "react-dom/client";
@@ -13,6 +13,7 @@ import { importSqlDump } from "../src/db/sql-import";
 import { ensureDefaultAdmin } from "../src/db/auth";
 import { setSession } from "../src/state/session";
 import { setLang, t } from "../src/i18n/runtime";
+import { calendarToIso, formatCalendarDate, setDisplaySettings } from "../src/lib/jalali";
 
 class NodeAdapter implements SqlAdapter {
   readonly kind = "browser" as const;
@@ -179,6 +180,7 @@ it("زبان رابط کاربری از نوار بالا به انگلیسی و
   expect(english).not.toContain("undefined");
   expect(english).not.toContain("مدیریت حواله");
   await go("#/reports?tab=general");
+  await settle(500);
   expect(document.body.textContent || "").toContain(t("ترازنامه عمومی"));
   await go("#/settings");
   expect(document.body.textContent || "").toContain(t("تنظیمات"));
@@ -382,6 +384,100 @@ it("تنظیمات قدیمی ستون‌های حواله پس از حذف ست
   localStorage.removeItem("soltani.columns.v2");
   await go("#/customers");
 });
+
+it("دکمه‌های بازگشت، جلو و تازه‌سازی مثل مرورگر کار می‌کنند", async () => {
+  await go("#/settings");
+  await settle(160);
+  const journalLink = Array.from(container.querySelectorAll(".sidebar .nav-item"))
+    .find((el) => (el.textContent || "").includes("جمع/بنام")) as HTMLElement | undefined;
+  expect(journalLink).toBeTruthy();
+  await act(async () => { journalLink!.click(); });
+  await settle(240);
+  expect(window.location.hash).toBe("#/journal");
+  const back = container.querySelector(".history-back") as HTMLButtonElement;
+  const forward = container.querySelector(".history-forward") as HTMLButtonElement;
+  const reload = container.querySelector(".history-reload") as HTMLButtonElement;
+  expect(back && forward && reload).toBeTruthy();
+  expect(back.disabled).toBe(false);
+  await act(async () => { back.click(); });
+  await settle(220);
+  expect(window.location.hash).toBe("#/settings");
+  expect((container.querySelector(".history-forward") as HTMLButtonElement).disabled).toBe(false);
+  const fwd = container.querySelector(".history-forward") as HTMLButtonElement;
+  await act(async () => { fwd.click(); });
+  await settle(220);
+  expect(window.location.hash).toBe("#/journal");
+}, 30000);
+
+it("سایدبار فقط بخش‌های اصلی را نشان می‌دهد و زیرشاخه‌های تکراری حذف شده‌اند", async () => {
+  await go("#/");
+  await settle(200);
+  const sidebarText = container.querySelector(".sidebar")?.textContent || "";
+  expect(sidebarText).toContain("گزارشات");
+  expect(sidebarText).toContain("گزارش فعالیت‌ها");
+  expect(sidebarText).toContain("روزنامچه");
+  expect(sidebarText).toContain("مصارف");
+  expect(sidebarText).not.toContain("ترازنامه عمومی");
+  expect(sidebarText).not.toContain("دفتر معاملات");
+  expect(sidebarText).not.toContain("استیتمنت حواله ها");
+  expect(sidebarText).not.toContain("ثبت مشتری جدید");
+}, 30000);
+
+it("بخش‌ها از دکمهٔ اختصاصی در تب جدید باز می‌شوند و منوی کلیک راست حذف شده است", async () => {
+  await go("#/");
+  await settle(180);
+  const row = Array.from(container.querySelectorAll(".sidebar .nav-row"))
+    .find((r) => (r.textContent || "").includes("جمع/بنام")) as HTMLElement | undefined;
+  expect(row).toBeTruthy();
+  const tabBtn = row!.querySelector(".nav-tab-btn") as HTMLButtonElement;
+  expect(tabBtn).toBeTruthy();
+  const open = vi.spyOn(window, "open").mockImplementation(() => ({ opener: null } as any));
+  await act(async () => { tabBtn.click(); });
+  await settle(120);
+  expect(open).toHaveBeenCalledTimes(1);
+  expect(String(open.mock.calls[0][0])).toContain("#/journal");
+  expect(String(open.mock.calls[0][0])).toContain("sarafi-tab=1");
+  expect(open.mock.calls[0][1]).toBe("_blank");
+  open.mockRestore();
+
+  window.getSelection()?.removeAllRanges();
+  const chromeMenu = new MouseEvent("contextmenu", { bubbles: true, cancelable: true });
+  expect(document.body.dispatchEvent(chromeMenu)).toBe(false);
+  const input = document.createElement("input");
+  document.body.appendChild(input);
+  const inputMenu = new MouseEvent("contextmenu", { bubbles: true, cancelable: true });
+  expect(input.dispatchEvent(inputMenu)).toBe(true);
+  input.remove();
+}, 30000);
+
+it("تاریخ را می‌توان با تایپ اعداد به شکل تقویم فعال وارد کرد", async () => {
+  setDisplaySettings({ calendar: "jalali" });
+  await go("#/exchange");
+  await settle(300);
+  const input = container.querySelector<HTMLInputElement>(".date-wrap .date-input")!;
+  expect(input.readOnly).toBe(false);
+  const target = calendarToIso({ y: 1405, m: 1, d: 1 });
+  const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!;
+  await act(async () => {
+    input.focus();
+    setter.call(input, "۱۴۰۵/۰۱/۰۱");
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  await act(async () => { input.blur(); });
+  await settle(120);
+  expect(input.value).toBe(formatCalendarDate(target));
+  expect(input.getAttribute("aria-invalid")).toBeNull();
+
+  await act(async () => {
+    input.focus();
+    setter.call(input, "۱۴۰۵/۱۳/۰۱");
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  await act(async () => { input.blur(); });
+  await settle(80);
+  expect(input.value).toBe(formatCalendarDate(target));
+  expect(input.getAttribute("aria-invalid")).toBe("true");
+}, 30000);
 
 it("خانه‌های خالی تقویم کلاس مستقل دارند و از padding حالت خالی جدول‌ها ارث نمی‌برند", async () => {
   await go("#/exchange");

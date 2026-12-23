@@ -5,8 +5,8 @@ import {
   Loader2, Search, X, XCircle,
 } from "lucide-react";
 import {
-  calendarMonthNames, calendarToIso, formatCalendarDate, isoToCalendar, monthLength,
-  monthStartWeekday, todayCalendar, WEEK_DAYS_SAT,
+  calendarInputExample, calendarMonthNames, calendarToIso, formatCalendarDate, isoToCalendar, monthLength,
+  monthStartWeekday, parseDateInput, todayCalendar, WEEK_DAYS_SAT,
 } from "../lib/jalali";
 import { t } from "../i18n/runtime";
 import { faDigits, persianDigitsEnabled } from "../lib/format";
@@ -166,7 +166,10 @@ export function DatePicker({
   className?: string; style?: React.CSSProperties; title?: string; disabled?: boolean; placeholder?: string;
 }) {
   const iso = String(value || "");
+  const display = iso ? formatCalendarDate(iso) : "";
   const [open, setOpen] = useState(false);
+  const [draft, setDraft] = useState(display);
+  const [invalid, setInvalid] = useState(false);
   const [view, setView] = useState(() => {
     const c = isoToCalendar(iso) || todayCalendar();
     return { y: c.y, m: c.m };
@@ -174,6 +177,24 @@ export function DatePicker({
   const [box, setBox] = useState<{ top?: number; bottom?: number; left: number } | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
+  const lastIso = useRef(iso);
+  const invalidTimer = useRef<number | undefined>(undefined);
+  const example = calendarInputExample();
+
+  useEffect(() => {
+    if (lastIso.current !== iso) {
+      lastIso.current = iso;
+      setDraft(iso ? formatCalendarDate(iso) : "");
+      setInvalid(false);
+      return;
+    }
+    // تغییر تقویم/زبان هنگام بسته‌بودن فیلد باید قالب نمایش را هم عوض کند.
+    if (document.activeElement !== inputRef.current) setDraft(display);
+  }, [iso, display]);
+
+  useEffect(() => () => {
+    if (invalidTimer.current) window.clearTimeout(invalidTimer.current);
+  }, []);
 
   const place = useCallback(() => {
     const r = inputRef.current?.getBoundingClientRect();
@@ -216,6 +237,33 @@ export function DatePicker({
     setOpen(true);
   }
 
+  function flashInvalid() {
+    setInvalid(true);
+    setDraft(display);
+    if (invalidTimer.current) window.clearTimeout(invalidTimer.current);
+    invalidTimer.current = window.setTimeout(() => setInvalid(false), 1800);
+  }
+
+  /** تایپ دستی با Enter/خروج از فیلد نهایی می‌شود؛ تاریخ کامل هم همان لحظه معتبر می‌گردد. */
+  function commitTyped() {
+    if (disabled) return;
+    const text = draft.trim();
+    if (!text) {
+      if (iso) {
+        lastIso.current = "";
+        onChange?.({ target: { value: "" } });
+      }
+      setInvalid(false);
+      return;
+    }
+    const next = parseDateInput(text);
+    if (!next) { flashInvalid(); return; }
+    lastIso.current = next;
+    setDraft(formatCalendarDate(next));
+    setInvalid(false);
+    if (next !== iso) onChange?.({ target: { value: next } });
+  }
+
   function shift(delta: number) {
     setView((v) => {
       let y = v.y, m = v.m + delta;
@@ -227,14 +275,30 @@ export function DatePicker({
 
   function pick(day: number) {
     const next = calendarToIso({ y: view.y, m: view.m, d: day });
+    lastIso.current = next;
+    setDraft(formatCalendarDate(next));
+    setInvalid(false);
     onChange?.({ target: { value: next } });
     setOpen(false);
   }
 
   function pickToday() {
     const t = todayCalendar();
-    onChange?.({ target: { value: calendarToIso(t) } });
+    const next = calendarToIso(t);
+    lastIso.current = next;
+    setDraft(formatCalendarDate(next));
+    setInvalid(false);
+    onChange?.({ target: { value: next } });
     setOpen(false);
+  }
+
+  function clearDate() {
+    lastIso.current = "";
+    setDraft("");
+    setInvalid(false);
+    setOpen(false);
+    onChange?.({ target: { value: "" } });
+    inputRef.current?.focus();
   }
 
   const months = calendarMonthNames();
@@ -245,18 +309,43 @@ export function DatePicker({
   const cells: Array<number | null> = Array.from({ length: lead }, () => null);
   for (let d = 1; d <= days; d++) cells.push(d);
   while (cells.length % 7) cells.push(null);
-  const display = iso ? formatCalendarDate(iso) : "";
 
   return (
     <div className="date-wrap" style={style}>
       <input
-        ref={inputRef} readOnly disabled={disabled} value={display} placeholder={t(placeholder)}
-        title={title || (iso ? String(iso) : placeholder)} className={`input date-input ${className}`}
-        onMouseDown={(e) => { e.preventDefault(); openPanel(); }}
-        onKeyDown={(e) => { if (e.key === "Enter" || e.key === " " || e.key === "ArrowDown") { e.preventDefault(); openPanel(); } }}
+        ref={inputRef} disabled={disabled} value={draft}
+        placeholder={placeholder === "انتخاب تاریخ" ? example : t(placeholder)}
+        title={invalid ? t("تاریخ نامعتبر است") : title || (iso ? String(iso) : `${t("انتخاب تاریخ")} — ${example}`)}
+        className={`input date-input ${invalid ? "is-invalid" : ""} ${className}`}
+        aria-invalid={invalid || undefined}
+        autoComplete="off" inputMode="numeric" spellCheck={false}
+        onFocus={() => setInvalid(false)}
+        onChange={(e) => {
+          const raw = e.target.value;
+          setDraft(raw);
+          setInvalid(false);
+          setOpen(false);
+          // اگر ترکیب فعلی یک تاریخ کامل و معتبر باشد، همان لحظه مقدار را به
+          // فرم می‌دهیم تا ذخیره/فیلتر حتی پیش از blur از تاریخ درست استفاده کند.
+          const next = parseDateInput(raw);
+          if (next) {
+            lastIso.current = next;
+            if (next !== iso) onChange?.({ target: { value: next } });
+          }
+        }}
+        onBlur={commitTyped}
+        onMouseDown={(e) => { if (e.button === 0 && !open) openPanel(); }}
+        onKeyDown={(e) => {
+          if (e.key === "Enter") { e.preventDefault(); commitTyped(); setOpen(false); }
+          else if (e.key === "Escape") { e.preventDefault(); setDraft(display); setInvalid(false); setOpen(false); }
+          else if (e.key === "ArrowDown") { e.preventDefault(); openPanel(); }
+        }}
         aria-haspopup="dialog" aria-expanded={open}
       />
-      <CalendarDays className="date-chev" size={14} />
+      <button type="button" className="date-chev" tabIndex={-1} aria-label={t("انتخاب تاریخ")}
+        title={t("انتخاب تاریخ")} onMouseDown={(e) => e.preventDefault()} onClick={openPanel}>
+        <CalendarDays size={14} />
+      </button>
       {open && box && createPortal(
         <div ref={panelRef} className="date-panel" style={box} role="dialog" aria-label={t("انتخاب تاریخ")}>
           <div className="date-head">
@@ -285,7 +374,7 @@ export function DatePicker({
           </div>
           <div className="date-foot">
             <button type="button" className="date-action" onClick={pickToday}>{t("امروز")}</button>
-            <button type="button" className="date-action muted" onClick={() => { onChange?.({ target: { value: "" } }); setOpen(false); }}>{t("پاک کردن")}</button>
+            <button type="button" className="date-action muted" onClick={clearDate}>{t("پاک کردن")}</button>
           </div>
         </div>,
         document.body
