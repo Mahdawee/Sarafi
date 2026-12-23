@@ -95,7 +95,7 @@ jobs:
         run: |
           NOTES="مدیر لایسنس گرافیکی صرافی سلطانی — ساخته‌شده از کامیت ${GITHUB_SHA:0:7}"
           gh release view license-manager-preview >/dev/null 2>&1 || \
-            gh release create license-manager-preview --prerelease \
+            gh release create license-manager-preview --prerelease --target "$GITHUB_SHA" \
               --title "صرافی سلطانی — مدیر لایسنس (نسخهٔ آزمایشی)" --notes "$NOTES"
           gh release edit license-manager-preview --notes "$NOTES"
           gh release upload license-manager-preview \

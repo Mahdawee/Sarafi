@@ -1,11 +1,16 @@
 #!/usr/bin/env python3
-"""آزمون‌های هستهٔ گرافیکی/پایتونی مدیر لایسنس.
+"""آزمون‌های هستهٔ پایتونی مدیر لایسنس.
+
+این آزمون‌ها هرگز به کلید خصوصی واقعی پروژه وابسته نیستند: در `setUpClass`
+یک جفت‌کلید آزمایشی موقت ساخته می‌شود. به همین دلیل هم روی CI (که
+`keys/private.pem` در مخزن نیست) و هم روی دستگاه توسعه کامل اجرا می‌شوند.
 
 اجرا:
     python -m unittest -v test_core.py
 """
 from __future__ import annotations
 
+import importlib.util
 import json
 import shutil
 import subprocess
@@ -14,14 +19,34 @@ import unittest
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
+from cryptography.hazmat.primitives import serialization
+from cryptography.hazmat.primitives.asymmetric import ec
+
 import license_core as core
+
+
+def _pem_public(key: ec.EllipticCurvePublicKey) -> bytes:
+    return key.public_bytes(
+        serialization.Encoding.PEM,
+        serialization.PublicFormat.SubjectPublicKeyInfo,
+    )
 
 
 class LicenseCoreTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
-        cls.key = core.load_private_key()
-        cls.public = core.load_public_key()
+        # کلید آزمایشی موقت؛ هیچ‌وقت از کلید واقعی پروژه استفاده نمی‌شود
+        # و هیچ فایلی در keys/ واقعی نوشته یا خوانده نمی‌شود.
+        cls.tmp = tempfile.TemporaryDirectory(prefix="sarafi-license-test-")
+        cls.addClassCleanup(cls.tmp.cleanup)
+        cls.workdir = Path(cls.tmp.name)
+        cls.key = ec.generate_private_key(ec.SECP256R1())
+        cls.pem_bytes = cls.key.private_bytes(
+            serialization.Encoding.PEM,
+            serialization.PrivateFormat.PKCS8,
+            serialization.NoEncryption(),
+        )
+        cls.public = cls.key.public_key()
 
     def test_issue_and_verify_roundtrip(self) -> None:
         token, payload = core.issue_license(
@@ -37,7 +62,18 @@ class LicenseCoreTests(unittest.TestCase):
 
     def test_tampered_token_is_rejected(self) -> None:
         token, _ = core.issue_license("مشتری", private_key=self.key)
-        last = "A" if token[-1] != "A" else "B"
+
+        # دستکاری متن لایسنس (بدنهٔ payload)
+        parts = token.split(".")
+        i = len(parts[1]) // 2
+        flipped = "B" if parts[1][i] == "A" else "A"
+        tampered_body = f"{parts[0]}.{parts[1][:i]}{flipped}{parts[1][i + 1:]}.{parts[2]}"
+        with self.assertRaises(core.LicenseError):
+            core.verify_token(tampered_body, public_key=self.public)
+
+        # دستکاری امضا: کاراکتر آخرِ b64url فقط ۲ بیت معنادار دارد،
+        # پس جایگزینی باید با «Q» (مقدار ۱۶) انجام شود تا همیشه تغییر کند.
+        last = "Q" if token[-1] == "A" else "A"
         with self.assertRaises(core.LicenseError):
             core.verify_token(token[:-1] + last, public_key=self.public)
 
@@ -67,11 +103,15 @@ class LicenseCoreTests(unittest.TestCase):
         )
         self.assertEqual(checked["licensee"], "JSON")
 
+    def test_missing_private_key_raises_clear_error(self) -> None:
+        absent = self.workdir / "no-such-key.pem"
+        with self.assertRaises(core.LicenseError):
+            core.load_private_key(absent)
+
     def test_encrypted_backup_roundtrip(self) -> None:
-        pem = core.PRIVATE_PEM.read_bytes()
-        blob = core.backup_private_key(pem, "Strong-Pass-123")
+        blob = core.backup_private_key(self.pem_bytes, "Strong-Pass-123")
         self.assertEqual(blob["format"], core.BACKUP_FORMAT)
-        self.assertEqual(core.restore_private_key(blob, "Strong-Pass-123"), pem)
+        self.assertEqual(core.restore_private_key(blob, "Strong-Pass-123"), self.pem_bytes)
         with self.assertRaises(core.LicenseError):
             core.restore_private_key(blob, "wrong-pass")
 
@@ -86,25 +126,48 @@ class LicenseCoreTests(unittest.TestCase):
             self.assertEqual(registry[-1]["id"], payload["id"])
             self.assertEqual(registry[-1]["licensee"], "پرونده")
 
+    @unittest.skipUnless(importlib.util.find_spec("tkinter"), "tkinter نصب نیست")
+    def test_gui_module_imports(self) -> None:
+        import gui  # noqa: PLC0415
+
+        self.assertTrue(hasattr(gui, "LicenseManagerApp"))
+        self.assertTrue(hasattr(gui, "main"))
+
     @unittest.skipUnless(shutil.which("node"), "Node.js برای آزمون سازگاری نصب نیست")
     def test_node_cli_accepts_python_token_and_vice_versa(self) -> None:
-        token, _ = core.issue_license("سازگاری", private_key=self.key)
+        """سازگاری دوطرفه با CLI واقعی نود — روی یک کپی موقت با کلید آزمایشی.
+
+        کلید واقعی پروژه و پوشهٔ licenses/ اصلی هرگز دست نمی‌خورند.
+        """
         with tempfile.TemporaryDirectory() as tmp:
-            path = Path(tmp) / "license.txt"
-            path.write_text(token + "\n", encoding="utf-8")
+            work = Path(tmp)
+            shutil.copy2(core.HERE / "cli.mjs", work / "cli.mjs")
+            keys = work / "keys"
+            keys.mkdir()
+            (keys / "private.pem").write_bytes(self.pem_bytes)
+            (keys / "public.pem").write_bytes(_pem_public(self.public))
+
+            # ۱) پایتون امضا می‌کند، CLI واقعی نود بررسی می‌کند
+            token, _ = core.issue_license("سازگاری", private_key=self.key)
+            lic = work / "license.txt"
+            lic.write_text(token + "\n", encoding="utf-8")
             result = subprocess.run(
-                ["node", "cli.mjs", "verify", str(path)],
-                cwd=core.HERE, capture_output=True, text=True, timeout=60,
+                ["node", "cli.mjs", "verify", str(lic)],
+                cwd=work, stdin=subprocess.DEVNULL,
+                capture_output=True, encoding="utf-8", errors="replace", timeout=60,
             )
             self.assertEqual(result.returncode, 0, result.stderr)
             self.assertIn("سازگاری", result.stdout)
 
-        issued = subprocess.run(
-            ["node", "cli.mjs", "issue", "از نود", "0", "", "صرافی"],
-            cwd=core.HERE, capture_output=True, text=True, timeout=60,
-        )
-        self.assertEqual(issued.returncode, 0, issued.stderr)
-        self.assertEqual(core.verify_token(issued.stdout.strip(), public_key=self.public)["licensee"], "از نود")
+            # ۲) CLI واقعی نود صادر می‌کند، پایتون بررسی می‌کند
+            issued = subprocess.run(
+                ["node", "cli.mjs", "issue", "از نود", "0", "", "صرافی"],
+                cwd=work, stdin=subprocess.DEVNULL,
+                capture_output=True, encoding="utf-8", errors="replace", timeout=60,
+            )
+            self.assertEqual(issued.returncode, 0, issued.stderr + issued.stdout)
+            checked = core.verify_token(issued.stdout.strip(), public_key=self.public)
+            self.assertEqual(checked["licensee"], "از نود")
 
 
 if __name__ == "__main__":
