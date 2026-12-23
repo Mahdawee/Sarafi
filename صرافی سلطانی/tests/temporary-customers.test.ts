@@ -8,7 +8,7 @@ import { ensureSeed } from "../src/db/seed";
 import { currencies, setOpeningBalance } from "../src/db/accounting";
 import {
   archiveStaleTemporaryCustomers, findReusableTemporaryCustomer, mergeTemporaryCustomers,
-  reopenTemporaryCustomer,
+  reopenTemporaryCustomer, temporaryIdentityError,
 } from "../src/db/customerLifecycle";
 import { customerList } from "../src/db/queries";
 
@@ -89,6 +89,13 @@ describe("چرخهٔ عمر مشتریان متفرقه", () => {
     await run(`UPDATE customers SET status='archived' WHERE uid=?`, [a.uid]);
     const reopened = await reopenTemporaryCustomer(await first<any>(`SELECT * FROM customers WHERE uid=?`, [a.uid]));
     expect(reopened.status).toBe("active");
+  });
+
+  it("بدون تلیفون/تذکره، یادداشت یا آدرس هویت متفرقه را کامل می‌کند", async () => {
+    expect(temporaryIdentityError({ firstname: "مشتری", lastname: "ناشناس" })).toBeTruthy();
+    expect(temporaryIdentityError({ firstname: "مشتری", lastname: "ناشناس", notes: "از بازار" })).toBeNull();
+    expect(temporaryIdentityError({ firstname: "مشتری", lastname: "ناشناس", address: "کابل" })).toBeNull();
+    expect(temporaryIdentityError({ firstname: "مشتری", lastname: "ناشناس", phone: "07000000000" })).toBeNull();
   });
 
   it("حساب دائم با همان تلیفون بازاستفاده می‌شود و با بازکردن دوباره متفرقه نمی‌شود", async () => {

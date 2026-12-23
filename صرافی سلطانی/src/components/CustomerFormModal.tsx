@@ -105,12 +105,12 @@ export function CustomerFormModal({
     if (!isEditing && isTemporary) {
       const identityError = temporaryIdentityError({
         firstname: f.firstname, lastname: f.lastname, phone: f.phone, tazkira: f.tazkira,
-        father_name: f.father_name, address: f.address,
+        father_name: f.father_name, address: f.address, notes: f.notes,
       });
       if (identityError) { toast.push(identityError, "error"); return; }
       const existing = await findReusableTemporaryCustomer({
         firstname: f.firstname, lastname: f.lastname, phone: f.phone, tazkira: f.tazkira,
-        father_name: f.father_name, address: f.address,
+        father_name: f.father_name, address: f.address, notes: f.notes,
       });
       if (existing) {
         const reopened = await reopenTemporaryCustomer(existing);

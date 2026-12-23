@@ -16,6 +16,7 @@ export interface TemporaryIdentity {
   tazkira?: string | null;
   father_name?: string | null;
   address?: string | null;
+  notes?: string | null;
 }
 
 export const TEMPORARY_ARCHIVE_DAYS = 60;
@@ -58,7 +59,8 @@ export function displayName(row: any): string {
 }
 
 function identityHint(identity: TemporaryIdentity): string {
-  return normalizeName(identity.address || identity.father_name);
+  // یادداشت آخرین راهنماست؛ آدرس/نام پدر دقیق‌ترند و اولویت دارند.
+  return normalizeName(identity.address || identity.father_name || identity.notes);
 }
 
 /** آیا برای یک حساب متفرقه، مشخصهٔ کافی برای جدا نشدن دو نفر وجود دارد؟ */
@@ -66,7 +68,7 @@ export function temporaryIdentityError(identity: TemporaryIdentity): string | nu
   const name = normalizeName(`${identity.firstname || ""} ${identity.lastname || ""}`);
   if (!name) return "نام مشتری را وارد کنید";
   if (!normalizePhone(identity.phone) && !normalizeTazkira(identity.tazkira) && !identityHint(identity)) {
-    return "برای مشتری متفرقه، تلیفون یا نمبر تذکره را وارد کنید؛ اگر ندارد، آدرس یا نام پدر را حتماً بنویسید";
+    return "برای مشتری متفرقه، تلیفون یا نمبر تذکره را وارد کنید؛ اگر ندارد، آدرس، نام پدر یا یادداشت را حتماً بنویسید";
   }
   return null;
 }
