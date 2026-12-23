@@ -414,7 +414,7 @@ $form.Font = New-Object System.Drawing.Font("Segoe UI", 9.5)
 $form.MinimumSize = New-Object System.Drawing.Size(820, 560)
 
 $status = New-Object System.Windows.Forms.StatusStrip
-$statusLabel = New-Object System.Windows.Forms.StatusStripStatusLabel
+$statusLabel = New-Object System.Windows.Forms.ToolStripStatusLabel
 $statusLabel.Spring = $true
 $statusLabel.TextAlign = [System.Drawing.ContentAlignment]::MiddleRight
 [void]$status.Items.Add($statusLabel)
