@@ -78,6 +78,27 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
+      - name: نمایش خطای ساخت (خلاصه + annotation)
+        if: failure()
+        shell: bash
+        run: |
+          LOG="$RUNNER_TEMP/tauri-build.log"
+          if [ -f "$LOG" ]; then
+            {
+              echo '### خطای ساخت Tauri (ویندوز)'
+              echo '```'
+              grep -E "error(\[E[0-9]+\]|:)" "$LOG" | head -40
+              echo '--- tail ---'
+              tail -n 50 "$LOG"
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
+            grep -E "error(\[E[0-9]+\]|:)" "$LOG" | head -25 | while IFS= read -r line; do
+              echo "::error::$line"
+            done
+          else
+            echo "::error::tauri-build.log پیدا نشد"
+          fi
+
       - name: آماده‌سازی فایل خروجی
         shell: bash
         run: |
