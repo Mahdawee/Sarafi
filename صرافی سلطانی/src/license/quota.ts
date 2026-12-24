@@ -1,4 +1,5 @@
-import { getMeta, scalar } from "../db/database";
+import { getMeta, isTauri, scalar } from "../db/database";
+import { invoke } from "@tauri-apps/api/core";
 import {
   currentDeviceCode,
   ownerStoredPayload,
@@ -12,9 +13,9 @@ import {
  * ۵۰ انتقال و ۵۰ چک. با فعال شدن لایسنس (توکن امضاشده یا کد owner) همهٔ
  * سقف‌ها برداشته می‌شوند.
  *
- * اعمال سقف در لایهٔ داده (همین ماژول + فراخوانی از مسیرهای ثبت) انجام
- * می‌شود؛ سخت‌سازی غیرقابل‌دورزدن (انتقال بررسی به لایهٔ Rust و بستن دسترسی
- * مستقیم SQL) در مرحلهٔ بعدی انجام می‌شود.
+ * اعمال سقف در لایهٔ داده (همین ماژول + فراخوانی از مسیرهای ثبت) برای
+ * مرورگر انجام می‌شود؛ در نسخهٔ دسکتاپ/موبایل، گیت نهایی در لایهٔ Rust
+ * (db_gate.rs) است و دسترسی مستقیم SQL از وب‌ویو بسته شده است.
  */
 export const FREE_LIMITS = {
   customers: 5,
@@ -50,6 +51,16 @@ const QUOTA_LABEL: Record<QuotaKind, string> = {
  * معتبرِ امضاشده روی همین دستگاه → بدون سقف.
  */
 export async function isUnlimited(): Promise<boolean> {
+  // دسکتاپ/موبایل: وضعیت فعال‌سازی از فایل لایهٔ Rust می‌آید (همیشه دوباره
+  // راستی‌آزمایی می‌شود؛ فایل دستکاری‌شده به ضرر مهاجم است).
+  if (isTauri()) {
+    try {
+      const st = await invoke<{ licensed: boolean }>("activation_status");
+      return !!st.licensed;
+    } catch {
+      return false; // امنیت‌محور: در صورت خطا، سقف اعمال می‌شود
+    }
+  }
   try {
     if (ownerStoredPayload()) return true;
     const stored = storedLicenseText();

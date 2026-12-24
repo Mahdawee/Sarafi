@@ -3009,14 +3009,21 @@ html[dir] .topbar-history .icon-btn.history-btn:hover:not(:disabled) {
 .license-foot { border-top: 1px solid var(--line); margin-top: 16px; padding-top: 10px; text-align: center; color: var(--muted-2); font-size: 9.5px; }
 
 /* ---------- ورود: نمایش رمز، هشدار Caps Lock ---------- */
+/* چشمِ داخل فیلد: فقط سمت راست (در هر دو جهت متن) و فقط یکی؛
+   نشانگر داخلی WebView/مرورگر هم پنهان می‌شود تا چشم دوم دیده نشود. */
 .pw-wrap { position: relative; }
-.pw-wrap .ms-login-input { padding-inline-end: 38px !important; }
+.pw-wrap .ms-login-input { padding-right: 40px !important; padding-left: 15px !important; }
 .pw-eye {
-  position: absolute; top: 50%; transform: translateY(-50%); inset-inline-end: 7px;
+  position: absolute; top: 50%; transform: translateY(-50%);
+  right: 7px; left: auto;
   width: 32px; height: 32px; display: inline-flex; align-items: center; justify-content: center;
   border: 0; background: transparent; color: var(--muted); border-radius: 8px; cursor: pointer; padding: 0;
 }
 .pw-eye:hover { color: var(--ink); background: var(--paper-2); }
+input[type="password"]::-ms-reveal,
+input[type="password"]::-ms-clear { display: none !important; }
+input[type="password"]::-webkit-credentials-auto-fill-button,
+input[type="password"]::-webkit-strong-password-auto-fill-button { display: none !important; -webkit-appearance: none; }
 .caps-warn {
   display: flex; align-items: center; gap: 6px; font-size: 11.5px; font-weight: 600;
   color: #92400e; background: #fef3c7; border: 1px solid #fde68a;
@@ -3040,3 +3047,10 @@ html[data-theme="contrast-legacy"] .caps-warn { color: #111; background: #ffe9a8
 /* ---------- سقف‌های لایسنس در تنظیمات ---------- */
 .license-quota { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 2px; }
 .license-activate-form { margin-top: 10px; }
+
+/* ---------- فراموشی رمز عبور ---------- */
+.ms-login-forgot {
+  display: block; width: 100%; margin-top: 12px; padding: 0; border: 0; background: none;
+  color: var(--accent); font-size: 11.5px; font-weight: 700; cursor: pointer; text-align: center;
+}
+.ms-login-forgot:hover { text-decoration: underline; }

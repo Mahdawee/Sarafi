@@ -13,7 +13,7 @@ import {
 } from "../db/database";
 import { importSqlFile, type ImportProgress, type ImportResult } from "../db/sql-import";
 import { databaseStats, exportJsonBackup, exportSqlBackup } from "../db/export";
-import { changePassword, changeUsername, createUser, ensureDefaultAdmin } from "../db/auth";
+import { changePassword, changeUsername, createUserWithRecovery, ensureDefaultAdmin } from "../db/auth";
 import { approvePendingTransactions } from "../db/accounting";
 import { Confirm, CustomerPicker, DatePicker, Field, Logo, Notice, PageHead, SearchSelect, useToast } from "../components/ui";
 import { fmt } from "../lib/format";
@@ -245,6 +245,7 @@ function AccountTab() {
   const [busyP, setBusyP] = useState(false);
   const [nu, setNu] = useState({ name: "", username: "", password: "", role: "user" });
   const [busyN, setBusyN] = useState(false);
+  const [createdKey, setCreatedKey] = useState<string | null>(null);
   const navigate = useNavigate();
 
   // اگر نام کاربری در تب دیگری عوض شد، ورودی این‌جا هم تازه بماند؛
@@ -298,10 +299,11 @@ function AccountTab() {
     if (nu.password.length < 6) { toast.push("رمز عبور باید حداقل ۶ حرف باشد", "error"); return; }
     setBusyN(true);
     try {
-      await createUser({ name, username, password: nu.password, role: nu.role as any });
+      const created = await createUserWithRecovery({ name, username, password: nu.password, role: nu.role as any });
+      setCreatedKey(created.recoveryKey);
       setNu({ name: "", username: "", password: "", role: "user" });
       refresh();
-      toast.push(`کاربر «${name}» ساخته شد`);
+      toast.push(`کاربر «${name}» ساخته شد — کلید بازیابی را به او بدهید`);
     } catch (e: any) {
       toast.push(t(String(e?.message || e)), "error");
     } finally {
@@ -409,6 +411,13 @@ function AccountTab() {
                 {busyN ? <span className="spinner light" /> : <UserPlus size={15} />} ساخت کاربر
               </button>
             </div>
+            {createdKey && (
+              <div className="notice warn" style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap", marginTop: 10 }}>
+                <div>کلید بازیابی کاربر تازه: <b dir="ltr" style={{ letterSpacing: 1 }}>{createdKey}</b> — فقط یک بار نمایش داده می‌شود.</div>
+                <button className="btn btn-sm" onClick={() => { navigator.clipboard?.writeText(createdKey); toast.push("کلید کپی شد"); }}>کپی</button>
+                <button className="btn btn-sm" onClick={() => setCreatedKey(null)}>بستن</button>
+              </div>
+            )}
           </div>
         </div>
       )}

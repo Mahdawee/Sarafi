@@ -10,6 +10,38 @@ import {
 
 let seeded = false;
 
+/**
+ * کاربران ازپیش‌ساخته — روی هر پایگاه‌داده‌ای (تازه، وارداتی، قدیمی) باید
+ * موجود باشند تا نام‌های کاربری و رمزهای اعلام‌شده همیشه کار کنند؛
+ * اگر نام کاربری از بکاپِ وارداتی از قبل وجود داشته باشد دست نمی‌خوریم.
+ * کلید بازیابی (فراموشی رمز) هم برای هر سه حساب تعریف و هش می‌شود.
+ */
+export const SEED_USERS = [
+  { username: "admin", password: "admin123", name: "مدیر سیستم", role: "admin", recovery: "SRF-7K3M-9Q2Z-XW51" },
+  { username: "manager", password: "manager123", name: "مدیر شعبه", role: "manager", recovery: "SRF-4B8N-2XK7-RT36" },
+  { username: "viewer", password: "viewer123", name: "بیننده", role: "viewer", recovery: "SRF-9C5P-1ZJD-MH84" },
+] as const;
+
+async function ensureSeedUsers(): Promise<void> {
+  const now = nowSql();
+  for (const u of SEED_USERS) {
+    const row = await first<any>(`SELECT * FROM users WHERE LOWER(username)=LOWER(?) LIMIT 1`, [u.username]);
+    if (!row) {
+      await insertRow("users", {
+        uid: uid("USR"), name: u.name, username: u.username,
+        password: hashPassword(u.password), recovery_hash: hashPassword(u.recovery),
+        status: "active", role: u.role, list_type: "white_list",
+        is_customer: "no", is_channel: "no", channel_account: "no",
+        language: "fa", created_at: now, import_query: "no",
+      });
+    } else if (!row.recovery_hash) {
+      try {
+        await run(`UPDATE users SET recovery_hash=? WHERE id=?`, [hashPassword(u.recovery), row.id]);
+      } catch { /* ستون در بکاپ قدیمی نیست؛ در بوت بعدی پس از تطبیق اسکیما دوباره */ }
+    }
+  }
+}
+
 export async function ensureSeed(): Promise<void> {
   if (seeded) return;
   // فقط وجود یک مشتری کافی است؛ COUNT(*) روی پایگاه‌دادهٔ بزرگ در هر راه‌اندازی گران است.
@@ -20,6 +52,9 @@ export async function ensureSeed(): Promise<void> {
     await seedBase();
     if (!blank) await seedDemo();
   }
+  await ensureSeedUsers();
+  // پایان seed — گیت لایسنس/سقف در لایهٔ Rust فقط پس از این علامت فعال می‌شود.
+  await run(`INSERT INTO _soltani_meta(k,v) VALUES('seed_done','1') ON CONFLICT(k) DO UPDATE SET v='1'`);
   seeded = true;
 }
 

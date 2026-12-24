@@ -1,5 +1,5 @@
 //! صرافی سلطانی — لایهٔ بومی Tauri
-//! SQLite از طریق plugin-sql، انتخاب فایل از طریق plugin-dialog و نوشتن جریانی بکاپ توسط دستورهای بومی.
+//! SQLite از طریق دستورهای بومی db_gate.rs، انتخاب فایل از طریق plugin-dialog و نوشتن جریانی بکاپ توسط دستورهای بومی.
 
 use std::collections::HashMap;
 use std::fs::File;
@@ -9,6 +9,8 @@ use std::sync::Mutex;
 use std::time::{SystemTime, UNIX_EPOCH};
 use tauri::State;
 use tauri_plugin_fs::{FsExt, OpenOptions};
+
+mod db_gate;
 
 struct BackupSession {
     path: PathBuf,
@@ -108,8 +110,8 @@ pub fn run() {
 
     builder
         .manage(BackupSessions::default())
-        .invoke_handler(tauri::generate_handler![backup_begin, backup_chunk, backup_finish, backup_abort, save_file_bytes])
-        .plugin(tauri_plugin_sql::Builder::default().build())
+        .manage(db_gate::DbState::default())
+        .invoke_handler(tauri::generate_handler![backup_begin, backup_chunk, backup_finish, backup_abort, save_file_bytes, db_gate::db_init, db_gate::db_select, db_gate::db_execute, db_gate::db_close, db_gate::activation_save, db_gate::activation_clear, db_gate::activation_status])
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_fs::init())
         .setup(|_app| {

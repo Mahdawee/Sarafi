@@ -71,8 +71,8 @@ export function licenseParts(text: string): { body: Uint8Array; signature: Uint8
   return { body: b64ToBytes(parts[1]), signature: b64ToBytes(parts[2]) };
 }
 
-/** کد دستگاه پایدار؛ لایسنس می‌تواند به این کد قفل شود. */
-export async function currentDeviceCode(): Promise<string> {
+/** شناسهٔ خام دستگاه (local UUID) — لایهٔ Rust هم با همین می‌سازد. */
+export function deviceSeedId(): string {
   let id = "";
   try { id = localStorage.getItem(DEVICE_STORAGE_KEY) || ""; } catch { /* noop */ }
   if (!id) {
@@ -80,7 +80,12 @@ export async function currentDeviceCode(): Promise<string> {
       || `dev-${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
     try { localStorage.setItem(DEVICE_STORAGE_KEY, id); } catch { /* noop */ }
   }
-  const raw = `${id}|${LICENSE_PRODUCT}`;
+  return id;
+}
+
+/** کد دستگاه پایدار؛ لایسنس می‌تواند به این کد قفل شود. */
+export async function currentDeviceCode(): Promise<string> {
+  const raw = `${deviceSeedId()}|${LICENSE_PRODUCT}`;
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(raw));
   const b = new Uint8Array(digest).slice(0, 10);
   const hex = Array.from(b, (x) => x.toString(16).padStart(2, "0")).join("").toUpperCase();

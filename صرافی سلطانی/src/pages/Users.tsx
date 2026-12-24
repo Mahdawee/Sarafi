@@ -3,7 +3,7 @@ import { KeyRound, Plus, ShieldCheck, Trash2, UserCog, UserX } from "lucide-reac
 import { useApp } from "../state/app";
 import { useAsync } from "../lib/hooks";
 import { all, run } from "../db/database";
-import { createUser } from "../db/auth";
+import { adminSetPassword, createUserWithRecovery } from "../db/auth";
 import { updateRow } from "../db/util";
 import { DateText, Empty, Field, Modal, PageHead, useToast, UserCell } from "../components/ui";
 import { getSession } from "../state/session";
@@ -17,6 +17,11 @@ export default function Users() {
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [f, setF] = useState({ name: "", username: "", password: "", role: "manager", branch_id: "", language: "fa", list_type: "black_list", status: "active" });
+  const [resetU, setResetU] = useState<any>(null);
+  const [np, setNp] = useState("");
+  const [rotate, setRotate] = useState(false);
+  const [resetBusy, setResetBusy] = useState(false);
+  const [lastKey, setLastKey] = useState<string | null>(null);
   const sess = getSession();
   const tableScope = useRef<HTMLDivElement>(null);
   const cols = useColumnVisibility("users");
@@ -36,12 +41,13 @@ export default function Users() {
   async function add() {
     setBusy(true);
     try {
-      await createUser({
+      const created = await createUserWithRecovery({
         name: f.name, username: f.username, password: f.password, role: f.role,
         branchId: f.branch_id || sess?.branch_id, language: f.language,
         listType: f.list_type, status: f.status,
       });
-      toast.push("کاربر ساخته شد"); setOpen(false);
+      setLastKey(created.recoveryKey);
+      toast.push("کاربر ساخته شد — کلید بازیابی را به او بدهید"); setOpen(false);
       setF({ name: "", username: "", password: "", role: "manager", branch_id: "", language: "fa", list_type: "black_list", status: "active" });
       reload(); refresh();
     } catch (e: any) { toast.push(String(e?.message || e), "error"); } finally { setBusy(false); }
@@ -50,6 +56,19 @@ export default function Users() {
     await updateRow("users", u.id, { status: u.status === "active" ? "inactive" : "active" });
     reload(); refresh(); toast.push("وضعیت کاربر تغییر کرد");
   }
+  async function doReset() {
+    if (!resetU) return;
+    if (np.length < 6) { toast.push("رمز عبور باید حداقل ۶ حرف باشد", "error"); return; }
+    setResetBusy(true);
+    try {
+      const r = await adminSetPassword(resetU.id, np, rotate);
+      if (r.recoveryKey) setLastKey(r.recoveryKey);
+      toast.push(rotate ? "رمز عبور بازنشانی شد — کلید بازیابی تازه را بدهید" : "رمز عبور بازنشانی شد");
+      setResetU(null); setNp(""); setRotate(false);
+      reload(); refresh();
+    } catch (e: any) { toast.push(String(e?.message || e), "error"); } finally { setResetBusy(false); }
+  }
+
   async function remove(u: any) {
     if (u.username === sess?.username) { toast.push("حساب خودتان را حذف نمی‌توانید", "error"); return; }
     if (u.role === "admin" && rows.filter((x) => x.role === "admin" && x.status === "active").length <= 1) {
@@ -60,6 +79,13 @@ export default function Users() {
 
   return (
     <>
+      {lastKey && (
+        <div className="notice warn" style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+          <div>کلید بازیابی جدید: <b dir="ltr" style={{ letterSpacing: 1 }}>{lastKey}</b> — فقط یک بار نمایش داده می‌شود؛ آن را به کاربر بدهید.</div>
+          <button className="btn btn-sm" onClick={() => { navigator.clipboard?.writeText(lastKey); toast.push("کلید کپی شد"); }}>کپی</button>
+          <button className="btn btn-sm" onClick={() => setLastKey(null)}>بستن</button>
+        </div>
+      )}
       <PageHead title="کاربران و دسترسی‌ها" desc="مدیریت کاربران سیستم"
         actions={<><ColumnMenu labels={["شماره", "نام", "نام کاربری", "وضعیت", "شعبه", "نقش", "آخرین ورود", "عملیات"]}
           hidden={cols.hidden} onToggle={cols.toggle} onReset={cols.reset}
@@ -86,6 +112,7 @@ export default function Users() {
                     <td><DateText value={u.last_login_at} withTime /></td>
                     <td>
                       <div className="tbl-act">
+                        <button className="act" title="بازنشانی رمز عبور" onClick={() => { setResetU(u); setNp(""); setRotate(false); }}><KeyRound /></button>
                         <button className="act" title="تغییر وضعیت" onClick={() => toggle(u)}><UserX /></button>
                         <button className="act danger" title="حذف" onClick={() => remove(u)}><Trash2 /></button>
                       </div>
@@ -135,6 +162,27 @@ export default function Users() {
           </Field>
         </div>
         <div className="notice info" style={{ marginTop: 12 }}><div>رمز عبور باید حداقل ۶ حرف باشد. نقش «بیننده» فقط اجازهٔ مشاهده دارد.</div></div>
+      </Modal>
+
+      <Modal open={!!resetU} onClose={() => setResetU(null)} title={resetU ? `بازنشانی رمز عبور «${resetU.name}»` : ""}
+        footer={<>
+          <button className="btn btn-primary" disabled={resetBusy} onClick={() => void doReset()}>
+            {resetBusy ? <span className="spinner light" /> : <KeyRound size={15} />} بازنشانی رمز
+          </button>
+          <button className="btn" onClick={() => setResetU(null)}>انصراف</button>
+        </>}>
+        <div className="grid grid-2" style={{ marginBottom: 8 }}>
+          <div className="field"><label>رمز عبور جدید</label>
+            <input className="input ltr" type="password" value={np} onChange={(e) => setNp(e.target.value)} autoComplete="new-password" />
+          </div>
+          <div className="field"><label>گزینه‌ها</label>
+            <label style={{ display: "flex", alignItems: "center", gap: 7, fontSize: 12, marginTop: 8 }}>
+              <input type="checkbox" checked={rotate} onChange={(e) => setRotate(e.target.checked)} />
+              کلید بازیابی تازه بساز (کلید قبلی باطل می‌شود)
+            </label>
+          </div>
+        </div>
+        <div className="muted-note">رمز جدید بلافاصله اعمال می‌شود؛ کاربر با همان نام کاربری قبلی و رمز تازه وارد می‌شود.</div>
       </Modal>
     </>
   );

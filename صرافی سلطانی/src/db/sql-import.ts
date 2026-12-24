@@ -6,7 +6,16 @@
  * • ستون‌های تازهٔ بکاپ به جدول موجود اضافه می‌شوند (بدون از دست رفتن داده).
  * • همهٔ ردیف‌ها با پارامتر امن و در تراکنش ذخیره می‌شوند.
  */
-import { acquireTxLock, db, normalizeImportedDates, normalizeStatementVisibility, run, tableColumns, type SqlValue } from "./database";
+import {
+  acquireTxLock,
+  db,
+  normalizeImportedDates,
+  normalizeStatementVisibility,
+  run,
+  setRestoreMode,
+  tableColumns,
+  type SqlValue,
+} from "./database";
 import { TABLES } from "./schema.generated";
 import { clearCompanyCache, clearCurrencyCache, clearCustomerNameCache, ensureOpeningBalanceStatements, ensureTradeStatements } from "./accounting";
 
@@ -359,7 +368,7 @@ async function insertBatch(table: string, columns: string[], rows: SqlValue[][],
   }
 }
 
-export async function importSqlDump(
+async function importSqlDumpInner(
   rawText: string,
   options: { replace?: boolean; onProgress?: (p: ImportProgress) => void } = {}
 ): Promise<ImportResult> {
@@ -692,7 +701,7 @@ export interface StreamImportOptions {
  * وارد‌سازی دامپ SQL بدون خواندن کل فایل در حافظه.
  * برای فایل‌های ده‌ها گیگابایتی روی نسخهٔ دسکتاپ (SQLite) استفاده می‌شود.
  */
-export async function importSqlStream(
+async function importSqlStreamInner(
   stream: ReadableStream<Uint8Array>,
   options: StreamImportOptions = {}
 ): Promise<ImportResult> {
@@ -855,7 +864,7 @@ export async function importSqlStream(
  * خواندن و وارد کردن یک فایل SQL از روی دیسک؛ برای فایل بزرگ هیچ‌گاه
  * کل فایل را در یک رشته یا یک ArrayBuffer بار نمی‌کند.
  */
-export async function importSqlFile(file: File, options: StreamImportOptions = {}): Promise<ImportResult> {
+async function importSqlFileInner(file: File, options: StreamImportOptions = {}): Promise<ImportResult> {
   const probeBuf = await file.slice(0, Math.min(file.size, 1024 * 1024)).arrayBuffer();
   const head = new Uint8Array(probeBuf.slice(0, 4));
   const encoding = head[0] === 0xff && head[1] === 0xfe ? "utf-16le"
@@ -892,4 +901,41 @@ function fileSliceStream(file: File, chunkSize = 4 * 1024 * 1024): ReadableStrea
       } catch (e) { controller.error(e); }
     },
   });
+}
+
+/* ------------------------------------------------------------------ */
+/* پرچم بازیابی بکاپ — گیت سقف در لایهٔ Rust این مسیرها را رد می‌کند     */
+/* ------------------------------------------------------------------ */
+
+export async function importSqlDump(
+  rawText: string,
+  options: { replace?: boolean; onProgress?: (p: ImportProgress) => void } = {}
+): Promise<ImportResult> {
+  setRestoreMode(true);
+  try {
+    return await importSqlDumpInner(rawText, options);
+  } finally {
+    setRestoreMode(false);
+  }
+}
+
+export async function importSqlStream(
+  stream: ReadableStream<Uint8Array>,
+  options: StreamImportOptions = {}
+): Promise<ImportResult> {
+  setRestoreMode(true);
+  try {
+    return await importSqlStreamInner(stream, options);
+  } finally {
+    setRestoreMode(false);
+  }
+}
+
+export async function importSqlFile(file: File, options: StreamImportOptions = {}): Promise<ImportResult> {
+  setRestoreMode(true);
+  try {
+    return await importSqlFileInner(file, options);
+  } finally {
+    setRestoreMode(false);
+  }
 }

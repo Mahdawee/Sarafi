@@ -14,6 +14,9 @@ import {
   type LicensePayload,
 } from "../license/license";
 import { quotaStatus, type QuotaStatus } from "../license/quota";
+import { invoke } from "@tauri-apps/api/core";
+import { isTauri } from "../db/database";
+import { deviceSeedId } from "../license/license";
 
 /**
  * دروازهٔ لایسنس — نسخهٔ رایگان:
@@ -23,8 +26,8 @@ import { quotaStatus, type QuotaStatus } from "../license/quota";
  * فعال‌سازی لایسنس از «تنظیمات → سیستم → لایسنس برنامه» انجام می‌شود و با
  * لایسنس معتبر همهٔ سقف‌ها برداشته می‌شود.
  *
- * سخت‌سازی غیرقابل‌دورزدن (انتقال بررسی به لایهٔ Rust و بستن دسترسی مستقیم
- * SQL) در مرحلهٔ بعدی انجام می‌شود؛ فعلاً بررسی در لایهٔ داده و متمرکز است.
+ * سخت‌سازی: در نسخهٔ دسکتاپ/موبایل گیت نهایی در لایهٔ Rust (db_gate.rs)
+ * اعمال می‌شود و دسترسی مستقیم SQL از وب‌ویو بسته شده است.
  */
 export function LicenseGate({ children }: { children: React.ReactNode }) {
   return <>{children}</>;
@@ -68,6 +71,10 @@ export function LicenseInfoCard() {
     setError("");
     try {
       if (await ownerCodeMatches(raw)) {
+        if (isTauri()) {
+          // در دسکتاپ، فعال‌سازی باید در لایهٔ Rust ذخیره و راستی‌آزمایی شود.
+          await invoke("activation_save", { deviceId: deviceSeedId(), ownerInput: raw });
+        }
         saveOwnerActivation(makeOwnerActivation());
         setText("");
         setChanging(false);
@@ -77,6 +84,9 @@ export function LicenseInfoCard() {
       const code = device || await currentDeviceCode();
       const res = await verifyLicense(raw, code);
       if (!res.ok || !res.payload) { setError(res.error || "لایسنس معتبر نیست"); return; }
+      if (isTauri()) {
+        await invoke("activation_save", { deviceId: deviceSeedId(), token: raw });
+      }
       saveLicenseText(raw);
       setText("");
       setChanging(false);
@@ -133,7 +143,12 @@ export function LicenseInfoCard() {
           <div className="card-actions" style={{ justifyContent: "flex-start" }}>
             <button className="btn btn-sm" onClick={copy}><Copy size={14} /> {copied ? "کپی شد" : "کپی کد دستگاه"}</button>
             <button className="btn btn-sm" onClick={() => setChanging(true)}><KeyRound size={14} /> تغییر لایسنس</button>
-            <button className="btn btn-sm" onClick={() => { clearLicenseText(); clearOwnerActivation(); void load(); }}>حذف لایسنس</button>
+            <button className="btn btn-sm" onClick={() => {
+              clearLicenseText();
+              clearOwnerActivation();
+              if (isTauri()) void invoke("activation_clear").catch(() => { /* noop */ });
+              void load();
+            }}>حذف لایسنس</button>
           </div>
         )}
         <div className="muted-note" style={{ marginTop: 8 }}>برای تمدید یا ساخت لایسنس تازه، کد دستگاه را به مدیر بدهید.</div>

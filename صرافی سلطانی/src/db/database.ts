@@ -1,10 +1,11 @@
 /**
  * لایهٔ دادهٔ صرافی سلطانی
  * ------------------------------------------------------------------
- * • روی دسکتاپ/موبایل (Tauri): SQLite واقعی با افزونهٔ رسمی plugin-sql
+ * • روی دسکتاپ/موبایل (Tauri): SQLite واقعی از طریق دستورهای بومی db_gate.rs
  * • روی مرورگر/وب (PWA و پیش‌نمایش): SQLite در حافظه با sql.js + ذخیره در IndexedDB
  * • ساختار جدول‌ها عیناً همان ساختار Mastersoft (first.sql) است.
  */
+import { invoke } from "@tauri-apps/api/core";
 import { TABLES, INDEXES, sqliteDdl, type TableDef } from "./schema.generated";
 
 export type Row = Record<string, any>;
@@ -203,8 +204,9 @@ class TauriAdapter implements SqlAdapter {
   readonly kind = "tauri" as const;
   readonly readOnly = false;
   private db: any;
-  /** همهٔ عملیات روی یک زنجیره اجرا می‌شوند تا دو کوئری هم‌زمان از pool
-   *  دو connection نگیرند و فایل SQLite قفل نشود. */
+  private restoreDepth = 0;
+  /** همهٔ عملیات روی یک زنجیره اجرا می‌شوند تا دو کوئری هم‌زمان از
+   *  فایل SQLite هم‌زمان استفاده نکنند و قفل نشود. */
   private opChain: Promise<any> = Promise.resolve();
 
   constructor(db: any) { this.db = db; }
@@ -216,19 +218,30 @@ class TauriAdapter implements SqlAdapter {
   }
 
   static async create(): Promise<TauriAdapter> {
-    const { default: Database } = await import("@tauri-apps/plugin-sql");
-    const db = await Database.load("sqlite:sarafi-soltani.db");
-    try {
-      await db.execute("PRAGMA journal_mode=WAL;");
-      await db.execute("PRAGMA synchronous=NORMAL;");
-      await db.execute("PRAGMA cache_size=-200000;");
-      await db.execute("PRAGMA temp_store=MEMORY;");
-      await db.execute("PRAGMA foreign_keys=OFF;");
-      await db.execute("PRAGMA busy_timeout=10000;");
-      // خواندن حافظه‌نگاشت‌شده برای پایگاه‌داده‌های بزرگ سریع‌تر است.
-      await db.execute("PRAGMA mmap_size=134217728;");
-    } catch { /* ignore pragma failures */ }
-    return new TauriAdapter(db);
+    // اتصال، مسیر فایل و PRAGMAها در لایهٔ Rust (db_init) انجام می‌شود؛
+    // وب‌ویو دیگر هیچ دسترسی مستقیمی به SQLite ندارد.
+    await invoke("db_init");
+    return new TauriAdapter(null);
+  }
+
+  /** عمق پرچم بازیابی بکاپ — توسط setRestoreMode نگهداری می‌شود. */
+  setRestoreDepth(n: number): void {
+    this.restoreDepth = Math.max(0, n);
+  }
+
+  private async invokeSelect(sql: string, params: SqlValue[]): Promise<any[]> {
+    return await invoke<any[]>("db_select", { sql, params: params ?? [] });
+  }
+
+  private async invokeExecute(
+    sql: string,
+    params?: SqlValue[]
+  ): Promise<{ rowsAffected: number; lastInsertId: number }> {
+    return await invoke<{ rowsAffected: number; lastInsertId: number }>("db_execute", {
+      sql,
+      params: params ?? [],
+      restore: this.restoreDepth > 0,
+    });
   }
 
   /**
@@ -251,11 +264,11 @@ class TauriAdapter implements SqlAdapter {
   }
 
   async all<T = Row>(sql: string, params: SqlValue[] = []): Promise<T[]> {
-    return await this.enqueue(() => this.withRetry<any>(() => this.db.select(sql, params))) as T[];
+    return await this.enqueue(() => this.withRetry<any>(() => this.invokeSelect(sql, params))) as T[];
   }
 
   async run(sql: string, params: SqlValue[] = []): Promise<RunResult> {
-    const res = await this.enqueue(() => this.withRetry<any>(() => this.db.execute(sql, params)));
+    const res = await this.enqueue(() => this.withRetry<any>(() => this.invokeExecute(sql, params)));
     return {
       changes: Number(res?.rowsAffected ?? 0),
       lastInsertRowid: Number(res?.lastInsertId ?? 0),
@@ -263,21 +276,32 @@ class TauriAdapter implements SqlAdapter {
   }
 
   async exec(sql: string): Promise<void> {
-    await this.enqueue(() => this.withRetry(() => this.db.execute(sql)));
+    await this.enqueue(() => this.withRetry(() => this.invokeExecute(sql, [])));
   }
   async begin(): Promise<void> {
-    await this.enqueue(() => this.withRetry(() => this.db.execute("BEGIN IMMEDIATE")));
+    await this.enqueue(() => this.withRetry(() => this.invokeExecute("BEGIN IMMEDIATE")));
   }
   async commit(): Promise<void> {
-    await this.enqueue(() => this.withRetry(() => this.db.execute("COMMIT")));
+    await this.enqueue(() => this.withRetry(() => this.invokeExecute("COMMIT")));
   }
   async rollback(): Promise<void> {
-    await this.enqueue(() => this.withRetry(() => this.db.execute("ROLLBACK")));
+    await this.enqueue(() => this.withRetry(() => this.invokeExecute("ROLLBACK")));
   }
   async persist(): Promise<void> { /* SQLite خودش ذخیره می‌کند */ }
 
   async fileBytes(): Promise<Uint8Array | null> { return null; }
-  async close(): Promise<void> { try { await this.db.close(); } catch { /* noop */ } }
+  async close(): Promise<void> { try { await invoke("db_close"); } catch { /* noop */ } }
+}
+
+/**
+ * پرچم «بازیابی بکاپ» — مسیرهای بازگردانی SQL را علامت می‌زند تا گیت سقف
+ * در لایهٔ Rust آن‌ها را رد کند (بازگردانی دادهٔ خودِ کاربر است).
+ * شمارندهٔ تو در تو امن است: importSqlFile ممکن است importSqlStream را هم صدا بزند.
+ */
+let restoreDepth = 0;
+export function setRestoreMode(on: boolean): void {
+  restoreDepth = Math.max(0, restoreDepth + (on ? 1 : -1));
+  if (adapter instanceof TauriAdapter) adapter.setRestoreDepth(restoreDepth);
 }
 
 /* ------------------------------------------------------------------ */

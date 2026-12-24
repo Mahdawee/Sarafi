@@ -141,10 +141,42 @@ export async function changePassword(userId: number, currentPassword: string, ne
   await run(`UPDATE users SET password=? WHERE id=?`, [hashPassword(np), userId]);
 }
 
+/** تولید کلید بازیابی غیرقابل‌حدس (SRF-XXXX-XXXX-XXXX) بدون حروف مبهم. */
+export function generateRecoveryKey(): string {
+  const bytes = new Uint8Array(12);
+  const g: any = globalThis as any;
+  if (g.crypto?.getRandomValues) g.crypto.getRandomValues(bytes);
+  else for (let i = 0; i < bytes.length; i++) bytes[i] = Math.floor(Math.random() * 256);
+  const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+  let s = "";
+  for (const b of bytes) s += alphabet[b % alphabet.length];
+  return `SRF-${s.slice(0, 4)}-${s.slice(4, 8)}-${s.slice(8, 12)}`;
+}
+
 export async function createUser(input: {
   name: string; username: string; password: string; role: string; branchId?: string;
   language?: string; listType?: string; status?: string;
 }): Promise<void> {
+  await createUserInternal(input, generateRecoveryKey());
+}
+
+/**
+ * ساخت کاربر همراه با کلید بازیابی — کلید فقط همین یک بار برگردانده می‌شود
+ * و باید به کاربر داده شود (برای «فراموشی رمز عبور» بدون اینترنت).
+ */
+export async function createUserWithRecovery(input: {
+  name: string; username: string; password: string; role: string; branchId?: string;
+  language?: string; listType?: string; status?: string;
+}): Promise<{ recoveryKey: string }> {
+  const key = generateRecoveryKey();
+  await createUserInternal(input, key);
+  return { recoveryKey: key };
+}
+
+async function createUserInternal(input: {
+  name: string; username: string; password: string; role: string; branchId?: string;
+  language?: string; listType?: string; status?: string;
+}, recoveryKey: string): Promise<void> {
   if (!input.username.trim()) throw new Error("نام کاربری ضروری است");
   if (input.password.length < 6) throw new Error("رمز عبور باید حداقل ۶ حرف باشد");
   // ورود هم با username و هم با name انجام می‌شود؛ تکراری‌شدن هر کدام با دیگری
@@ -163,6 +195,7 @@ export async function createUser(input: {
     name: input.name,
     username: input.username.trim(),
     password: hashPassword(input.password),
+    recovery_hash: hashPassword(recoveryKey),
     branch_id: input.branchId || getSession()?.branch_id || null,
     status: input.status || "active",
     role: input.role,
@@ -174,4 +207,45 @@ export async function createUser(input: {
     created_at: nowSql(),
     import_query: "no",
   });
+}
+
+/**
+ * بازنشانی رمز عبور با کلید بازیابی — منطق کاملاً آفلاین و محلی:
+ * کلید با هش bcrypt ذخیره شده؛ با وارد شدن کلید درست، رمز جدید ست می‌شود.
+ */
+export async function resetPasswordWithRecovery(username: string, key: string, newPassword: string): Promise<void> {
+  const u = String(username || "").trim();
+  if (!u) throw new Error("نام کاربری را وارد کنید");
+  const k = String(key || "").trim().toUpperCase();
+  if (!k) throw new Error("کلید بازیابی را وارد کنید");
+  if (String(newPassword || "").length < 6) throw new Error("رمز عبور باید حداقل ۶ حرف باشد");
+  const row = await first<any>(
+    `SELECT id, recovery_hash FROM users WHERE LOWER(username)=LOWER(?) LIMIT 1`, [u],
+  );
+  if (!row) throw new Error("کاربر پیدا نشد");
+  if (!row.recovery_hash) {
+    throw new Error("برای این حساب کلید بازیابی تعریف نشده است؛ از مدیر سیستم بخواهید رمز شما را بازنشانی کند");
+  }
+  if (!verifyPassword(k, row.recovery_hash)) throw new Error("کلید بازیابی نادرست است");
+  await run(`UPDATE users SET password=? WHERE id=?`, [hashPassword(newPassword), row.id]);
+}
+
+/**
+ * بازنشانی رمز توسط مدیر سیستم (صفحهٔ کاربران) — در صورت نیاز، کلید
+ * بازیابی تازه هم ساخته و یک بار برگردانده می‌شود.
+ */
+export async function adminSetPassword(
+  userId: number, newPassword: string, rotateRecovery = false,
+): Promise<{ recoveryKey: string | null }> {
+  if (String(newPassword || "").length < 6) throw new Error("رمز عبور باید حداقل ۶ حرف باشد");
+  const key = rotateRecovery ? generateRecoveryKey() : null;
+  const sql = rotateRecovery
+    ? `UPDATE users SET password=?, recovery_hash=? WHERE id=?`
+    : `UPDATE users SET password=? WHERE id=?`;
+  const params: any[] = rotateRecovery
+    ? [hashPassword(newPassword), hashPassword(key as string), userId]
+    : [hashPassword(newPassword), userId];
+  const res = await run(sql, params);
+  if (!Number(res.changes)) throw new Error("کاربر پیدا نشد");
+  return { recoveryKey: key };
 }
