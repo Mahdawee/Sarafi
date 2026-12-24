@@ -84,15 +84,17 @@ jobs:
         run: |
           LOG="$RUNNER_TEMP/tauri-build.log"
           if [ -f "$LOG" ]; then
+            CLEAN="$RUNNER_TEMP/tauri-build.clean.log"
+            sed 's/\x1b\[[0-9;]*m//g' "$LOG" > "$CLEAN"
             {
               echo '### خطای ساخت Tauri (ویندوز)'
               echo '```'
-              grep -E "error(\[E[0-9]+\]|:)" "$LOG" | head -40
+              grep -E "error(\[E[0-9]+\]|:)" "$CLEAN" | head -40
               echo '--- tail ---'
-              tail -n 50 "$LOG"
+              tail -n 50 "$CLEAN"
               echo '```'
             } >> "$GITHUB_STEP_SUMMARY"
-            grep -E "error(\[E[0-9]+\]|:)" "$LOG" | head -25 | while IFS= read -r line; do
+            grep -E "error(\[E[0-9]+\]|:)" "$CLEAN" | head -25 | while IFS= read -r line; do
               echo "::error::$line"
             done
           else

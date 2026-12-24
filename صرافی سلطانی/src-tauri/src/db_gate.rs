@@ -342,7 +342,7 @@ fn verify_ecdsa(body: &[u8], sig: &[u8]) -> Result<(), String> {
     let xy = spki_xy(&der).ok_or("کلید عمومی برنامه نامعتبر است")?;
     let ep = EncodedPoint::from_bytes(&xy).map_err(|_| "کلید عمومی برنامه نامعتبر است")?;
     let key = VerifyingKey::from_encoded_point(&ep)
-        .ok_or("کلید عمومی برنامه نامعتبر است")?;
+        .map_err(|_| "کلید عمومی برنامه نامعتبر است".to_string())?;
     key.verify(body, &signature)
         .map_err(|_| "امضای لایسنس معتبر نیست".to_string())
 }
