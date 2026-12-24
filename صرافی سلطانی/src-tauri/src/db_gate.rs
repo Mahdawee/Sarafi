@@ -104,7 +104,8 @@ fn select_rows(conn: &Connection, sql: &str, args: &[J]) -> Result<Vec<J>, Strin
     while let Some(row) = cursor.next().map_err(fmt)? {
         let mut map = Map::new();
         for (i, name) in names.iter().enumerate() {
-            let v: SqlVal = row.get(i).map_err(fmt)?;
+            // rusqlite برای Value پیاده‌سازی FromSql ندارد؛ از get_ref می‌گیریم.
+            let v: SqlVal = SqlVal::from(row.get_ref(i).map_err(fmt)?);
             map.insert(name.clone(), sql_to_json(v));
         }
         out.push(J::Object(map));
@@ -641,22 +642,34 @@ pub async fn activation_status(app: tauri::AppHandle) -> Result<J, String> {
     let dir = cfg_dir(&app)?;
     let act = read_activation(&dir);
     let device_id = act.as_ref().map(|a| a.device_id.clone()).unwrap_or_default();
+    let device_code_json = if device_id.is_empty() {
+        J::Null
+    } else {
+        json!(device_code(&device_id))
+    };
     match activation_payload(&dir) {
-        Some(p) => Ok(json!({
-            "licensed": true,
-            "kind": if p.get("id").and_then(|x| x.as_str()) == Some("OWNER") { "owner" } else { "token" },
-            "licensee": p.get("licensee").cloned().unwrap_or(J::Null),
-            "edition": p.get("edition").cloned().unwrap_or(J::Null),
-            "expiresAt": p.get("expiresAt").cloned().unwrap_or(J::Null),
-            "deviceCode": if device_id.is_empty() { J::Null } else { json!(device_code(&device_id)) },
-        })),
+        Some(p) => {
+            let kind = if p.get("id").and_then(|x| x.as_str()) == Some("OWNER") {
+                "owner"
+            } else {
+                "token"
+            };
+            Ok(json!({
+                "licensed": true,
+                "kind": kind,
+                "licensee": p.get("licensee").cloned().unwrap_or(J::Null),
+                "edition": p.get("edition").cloned().unwrap_or(J::Null),
+                "expiresAt": p.get("expiresAt").cloned().unwrap_or(J::Null),
+                "deviceCode": device_code_json,
+            }))
+        }
         None => Ok(json!({
             "licensed": false,
             "kind": null,
             "licensee": null,
             "edition": null,
             "expiresAt": null,
-            "deviceCode": if device_id.is_empty() { J::Null } else { json!(device_code(&device_id)) },
+            "deviceCode": device_code_json,
         })),
     }
 }

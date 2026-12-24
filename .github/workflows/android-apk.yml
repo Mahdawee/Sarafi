@@ -156,7 +156,17 @@ jobs:
           CI: "true"
         run: |
           cd "صرافی سلطانی"
-          npx tauri android build --apk --ci
+          set -o pipefail
+          npx tauri android build --apk --ci 2>&1 | tee "$RUNNER_TEMP/tauri-build.log"
+
+      - name: ذخیرهٔ خروجی ساخت Tauri (در صورت خطا)
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: tauri-android-build-log
+          path: ${{ runner.temp }}/tauri-build.log
+          if-no-files-found: ignore
+          retention-days: 7
 
       - name: آماده‌سازی APK
         shell: bash
