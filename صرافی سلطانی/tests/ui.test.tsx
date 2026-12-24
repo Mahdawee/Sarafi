@@ -12,6 +12,7 @@ import { createExchange } from "../src/db/accounting";
 import { importSqlDump } from "../src/db/sql-import";
 import { ensureDefaultAdmin } from "../src/db/auth";
 import { setSession } from "../src/state/session";
+import { makeOwnerActivation, saveOwnerActivation } from "../src/license/license";
 import { setLang, t } from "../src/i18n/runtime";
 import { calendarToIso, formatCalendarDate, setDisplaySettings } from "../src/lib/jalali";
 
@@ -45,6 +46,16 @@ async function settle(ms = 120) {
   await act(async () => { await new Promise((r) => setTimeout(r, ms)); });
 }
 
+/** بخش‌های جمع‌شوندهٔ فرم مشتری را برای ادعاها باز می‌کند (پیش‌فرض بسته‌اند). */
+async function expandSections(rootEl: ParentNode) {
+  const heads = Array.from(rootEl.querySelectorAll<HTMLButtonElement>(".fsec-head"));
+  for (const h of heads) {
+    if (!h.closest(".fsec")?.classList.contains("open")) {
+      await act(async () => { h.click(); });
+    }
+  }
+}
+
 async function go(hash: string) {
   await act(async () => { window.location.hash = hash; window.dispatchEvent(new HashChangeEvent("hashchange")); });
   await settle(170);
@@ -54,6 +65,8 @@ beforeAll(async () => {
   const SQL = await initSqlJs();
   await installAdapter(new NodeAdapter(new SQL.Database()));
   await importSqlDump(readFileSync(resolve(__dirname, "../../first.sql"), "utf8"), { replace: true });
+  // دیتای آزمون ۴۴۹ مشتری دارد (فراتر از سقف نسخهٔ رایگان)؛ لایسنس owner فعال می‌کنیم.
+  saveOwnerActivation(makeOwnerActivation());
   await ensureDefaultAdmin();
   const admin = await (await import("../src/db/database")).first<any>(`SELECT * FROM users LIMIT 1`);
   setSession({ id: admin.id, uid: admin.uid, name: admin.name, username: admin.username, role: "admin", branch_id: admin.branch_id || "" });
@@ -151,6 +164,7 @@ it("پاپ‌آپ‌های پنج بخش ورودی بدون خطا باز می�
 
 it("فرم ثبت مشتری جدید فیلدهای صفحهٔ مرجع را دارد", async () => {
   await go("#/customers/new");
+  await expandSections(container);
   const txt = document.body.textContent || "";
   for (const label of ["نام خانوادگی", "نمبر وتساپ", "نوعیت کارت هویت", "شماره کارت هویت",
     "تاریخ بعدی KYC", "کتگوری خطر", "عکس مشتری", "کپی تذکره", "کپی امضا",
@@ -173,6 +187,7 @@ it("مودال ثبت مشتری همان جزئیات کامل صفحه را د
   await settle(300);
   const modal = document.querySelector(".overlay .modal") as HTMLElement;
   expect(modal).toBeTruthy();
+  await expandSections(modal);
   for (const label of ["نام کاربری", "رمز عبور", "ادرس نمایندگی", "عکس مشتری", "کپی تذکره",
     "تاریخ حساب افتتاحیه", "موجودی قبلی برای انتقال حساب‌ها از کتاب به کامپیوتر"]) {
     expect(modal.textContent || "", label).toContain(label);

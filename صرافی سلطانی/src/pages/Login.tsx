@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { AlertTriangle, Eye, EyeOff, LogIn } from "lucide-react";
 import { login } from "../db/auth";
 import { useApp } from "../state/app";
 import { getMeta } from "../db/database";
@@ -12,6 +13,8 @@ export default function Login() {
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
+  const [capsLock, setCapsLock] = useState(false);
   const [demo, setDemo] = useState(false);
   const { setUser } = useApp();
   const navigate = useNavigate();
@@ -36,6 +39,12 @@ export default function Login() {
     setUsername(u); setPassword(p); setError("");
   }
 
+  // Caps Lock روشن با کلید حروف بزرگ: هشدار زیر فیلد رمز نمایش داده می‌شود.
+  function trackCaps(e: React.SyntheticEvent) {
+    const ne = e.nativeEvent as unknown as { getModifierState?: (k: string) => boolean };
+    setCapsLock(!!ne.getModifierState?.("CapsLock"));
+  }
+
   return (
     <div className="ms-login">
       <aside className="ms-login-aside">
@@ -56,7 +65,12 @@ export default function Login() {
           <h3>ورود به حساب</h3>
           <p className="ms-login-sub">برای ادامه، نام کاربری و رمز عبور خود را وارد کنید</p>
 
-          {error && <div className="ms-login-error">{t(error)}</div>}
+          {error && (
+            <div className="ms-login-error" role="alert" style={{ display: "flex", alignItems: "center", gap: 7 }}>
+              <AlertTriangle size={14} style={{ flexShrink: 0 }} />
+              <span>{t(error)}</span>
+            </div>
+          )}
 
           <form onSubmit={submit} className="ms-login-body">
             <div className="form-group">
@@ -64,12 +78,29 @@ export default function Login() {
                 placeholder="نام کاربری" autoComplete="username" autoFocus />
             </div>
             <div className="form-group">
-              <input className="input ms-login-input ltr" type="password" value={password} onChange={(e) => setPassword(e.target.value)}
-                placeholder="رمز عبور" autoComplete="current-password" />
+              <div className="pw-wrap">
+                <input className="input ms-login-input ltr" type={showPassword ? "text" : "password"} value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  onKeyUp={trackCaps} onKeyDown={trackCaps} onFocus={trackCaps}
+                  onBlur={() => setCapsLock(false)}
+                  placeholder="رمز عبور" autoComplete="current-password" />
+                <button type="button" className="pw-eye"
+                  onClick={() => setShowPassword((v) => !v)}
+                  aria-label={showPassword ? "پنهان کردن رمز" : "نمایش رمز"}
+                  title={showPassword ? "پنهان کردن رمز" : "نمایش رمز"}>
+                  {showPassword ? <EyeOff size={15} /> : <Eye size={15} />}
+                </button>
+              </div>
+              {capsLock && (
+                <div className="caps-warn" role="status">
+                  <AlertTriangle size={13} />
+                  <span>Caps Lock روشن است؛ حروف بزرگ تایپ می‌شود</span>
+                </div>
+              )}
             </div>
             <div className="ms-login-action">
-              <button type="submit" className="btn btn-gold ms-login-btn" disabled={busy}>
-                {busy ? "..." : "ورود"}
+              <button type="submit" className="btn ms-login-btn" disabled={busy}>
+                {busy ? <><span className="spinner light" /> در حال ورود…</> : <><LogIn size={16} /> ورود</>}
               </button>
             </div>
           </form>

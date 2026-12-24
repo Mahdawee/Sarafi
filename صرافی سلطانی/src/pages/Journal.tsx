@@ -7,6 +7,7 @@ import { usePageMemory } from "../lib/pageMemory";
 import { journalList } from "../db/queries";
 import { all } from "../db/database";
 import { createJournal, deleteByUid, round2, type JournalInput } from "../db/accounting";
+import { assertQuota } from "../license/quota";
 import {
   Confirm, CurrencySelect, CustomerPicker, DateText, Empty, ErrorBox, Field, Loading, Modal, Money,
   PageHead, Pagination, SearchInput, SearchSelect, useToast,
@@ -370,6 +371,7 @@ export function NewJournalModal({ open, onClose, currencies, company, customers,
           date, transType: r.transType, account: r.account, journalType: "simple",
           currency: r.currency, amount: num(r.amount), description: r.description, mashkok, comm,
         });
+      await assertQuota("journal", payload.length);
       const count = await createJournal(payload);
       toast.push(`${count.toLocaleString("fa-AF")} سند ژورنال ثبت شد`);
       setQueue([]);

@@ -3,7 +3,7 @@ import { NavLink, useLocation, useNavigate } from "react-router-dom";
 import {
   ArrowDown, ArrowLeftRight, BadgeDollarSign, BarChart3, BookOpen,
   ChevronDown, CreditCard, FileSpreadsheet, LayoutDashboard, LogOut, Menu,
-  ReceiptText, Search, Settings, Users, Wallet, X, ArrowUp,
+  ReceiptText, Search, Settings, UserCog, Users, Wallet, X, ArrowUp,
   CircleDollarSign, ArrowDownUp, Clock3, Plus, Minus, ExternalLink, Eye,
 } from "lucide-react";
 import { useApp, loadCustomersForPicker } from "../state/app";
@@ -54,6 +54,7 @@ function navItems(): any[] {
       ],
     },
     { to: "/currencies", label: "اسعار و نرخ‌ها", icon: CircleDollarSign },
+    { to: "/users", label: "کاربران سیستم", icon: UserCog, admin: true },
     { to: "/settings", label: "تنظیمات", icon: Settings },
   ];
 }
@@ -269,6 +270,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
         </div>
         <nav className="sidebar-nav">
           {NAV.map((entry) => {
+            if (entry.admin && user?.role !== "admin") return null;
             if (!entry.items) {
               return (
                 <div className="nav-row" key={entry.to}>

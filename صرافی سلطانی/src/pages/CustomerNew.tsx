@@ -5,7 +5,8 @@ import { useApp } from "../state/app";
 import { t } from "../i18n/runtime";
 import { insertRow, nowSql, num, todaySql, uid } from "../db/util";
 import { customerAccountExists, nextCustomerAccount, setOpeningBalance } from "../db/accounting";
-import { DatePicker, Field, PageHead, useToast } from "../components/ui";
+import { assertQuota } from "../license/quota";
+import { DatePicker, Field, FormSection, PageHead, useToast } from "../components/ui";
 
 /**
  * فرم ثبت مشتری جدید — بازسازی صفحهٔ `customers/add_new.php` و
@@ -23,7 +24,7 @@ export default function CustomerNew() {
     type: "", statement_access: "no", username: "", password: "",
     card_type: "", card_number: "", kyc_expiry: "", goal_of_account: "", tin: "", danger_grade: "",
     sanction_list: "no", branch_address: "", customer_type: "regular",
-    attachment: "", profile_img: "", cnic_img: "", signature_img: "",
+    attachment: "", profile_img: "", cnic_img: "", signature_img: "", notes: "",
   });
   const set = (k: string, v: any) => setF((x: any) => ({ ...x, [k]: v }));
   const access = f.statement_access === "yes";
@@ -59,6 +60,7 @@ export default function CustomerNew() {
     }
     setBusy(true);
     try {
+      await assertQuota("customers");
       const customerUid = uid("CUS");
       await insertRow("customers", {
         uid: customerUid,
@@ -85,6 +87,7 @@ export default function CustomerNew() {
         profile_img: f.profile_img || null,
         cnic_img: f.cnic_img || null,
         signature_img: f.signature_img || null,
+        notes: f.notes || null,
         status: "active",
         is_temporary: "no",
         created_at: nowSql(),
@@ -160,8 +163,16 @@ export default function CustomerNew() {
             </div>
           </div>
 
-          <div className="customer-form-section">
-            <h3 className="ms-section-title">دسترسی به استتمنت</h3>
+          <FormSection title="تفصیل / یادداشت" defaultOpen>
+            <div className="field" style={{ maxWidth: 560 }}>
+              <label>یادداشت یا تفصیل</label>
+              <textarea className="input" rows={3} value={f.notes || ""}
+                onChange={(e) => set("notes", e.target.value)}
+                placeholder="مثلاً: حسابات افتتاحیه از جلد فلان کتاب یا برنامهٔ فلان وارد شده است" />
+            </div>
+          </FormSection>
+
+          <FormSection title="دسترسی به استتمنت">
             <div className="entry-grid entry-grid-4">
               <div className="field"><label>دسترسی به حساب خود میدهید؟</label>
                 <select className="select" value={f.statement_access} onChange={(e) => set("statement_access", e.target.value)}>
@@ -172,10 +183,9 @@ export default function CustomerNew() {
               <div className="field"><label>رمز عبور</label><input className="input ltr" type="password" disabled={!access} value={f.password} onChange={(e) => set("password", e.target.value)} /></div>
               <div className="field"><label>لینک استتمنت</label><input className="input ltr" readOnly value="http://www.sarafisoltani.com" style={{ fontSize: 10 }} /></div>
             </div>
-          </div>
+          </FormSection>
 
-          <div className="customer-form-section">
-            <h3 className="ms-section-title">احراز هویت و KYC</h3>
+          <FormSection title="احراز هویت و KYC">
             <div className="entry-grid entry-grid-4">
               <div className="field"><label>نوعیت کارت هویت</label>
                 <select className="select" value={f.card_type} onChange={(e) => set("card_type", e.target.value)}>
@@ -198,20 +208,18 @@ export default function CustomerNew() {
               </div>
               <div className="field"><label>ادرس نمایندگی</label><input className="input" placeholder="کابل یا دیگر" value={f.branch_address} onChange={(e) => set("branch_address", e.target.value)} /></div>
             </div>
-          </div>
+          </FormSection>
 
-          <div className="customer-form-section">
-            <h3 className="ms-section-title">اسناد و مدارک</h3>
+          <FormSection title="اسناد و مدارک">
             <div className="entry-grid entry-grid-4">
               {fileField("attachment", "اپلود نمودن فایل")}
               {fileField("profile_img", "عکس مشتری")}
               {fileField("cnic_img", "کپی تذکره")}
               {fileField("signature_img", "کپی امضا")}
             </div>
-          </div>
+          </FormSection>
 
-          <div className="customer-form-section">
-            <h3 className="ms-section-title">موجودی قبلی برای انتقال حساب ها از کتاب به کامپیوتر</h3>
+          <FormSection title="موجودی قبلی برای انتقال حساب ها از کتاب به کامپیوتر">
             <div className="stmt-ob-date">
               <Field label="تاریخ حساب افتتاحیه">
                 <DatePicker className="input ltr" value={openDate} onChange={(e) => setOpenDate(e.target.value)} />
@@ -239,7 +247,7 @@ export default function CustomerNew() {
                 </tbody>
               </table>
             </div>
-          </div>
+          </FormSection>
 
           <div className="ms-form-actions">
             <button className="btn btn-danger" onClick={() => navigate("/customers")}>لغو</button>

@@ -1,167 +1,141 @@
 import { useEffect, useState } from "react";
 import { Copy, KeyRound, ShieldCheck } from "lucide-react";
-import { Logo } from "./ui";
 import {
-  clearLicenseText, clearOwnerActivation, currentDeviceCode, licenseSummary, makeOwnerActivation,
-  ownerCodeMatches, ownerStoredPayload, saveLicenseText, saveOwnerActivation, storedLicenseText,
-  verifyLicense, type LicensePayload,
+  clearLicenseText,
+  clearOwnerActivation,
+  currentDeviceCode,
+  makeOwnerActivation,
+  ownerCodeMatches,
+  ownerStoredPayload,
+  saveLicenseText,
+  saveOwnerActivation,
+  storedLicenseText,
+  verifyLicense,
+  type LicensePayload,
 } from "../license/license";
+import { quotaStatus, type QuotaStatus } from "../license/quota";
 
 /**
- * دروازهٔ لایسنس برنامه. امضای ECDSA با کلید عمومی داخل برنامه بررسی می‌شود؛
- * کلید خصوصی فقط در ابزار مدیر لایسنس است. در محیط تست (vitest) برنامه بدون
- * لایسنس بالا می‌آید تا آزمون‌های موجود به ابزار امضا نیاز نداشته باشند.
+ * دروازهٔ لایسنس — نسخهٔ رایگان:
+ *
+ * برنامه بدون لایسنس هم باز می‌شود و فقط سقف‌های نسخهٔ رایگان (۵ مشتری،
+ * ۵۰ حوالهٔ ارسالی/دریافتی، ۵۰ سند ژورنال، ۵۰ انتقال، ۵۰ چک) اعمال می‌شود.
+ * فعال‌سازی لایسنس از «تنظیمات → سیستم → لایسنس برنامه» انجام می‌شود و با
+ * لایسنس معتبر همهٔ سقف‌ها برداشته می‌شود.
+ *
+ * سخت‌سازی غیرقابل‌دورزدن (انتقال بررسی به لایهٔ Rust و بستن دسترسی مستقیم
+ * SQL) در مرحلهٔ بعدی انجام می‌شود؛ فعلاً بررسی در لایهٔ داده و متمرکز است.
  */
 export function LicenseGate({ children }: { children: React.ReactNode }) {
-  const testing = import.meta.env.MODE === "test";
-  const [checking, setChecking] = useState(!testing);
-  const [payload, setPayload] = useState<LicensePayload | null>(testing ? { v: 1, product: "sarafi-soltani", id: "TEST", licensee: "TEST", issuedAt: new Date().toISOString(), expiresAt: null } : null);
+  return <>{children}</>;
+}
+
+/** کارت اطلاعات، سقف‌ها و فعال‌سازی لایسنس در صفحهٔ تنظیمات. */
+export function LicenseInfoCard() {
   const [device, setDevice] = useState("");
-  const [text, setText] = useState("");
-  const [error, setError] = useState("");
-  const [busy, setBusy] = useState(false);
+  const [payload, setPayload] = useState<LicensePayload | null>(null);
   const [copied, setCopied] = useState(false);
+  const [text, setText] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [quota, setQuota] = useState<QuotaStatus[] | null>(null);
+  const [changing, setChanging] = useState(false);
 
+  async function load() {
+    const code = await currentDeviceCode().catch(() => "");
+    setDevice(code);
+    const owner = ownerStoredPayload();
+    const res = owner ? null : await verifyLicense(storedLicenseText() || "", code);
+    setPayload(owner || (res?.ok ? res.payload || null : null));
+    setQuota(await quotaStatus().catch(() => null));
+  }
   useEffect(() => {
-    if (testing) return;
     let alive = true;
-    (async () => {
-      const owner = ownerStoredPayload();
-      if (owner) {
-        if (alive) { setPayload(owner); setChecking(false); }
-        return;
-      }
-      const code = await currentDeviceCode().catch(() => "");
-      if (!alive) return;
-      setDevice(code);
-      const stored = storedLicenseText();
-      if (stored) {
-        const res = await verifyLicense(stored, code);
-        if (alive && res.ok) setPayload(res.payload || null);
-        else if (alive) setError(res.error || "لایسنس معتبر نیست");
-      }
-      if (alive) setChecking(false);
-    })();
+    void load().catch(() => { /* کارت بدون اینترنت داده‌ها را بعداً می‌گیرد */ });
     return () => { alive = false; };
-  }, [testing]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
-  useEffect(() => {
-    if (testing || !payload) return;
-    const timer = window.setInterval(async () => {
-      if (ownerStoredPayload()) return; // فعال‌سازی owner دائمی است و بازنگری نمی‌خواهد
-      const code = await currentDeviceCode().catch(() => device);
-      const res = await verifyLicense(storedLicenseText() || "", code);
-      if (!res.ok) { setPayload(null); setError(res.error || "مدت لایسنس پایان یافته است"); }
-    }, 60_000);
-    return () => window.clearInterval(timer);
-  }, [testing, payload, device]);
+  async function copy() {
+    try { await navigator.clipboard.writeText(device); setCopied(true); window.setTimeout(() => setCopied(false), 1500); }
+    catch { /* noop */ }
+  }
 
   async function activate() {
-    if (!text.trim() || busy) return;
+    const raw = String(text || "").trim();
+    if (!raw || busy) return;
     setBusy(true);
     setError("");
     try {
-      if (await ownerCodeMatches(text)) {
-        const owner = makeOwnerActivation();
-        saveOwnerActivation(owner);
-        setPayload(owner);
+      if (await ownerCodeMatches(raw)) {
+        saveOwnerActivation(makeOwnerActivation());
+        setText("");
+        setChanging(false);
+        await load();
         return;
       }
-      const res = await verifyLicense(text, device);
+      const code = device || await currentDeviceCode();
+      const res = await verifyLicense(raw, code);
       if (!res.ok || !res.payload) { setError(res.error || "لایسنس معتبر نیست"); return; }
-      saveLicenseText(text);
-      setPayload(res.payload);
-    } finally { setBusy(false); }
+      saveLicenseText(raw);
+      setText("");
+      setChanging(false);
+      await load();
+    } catch (e: any) {
+      setError(String(e?.message || e));
+    } finally {
+      setBusy(false);
+    }
   }
 
-  async function copyDevice() {
-    try { await navigator.clipboard.writeText(device); setCopied(true); window.setTimeout(() => setCopied(false), 1500); }
-    catch { /* clipboard ممکن است در دسترس نباشد */ }
-  }
-
-  if (payload) return <>{children}</>;
+  const licensed = !!payload;
 
   return (
-    <div className="license-screen">
-      <div className="license-card">
-        <div className="license-logo"><Logo size={62} /></div>
-        <h1>صرافی سلطانی</h1>
-        <p className="license-sub">برای استفاده از برنامه، لایسنس این دستگاه را فعال کنید.</p>
+    <div className="card">
+      <div className="card-head"><h3>لایسنس برنامه</h3><div className="spacer" /><span className={`chip ${licensed ? "green" : "gray"}`}>{licensed ? "فعال" : "نسخهٔ رایگان"}</span></div>
+      <div className="card-body">
+        <div className="kv">
+          <dt>دارنده</dt><dd>{payload?.licensee || "—"}</dd>
+          <dt>ویرایش</dt><dd>{payload?.edition || "—"}</dd>
+          <dt>انقضا</dt><dd>{payload?.expiresAt ? new Date(payload.expiresAt).toLocaleDateString("fa-AF") : licensed ? "دائمی" : "—"}</dd>
+          <dt>کد دستگاه</dt><dd dir="ltr">{device || "…"}</dd>
+        </div>
 
-        {checking ? (
-          <div className="license-checking"><span className="spinner" /> در حال بررسی لایسنس…</div>
-        ) : (
-          <>
-            {error && <div className="license-error">{error}</div>}
-            <div className="license-device">
-              <div>
-                <b>کد دستگاه</b>
-                <small>این کد را هنگام سفارش لایسنس به مدیر بدهید.</small>
-              </div>
-              <div className="license-code" dir="ltr">
-                <span>{device || "…"}</span>
-                <button type="button" className="btn btn-sm" onClick={copyDevice} title="کپی کد دستگاه">
-                  <Copy size={13} /> {copied ? "کپی شد" : "کپی"}
-                </button>
-              </div>
-            </div>
+        <div className="license-quota">
+          {(quota || []).map((s) => (
+            <span key={s.kind} className={`chip ${s.unlimited ? "green" : "gray"}`}>
+              {s.label}: {s.unlimited ? "نامحدود" : `${s.used} از ${s.limit}`}
+            </span>
+          ))}
+          {!quota && <span className="muted-note">سقف‌ها در حال بررسی…</span>}
+        </div>
+
+        {!licensed || changing ? (
+          <div className="license-activate-form">
             <label className="license-field">
               <span><KeyRound size={14} /> متن لایسنس</span>
               <textarea value={text} onChange={(e) => setText(e.target.value)}
                 placeholder="محتوای فایل .license.txt، توکن v1.… یا کد owner را اینجا بچسبانید"
                 dir="ltr" spellCheck={false} />
             </label>
-            <button className="btn btn-gold license-activate" disabled={!text.trim() || busy} onClick={activate}>
-              {busy ? <span className="spinner light" /> : <ShieldCheck size={16} />} فعال‌سازی برنامه
-            </button>
-            <div className="license-note">
-              {"لایسنس با امضای دیجیتال محافظت می‌شود؛ تغییر متن آن را باطل می‌کند. اگر لایسنس به کد دستگاه قفل شده باشد، فقط روی همین دستگاه معتبر است."}
+            {error && <div className="license-error">{error}</div>}
+            <div className="card-actions" style={{ justifyContent: "flex-start" }}>
+              <button className="btn btn-gold" disabled={!text.trim() || busy} onClick={() => void activate()}>
+                {busy ? <span className="spinner light" /> : <ShieldCheck size={15} />} فعال‌سازی
+              </button>
+              {licensed && <button className="btn" onClick={() => { setChanging(false); setError(""); }}>انصراف</button>}
             </div>
-          </>
+            <div className="muted-note" style={{ marginTop: 8 }}>
+              لایسنس با امضای دیجیتال محافظت می‌شود. بدون لایسنس، سقف‌های نسخهٔ رایگان اعمال می‌شود.
+            </div>
+          </div>
+        ) : (
+          <div className="card-actions" style={{ justifyContent: "flex-start" }}>
+            <button className="btn btn-sm" onClick={copy}><Copy size={14} /> {copied ? "کپی شد" : "کپی کد دستگاه"}</button>
+            <button className="btn btn-sm" onClick={() => setChanging(true)}><KeyRound size={14} /> تغییر لایسنس</button>
+            <button className="btn btn-sm" onClick={() => { clearLicenseText(); clearOwnerActivation(); void load(); }}>حذف لایسنس</button>
+          </div>
         )}
-        <div className="license-foot">صرافی سلطانی · نسخهٔ حرفه‌ای · {licenseSummary(payload)}</div>
-      </div>
-    </div>
-  );
-}
-
-/** کارت کوچک اطلاعات لایسنس برای صفحهٔ تنظیمات. */
-export function LicenseInfoCard() {
-  const [device, setDevice] = useState("");
-  const [payload, setPayload] = useState<LicensePayload | null>(null);
-  const [copied, setCopied] = useState(false);
-  useEffect(() => {
-    let alive = true;
-    (async () => {
-      const code = await currentDeviceCode().catch(() => "");
-      if (!alive) return;
-      setDevice(code);
-      const owner = ownerStoredPayload();
-      if (owner) { setPayload(owner); return; }
-      const res = await verifyLicense(storedLicenseText() || "", code);
-      if (!alive) return;
-      setPayload(res.ok ? res.payload || null : null);
-    })();
-    return () => { alive = false; };
-  }, []);
-  async function copy() {
-    try { await navigator.clipboard.writeText(device); setCopied(true); window.setTimeout(() => setCopied(false), 1500); }
-    catch { /* noop */ }
-  }
-  return (
-    <div className="card">
-      <div className="card-head"><h3>لایسنس برنامه</h3><div className="spacer" /><span className={`chip ${payload ? "green" : "gray"}`}>{payload ? "فعال" : "نامشخص"}</span></div>
-      <div className="card-body">
-        <div className="kv">
-          <dt>دارنده</dt><dd>{payload?.licensee || "—"}</dd>
-          <dt>ویرایش</dt><dd>{payload?.edition || "—"}</dd>
-          <dt>انقضا</dt><dd>{payload?.expiresAt ? new Date(payload.expiresAt).toLocaleDateString("fa-AF") : "دائمی"}</dd>
-          <dt>کد دستگاه</dt><dd dir="ltr">{device || "…"}</dd>
-        </div>
-        <div className="card-actions" style={{ justifyContent: "flex-start" }}>
-          <button className="btn btn-sm" onClick={copy}><Copy size={14} /> {copied ? "کپی شد" : "کپی کد دستگاه"}</button>
-          <button className="btn btn-sm" onClick={() => { clearLicenseText(); clearOwnerActivation(); location.reload(); }}>تغییر لایسنس</button>
-        </div>
         <div className="muted-note" style={{ marginTop: 8 }}>برای تمدید یا ساخت لایسنس تازه، کد دستگاه را به مدیر بدهید.</div>
       </div>
     </div>

@@ -440,6 +440,13 @@ async function seedDemo() {
   });
   await insertRow("partners", { uid: uid("PRT"), branch_id: branch, name: "شریک تجارتی", created_at: now, import_query: "no" });
 
+  const snap: Record<string, number[]> = {};
+  for (const t of ["customers", "journal", "sent_hawala", "recieved_hawala", "transactions", "cheques"]) {
+    const rows = await all<{ id: number }>(`SELECT id FROM "${t}"`);
+    snap[t] = rows.map((r) => Number(r.id));
+  }
+  await run(`INSERT INTO _soltani_meta(k,v) VALUES('demo_rows',?) ON CONFLICT(k) DO UPDATE SET v=excluded.v`, [JSON.stringify(snap)]);
+
   await run(`INSERT INTO _soltani_meta(k,v) VALUES('demo_seeded','1') ON CONFLICT(k) DO UPDATE SET v='1'`);
   await run(`INSERT INTO _soltani_meta(k,v) VALUES('company_uid',?) ON CONFLICT(k) DO UPDATE SET v=excluded.v`, [company.uid]);
 }

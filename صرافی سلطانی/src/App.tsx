@@ -30,6 +30,7 @@ const Reports = lazy(() => import("./pages/Reports"));
 const Roznamcha = lazy(() => import("./pages/Roznamcha"));
 const Settings = lazy(() => import("./pages/Settings"));
 const Activity = lazy(() => import("./pages/Activity"));
+const Users = lazy(() => import("./pages/Users"));
 
 function Boot({ progress, error, onRetry }: { progress: string; error?: string | null; onRetry?: () => void }) {
   const p = Math.min(100, Math.max(4, Number(progress.match(/(\d+)/)?.[1] ?? 12)));
@@ -96,6 +97,7 @@ function Shell() {
       <Route path="/currencies" element={<Protected><Currencies /></Protected>} />
       <Route path="/reports" element={<Protected><Reports /></Protected>} />
       <Route path="/settings" element={<Protected><Settings /></Protected>} />
+      <Route path="/users" element={<Protected><Users /></Protected>} />
       <Route path="/activity" element={<Protected><Activity /></Protected>} />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>

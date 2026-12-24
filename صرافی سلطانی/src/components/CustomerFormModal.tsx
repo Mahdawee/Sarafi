@@ -3,7 +3,8 @@ import { Save, Upload } from "lucide-react";
 import { useApp } from "../state/app";
 import { insertRow, nowSql, todaySql, uid, updateRow } from "../db/util";
 import { customerAccountExists, getCompany, nextCustomerAccount, setOpeningBalance } from "../db/accounting";
-import { DatePicker, Field, Modal, useToast } from "./ui";
+import { assertQuota } from "../license/quota";
+import { DatePicker, Field, FormSection, Modal, useToast } from "./ui";
 import { customerTypeOptions, isRepCustomerType } from "../lib/customerTypes";
 import { displayName, findReusableTemporaryCustomer, reopenTemporaryCustomer, temporaryIdentityError } from "../db/customerLifecycle";
 import { num } from "../lib/format";
@@ -15,8 +16,9 @@ import { num } from "../lib/format";
  * فرم کامل باز می‌شود؛ بنابراین مشتری جدید در همان لحظه قابل انتخاب است و
  * تکمیل KYC/اسناد بعداً از پروفایل انجام می‌شود.
  *
- * فقط ستون‌های موجود جدول `customers` نوشته می‌شوند؛ هیچ ستون/جدول تازه‌ای
- * ساخته نمی‌شود تا بکاپ و هم‌خوانی با Mastersoft دست‌نخورده بماند.
+ * ستون‌های موجود جدول `customers` نوشته می‌شوند (شامل `notes` که از قبل در
+ * اسکیماست)؛ هیچ ستون/جدول تازه‌ای خارج از اسکیما ساخته نمی‌شود تا بکاپ و
+ * هم‌خوانی با Mastersoft دست‌نخورده بماند.
  */
 export type CustomerFormResult = Record<string, any> & { uid?: string };
 
@@ -135,6 +137,7 @@ export function CustomerFormModal({
     }
     setBusy(true);
     try {
+      if (!isEditing) await assertQuota("customers");
       const name = `${f.firstname || ""} ${f.lastname || ""}`.trim();
       const company = await getCompany();
       const data: Record<string, any> = {
@@ -253,7 +256,7 @@ export function CustomerFormModal({
 
   const fullFields = (
     <>
-      <div className="section-title">اطلاعات اصلی</div>
+      <FormSection title="اطلاعات اصلی" defaultOpen>
       <div className="grid grid-3" style={{ marginBottom: 12 }}>
         <Field label="نام" req><input className="input" value={f.firstname} onChange={(e) => set("firstname", e.target.value)} /></Field>
         <Field label="تخلص / نام خانوادگی"><input className="input" value={f.lastname} onChange={(e) => set("lastname", e.target.value)} /></Field>
@@ -300,7 +303,16 @@ export function CustomerFormModal({
         </select></Field>
       </div>
 
-      <div className="section-title">اطلاعات هویتی (KYC)</div>
+      </FormSection>
+      <FormSection title="تفصیل / یادداشت">
+        <div className="field" style={{ maxWidth: 560 }}>
+          <label>یادداشت یا تفصیل</label>
+          <textarea className="input" rows={3} value={f.notes || ""}
+            onChange={(e) => set("notes", e.target.value)}
+            placeholder="مثلاً: حسابات افتتاحیه از جلد فلان کتاب یا برنامهٔ فلان وارد شده است" />
+        </div>
+      </FormSection>
+      <FormSection title="اطلاعات هویتی (KYC)">
       <div className="grid grid-3" style={{ marginBottom: 12 }}>
         <Field label="نمبر تذکره"><input className="input ltr" value={f.tazkira} onChange={(e) => set("tazkira", e.target.value)} /></Field>
         <Field label="نام پدر"><input className="input" value={f.father_name} onChange={(e) => set("father_name", e.target.value)} /></Field>
@@ -329,7 +341,8 @@ export function CustomerFormModal({
         <Field label="سهام‌داران"><input className="input" value={f.shareholders} onChange={(e) => set("shareholders", e.target.value)} /></Field>
       </div>
 
-      <div className="section-title">معلومات تجارت</div>
+      </FormSection>
+      <FormSection title="معلومات تجارت">
       <div className="grid grid-3" style={{ marginBottom: 12 }}>
         <Field label="شماره جواز تجارت"><input className="input ltr" value={f.business_license} onChange={(e) => set("business_license", e.target.value)} /></Field>
         <Field label="نوعیت فعالیت"><input className="input" value={f.type_of_activity} onChange={(e) => set("type_of_activity", e.target.value)} /></Field>
@@ -345,7 +358,8 @@ export function CustomerFormModal({
         <Field label="تاریخ ختم جواز تجارت"><DatePicker className="input" value={f.bussines_expiry_date} onChange={(e) => set("bussines_expiry_date", e.target.value)} /></Field>
       </div>
 
-      <div className="section-title">دسترسی به استتمنت</div>
+      </FormSection>
+      <FormSection title="دسترسی به استتمنت">
       <div className="grid grid-3" style={{ marginBottom: 12 }}>
         <Field label="دسترسی به حساب خود میدهید؟"><select className="select" value={f.statement_access} onChange={(e) => set("statement_access", e.target.value)}>
           <option value="no">نه</option><option value="yes">بلی</option>
@@ -355,17 +369,19 @@ export function CustomerFormModal({
       </div>
       <Field label="لینک استتمنت" style={{ marginBottom: 12 }}><input className="input ltr" readOnly value="http://www.sarafisoltani.com" style={{ fontSize: 10 }} /></Field>
 
-      <div className="section-title">اسناد و مدارک</div>
+      </FormSection>
+      <FormSection title="اسناد و مدارک">
       <div className="grid grid-4" style={{ marginBottom: 12 }}>
         {fileField("attachment", "اپلود نمودن فایل", f.attachment, set)}
         {fileField("profile_img", "عکس مشتری", f.profile_img, set)}
         {fileField("cnic_img", "کپی تذکره", f.cnic_img, set)}
         {fileField("signature_img", "کپی امضا", f.signature_img, set)}
       </div>
+      </FormSection>
 
       {!isEditing && (
         <>
-          <div className="section-title">موجودی قبلی برای انتقال حساب‌ها از کتاب به کامپیوتر</div>
+          <FormSection title="موجودی قبلی برای انتقال حساب‌ها از کتاب به کامپیوتر">
           <div className="stmt-ob-date">
             <Field label="تاریخ حساب افتتاحیه">
               <DatePicker className="input ltr" value={openDate} onChange={(e) => setOpenDate(e.target.value)} />
@@ -391,6 +407,7 @@ export function CustomerFormModal({
               </tbody>
             </table>
           </div>
+          </FormSection>
         </>
       )}
     </>

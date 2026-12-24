@@ -6,6 +6,7 @@ import { useAsync, useDebounced, useTablePageSize } from "../lib/hooks";
 import { usePageMemory } from "../lib/pageMemory";
 import { all, scalar } from "../db/database";
 import { approvePendingTransactions, createTransactions, deleteByUid, nextNumber, setTransactionStatus } from "../db/accounting";
+import { assertQuota } from "../license/quota";
 import {
   Confirm, CurrencySelect, CustomerPicker, DateText, Empty, ErrorBox, Field, Loading, Modal, PageHead,
   Pagination, SearchInput, SearchSelect, useToast,
@@ -295,6 +296,7 @@ export function TxModal({ open, onClose, currencies, customers, onSaved, initial
     if (!queue.length) return toast.push("حداقل یک معامله را به لیست اضافه کنید", "error");
     setBusy(true);
     try {
+      await assertQuota("transactions", queue.length);
       const n = await createTransactions(queue.map((r) => ({
         date: r.date, num: r.num, currency: r.currency, amount: num(r.amount),
         fromAccount: r.fromAccount, toAccount: r.toAccount,

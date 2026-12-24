@@ -7,6 +7,7 @@ import { usePageMemory } from "../lib/pageMemory";
 import { hawalaList } from "../db/queries";
 import { all } from "../db/database";
 import { createSentHawala, deleteByUid, nextHawalaNumber, nextNumber, round2 } from "../db/accounting";
+import { assertQuota } from "../license/quota";
 import {
   Confirm, CurrencySelect, CustomerPicker, DateText, Empty, ErrorBox, Field, Loading, Modal, PageHead,
   Pagination, SearchInput, SearchSelect, useToast,
@@ -388,6 +389,7 @@ export function SentModal({ open, onClose, currencies, customers, company, onSav
     if (invalid) return toast.push("تاریخ، نمبر حواله، فرستنده، گیرنده و مبلغ هر ردیف را کامل کنید", "error");
     setBusy(true);
     try {
+      await assertQuota("sent", queue.length);
       const n = await createSentHawala(queue.map((r) => ({
         date: r.date, hawalaType: r.hawalaType, hawalaIsRate: r.hawalaIsRate,
         fromAccount: r.hawalaType === "sent_hawala_cash" ? company.uid : r.fromAccount,

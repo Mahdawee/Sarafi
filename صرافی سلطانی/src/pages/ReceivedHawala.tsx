@@ -7,6 +7,7 @@ import { usePageMemory } from "../lib/pageMemory";
 import { hawalaList, isRecHawalaCash } from "../db/queries";
 import { all } from "../db/database";
 import { cancelReceivedHawala, createReceivedHawala, deleteByUid, nextHawalaNumber, nextNumber, passReceivedHawala, passReceivedHawalaBatch, round2, undoReceivedHawalaPass } from "../db/accounting";
+import { assertQuota } from "../license/quota";
 import {
   Confirm, CurrencySelect, CustomerPicker, DateText, Empty, ErrorBox, Field, Loading, Modal, PageHead,
   Pagination, SearchInput, SearchSelect, useToast,
@@ -583,6 +584,7 @@ export function RecModal({ open, onClose, currencies, customers, company, onSave
     if (invalid) return toast.push("تاریخ، نمایندگی، نمبر حواله، فرستنده، گیرنده و مبلغ هر ردیف را کامل کنید", "error");
     setBusy(true);
     try {
+      await assertQuota("received", queue.length);
       const n = await createReceivedHawala(queue.map((r) => ({
         date: r.date, recHawalaType: r.recHawalaType, hawalaIsRate: r.hawalaIsRate,
         hawalaStatusType: r.recHawalaType === "rec_hawala_with_account" ? "hawala_status_account" : "hawala_status_cash",

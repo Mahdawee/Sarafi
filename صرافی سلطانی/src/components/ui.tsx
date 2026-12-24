@@ -501,6 +501,27 @@ export function Notice({ kind = "info", title, children }: { kind?: "info" | "wa
   );
 }
 
+/**
+ * بخش جمع‌شوندهٔ فرم — در فرم ثبت مشتری بخش‌های KYC و غیرضروری پیش‌فرض
+ * بسته‌اند و کاربر در صورت نیاز با یک کلیک بازشان می‌کند.
+ */
+export function FormSection({ title, defaultOpen = false, children }: {
+  title: string;
+  defaultOpen?: boolean;
+  children: React.ReactNode;
+}) {
+  const [open, setOpen] = useState(defaultOpen);
+  return (
+    <div className={`fsec ${open ? "open" : ""}`}>
+      <button type="button" className="fsec-head" onClick={() => setOpen((v) => !v)} aria-expanded={open}>
+        <span>{title}</span>
+        <ChevronDown className="chev" size={15} />
+      </button>
+      {open && <div className="fsec-body">{children}</div>}
+    </div>
+  );
+}
+
 export function Tabs({ tabs, value, onChange }: {
   tabs: { id: string; label: string; count?: number }[]; value: string; onChange: (id: string) => void;
 }) {

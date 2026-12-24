@@ -6,6 +6,7 @@ import { useAsync, useDebounced, useTablePageSize } from "../lib/hooks";
 import { usePageMemory } from "../lib/pageMemory";
 import { all, scalar } from "../db/database";
 import { createCheque, deleteByUid, setChequeStatus, updateCheque } from "../db/accounting";
+import { assertQuota } from "../license/quota";
 import {
   Confirm, CustomerPicker, DateText, Empty, ErrorBox, Field, Loading, Modal, PageHead,
   Pagination, SearchInput, useToast,
@@ -181,7 +182,7 @@ export function ChequeModal({ open, initial, onClose, currencies, customers, onS
     try {
       const payload = { date: f.date, num: f.num, account: f.account, currency: f.currency, amount: num(f.amount), description: f.description, status: f.status, img: f.img };
       if (initial) { await updateCheque(initial.uid, payload); toast.push("چک ویرایش شد"); }
-      else { await createCheque(payload); toast.push("چک ثبت شد"); }
+      else { await assertQuota("cheques"); await createCheque(payload); toast.push("چک ثبت شد"); }
       onSaved(); onClose();
     } catch (e: any) { toast.push(String(e?.message || e), "error"); } finally { setBusy(false); }
   }

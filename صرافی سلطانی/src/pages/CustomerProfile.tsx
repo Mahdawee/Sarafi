@@ -598,6 +598,14 @@ export default function CustomerProfile() {
                 </div>
               </div>
             </div>
+            {customer.notes ? (
+              <>
+                <div className="section-title" style={{ marginTop: 14 }}>تفصیل / یادداشت</div>
+                <div className="kv">
+                  <dd style={{ whiteSpace: "pre-wrap", lineHeight: 2 }}>{customer.notes}</dd>
+                </div>
+              </>
+            ) : null}
           </div>
         )}
 

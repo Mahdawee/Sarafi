@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import {
   AlertTriangle, Check, CheckCheck, CheckCircle2, Contrast, Database, FileJson,
   HardDriveDownload, Info, KeyRound, Loader2, LogOut, Moon, Palette, RefreshCw,
-  RotateCcw, SlidersHorizontal, Sparkles, Sun, Upload, UserCog, Wallet,
+  RotateCcw, SlidersHorizontal, Sparkles, Sun, Upload, UserCog, UserPlus, Users, Wallet,
 } from "lucide-react";
 import { useApp } from "../state/app";
 import { useBackgroundTasks } from "../state/tasks";
@@ -13,7 +13,7 @@ import {
 } from "../db/database";
 import { importSqlFile, type ImportProgress, type ImportResult } from "../db/sql-import";
 import { databaseStats, exportJsonBackup, exportSqlBackup } from "../db/export";
-import { changePassword, changeUsername, ensureDefaultAdmin } from "../db/auth";
+import { changePassword, changeUsername, createUser, ensureDefaultAdmin } from "../db/auth";
 import { approvePendingTransactions } from "../db/accounting";
 import { Confirm, CustomerPicker, DatePicker, Field, Logo, Notice, PageHead, SearchSelect, useToast } from "../components/ui";
 import { fmt } from "../lib/format";
@@ -243,6 +243,9 @@ function AccountTab() {
   const [busyU, setBusyU] = useState(false);
   const [pw, setPw] = useState({ current: "", next: "", repeat: "" });
   const [busyP, setBusyP] = useState(false);
+  const [nu, setNu] = useState({ name: "", username: "", password: "", role: "user" });
+  const [busyN, setBusyN] = useState(false);
+  const navigate = useNavigate();
 
   // اگر نام کاربری در تب دیگری عوض شد، ورودی این‌جا هم تازه بماند؛
   // وگرنه ذخیره با مقدار قدیمی، تغییر تب دیگر را برمی‌گرداند.
@@ -285,6 +288,24 @@ function AccountTab() {
       toast.push(t(String(e?.message || e)), "error");
     } finally {
       setBusyP(false);
+    }
+  };
+
+  const createNewUser = async () => {
+    const name = nu.name.trim();
+    const username = nu.username.trim();
+    if (!name || !username) { toast.push("نام و نام کاربری کاربر جدید را وارد کنید", "error"); return; }
+    if (nu.password.length < 6) { toast.push("رمز عبور باید حداقل ۶ حرف باشد", "error"); return; }
+    setBusyN(true);
+    try {
+      await createUser({ name, username, password: nu.password, role: nu.role as any });
+      setNu({ name: "", username: "", password: "", role: "user" });
+      refresh();
+      toast.push(`کاربر «${name}» ساخته شد`);
+    } catch (e: any) {
+      toast.push(t(String(e?.message || e)), "error");
+    } finally {
+      setBusyN(false);
     }
   };
 
@@ -355,6 +376,42 @@ function AccountTab() {
           </div>
         </div>
       </div>
+
+      {user.role === "admin" && (
+        <div className="card" style={{ gridColumn: "1 / -1" }}>
+          <div className="card-head">
+            <div><h3>کاربران سیستم</h3><div className="sub">ساخت کاربر جدید با نقش، نام و رمز عبور</div></div>
+            <div className="spacer" />
+            <button className="btn btn-sm" onClick={() => navigate("/users")}><Users size={14} /> مدیریت همهٔ کاربران</button>
+          </div>
+          <div className="card-body">
+            <div className="grid grid-4">
+              <Field label="نام" req>
+                <input className="input" value={nu.name} onChange={(e) => setNu({ ...nu, name: e.target.value })} />
+              </Field>
+              <Field label="نام کاربری" req>
+                <input className="input" dir="ltr" value={nu.username} onChange={(e) => setNu({ ...nu, username: e.target.value })} autoComplete="off" />
+              </Field>
+              <Field label="رمز عبور" req hint="حداقل ۶ حرف">
+                <input className="input" dir="ltr" type="password" value={nu.password} onChange={(e) => setNu({ ...nu, password: e.target.value })} autoComplete="new-password" />
+              </Field>
+              <Field label="نقش">
+                <select className="select" value={nu.role} onChange={(e) => setNu({ ...nu, role: e.target.value })}>
+                  <option value="user">کاربر</option>
+                  <option value="admin">مدیر سیستم</option>
+                  <option value="manager">مدیر شعبه</option>
+                  <option value="viewer">بیننده</option>
+                </select>
+              </Field>
+            </div>
+            <div style={{ display: "flex", gap: 8, marginTop: 10 }}>
+              <button className="btn btn-primary" disabled={busyN} onClick={() => void createNewUser()}>
+                {busyN ? <span className="spinner light" /> : <UserPlus size={15} />} ساخت کاربر
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
