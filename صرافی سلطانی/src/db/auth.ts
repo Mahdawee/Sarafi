@@ -42,7 +42,7 @@ export async function login(username: string, password: string): Promise<LoginRe
     uid: String(row.uid || ""),
     name: String(row.name || row.username || ""),
     username: String(row.username || row.name || ""),
-    role: String(row.role || "manager"),
+    role: String(row.role || "viewer"),
     branch_id: String(row.branch_id || ""),
     permissions: String(row.user_access || ""),
   };
@@ -66,7 +66,7 @@ function toSession(row: any): SessionUser {
     uid: String(row.uid || ""),
     name: String(row.name || row.username || ""),
     username: String(row.username || row.name || ""),
-    role: String(row.role || "manager"),
+    role: String(row.role || "viewer"),
     branch_id: String(row.branch_id || ""),
     permissions: String(row.user_access || ""),
   };

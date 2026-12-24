@@ -1,16 +1,12 @@
 name: Build Android APK
 
 # نسخهٔ اندروید برای تست روی گوشی — APK آزمایشی (release) و قابل نصب.
-# هر تغییر در برنامه یا این گردش‌کار، فایل APK را می‌سازد و در Releases
-# با برچسب android-preview قرار می‌دهد.
+# فقط با اجرای دستی (workflow_dispatch) ساخته می‌شود تا هر push اجرا نشود؛
+# نسخهٔ دسکتاپ با هر push ساخته می‌شود. برای همگام و بروز ماندن اندروید با
+# دسکتاپ، این گردش‌کار را پس از هر انتشار دستی اجرا کنید.
+# خروجی در Releases با برچسب android-preview قرار می‌گیرد.
 
 on:
-  push:
-    branches:
-      - arena/0ffe69f1-sarafi
-    paths:
-      - "صرافی سلطانی/**"
-      - ".github/workflows/android-apk.yml"
   workflow_dispatch:
 
 permissions:

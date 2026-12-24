@@ -172,19 +172,6 @@ export default function CustomerNew() {
             </div>
           </FormSection>
 
-          <FormSection title="دسترسی به استتمنت">
-            <div className="entry-grid entry-grid-4">
-              <div className="field"><label>دسترسی به حساب خود میدهید؟</label>
-                <select className="select" value={f.statement_access} onChange={(e) => set("statement_access", e.target.value)}>
-                  <option value="no">نه</option><option value="yes">بلی</option>
-                </select>
-              </div>
-              <div className="field"><label>نام کاربری</label><input className="input ltr" disabled={!access} value={f.username} onChange={(e) => set("username", e.target.value)} /></div>
-              <div className="field"><label>رمز عبور</label><input className="input ltr" type="password" disabled={!access} value={f.password} onChange={(e) => set("password", e.target.value)} /></div>
-              <div className="field"><label>لینک استتمنت</label><input className="input ltr" readOnly value="http://www.sarafisoltani.com" style={{ fontSize: 10 }} /></div>
-            </div>
-          </FormSection>
-
           <FormSection title="احراز هویت و KYC">
             <div className="entry-grid entry-grid-4">
               <div className="field"><label>نوعیت کارت هویت</label>

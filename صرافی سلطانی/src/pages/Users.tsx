@@ -16,7 +16,7 @@ export default function Users() {
   const toast = useToast();
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [f, setF] = useState({ name: "", username: "", password: "", role: "manager", branch_id: "", language: "fa", list_type: "black_list", status: "active" });
+  const [f, setF] = useState({ name: "", username: "", password: "", role: "viewer", branch_id: "", language: "fa", list_type: "black_list", status: "active" });
   const [resetU, setResetU] = useState<any>(null);
   const [np, setNp] = useState("");
   const [rotate, setRotate] = useState(false);
@@ -48,7 +48,7 @@ export default function Users() {
       });
       setLastKey(created.recoveryKey);
       toast.push("کاربر ساخته شد — کلید بازیابی را به او بدهید"); setOpen(false);
-      setF({ name: "", username: "", password: "", role: "manager", branch_id: "", language: "fa", list_type: "black_list", status: "active" });
+      setF({ name: "", username: "", password: "", role: "viewer", branch_id: "", language: "fa", list_type: "black_list", status: "active" });
       reload(); refresh();
     } catch (e: any) { toast.push(String(e?.message || e), "error"); } finally { setBusy(false); }
   }
@@ -106,7 +106,7 @@ export default function Users() {
                     <td style={{ fontSize: 10.5, color: "var(--muted)" }}>{u.branch_name || u.branch_id || "—"}</td>
                     <td>
                       <span className={`chip ${u.role === "admin" ? "violet" : u.role === "viewer" ? "gray" : "blue"}`}>
-                        {u.role === "admin" ? "ادمین" : u.role === "viewer" ? "بیننده" : "مدیر"}
+                        {u.role === "viewer" ? "ناظر" : "مدیر"}
                       </span>
                     </td>
                     <td><DateText value={u.last_login_at} withTime /></td>
@@ -139,10 +139,8 @@ export default function Users() {
         </div>
         <div className="grid grid-2" style={{ marginBottom: 12 }}>
           <Field label="نقش"><select className="select" value={f.role} onChange={(e) => setF({ ...f, role: e.target.value })}>
-            <option value="admin">ادمین — دسترسی کامل</option>
-            <option value="user">کاربر عادی — ثبت و ویرایش</option>
-            <option value="manager">مدیر — ثبت و ویرایش</option>
-            <option value="viewer">بیننده — فقط خواندن</option>
+            <option value="admin">مدیر — دسترسی کامل</option>
+            <option value="viewer">ناظر — فقط مشاهده</option>
           </select></Field>
           <Field label="نوع کاربر"><select className="select" value={f.list_type} onChange={(e) => setF({ ...f, list_type: e.target.value })}>
             <option value="black_list">لیست سیاه / همه</option>
@@ -157,11 +155,11 @@ export default function Users() {
           <Field label="وضعیت">
             <div className="radio-row">
               <label className="radio"><input type="radio" name="u-status" checked={f.status === "active"} onChange={() => setF({ ...f, status: "active" })} /><span /> فعال</label>
-              <label className="radio"><input type="radio" name="u-status" checked={f.status === "in_active"} onChange={() => setF({ ...f, status: "in_active" })} /><span /> غیرفعال</label>
+              <label className="radio"><input type="radio" name="u-status" checked={f.status !== "active"} onChange={() => setF({ ...f, status: "inactive" })} /><span /> غیرفعال</label>
             </div>
           </Field>
         </div>
-        <div className="notice info" style={{ marginTop: 12 }}><div>رمز عبور باید حداقل ۶ حرف باشد. نقش «بیننده» فقط اجازهٔ مشاهده دارد.</div></div>
+        <div className="notice info" style={{ marginTop: 12 }}><div>رمز عبور باید حداقل ۶ حرف باشد. نقش «ناظر» فقط اجازهٔ مشاهده دارد.</div></div>
       </Modal>
 
       <Modal open={!!resetU} onClose={() => setResetU(null)} title={resetU ? `بازنشانی رمز عبور «${resetU.name}»` : ""}

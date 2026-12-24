@@ -171,10 +171,10 @@ it("فرم ثبت مشتری جدید فیلدهای صفحهٔ مرجع را د
     "موجودی قبلی برای انتقال حساب ها از کتاب به کامپیوتر", "تاریخ حساب افتتاحیه", "ادرس نمایندگی"]) {
     expect(txt, label).toContain(label);
   }
-  // فرم باید شبکه‌ای باشد (نه یک فیلد در هر سطر) و همهٔ ۲۴ فیلد در گریدها باشند.
+  // فرم باید شبکه‌ای باشد (نه یک فیلد در هر سطر) و همهٔ ۲۰ فیلد در گریدها باشند.
   const grids = container.querySelectorAll(".customer-form .entry-grid.entry-grid-4");
-  expect(grids.length).toBe(4);
-  expect(container.querySelectorAll(".customer-form .entry-grid.entry-grid-4 > .field").length).toBe(24);
+  expect(grids.length).toBe(3);
+  expect(container.querySelectorAll(".customer-form .entry-grid.entry-grid-4 > .field").length).toBe(20);
 }, 40000);
 
 it("مودال ثبت مشتری همان جزئیات کامل صفحه را دارد و با Enter ذخیره می‌شود", async () => {
@@ -188,7 +188,7 @@ it("مودال ثبت مشتری همان جزئیات کامل صفحه را د
   const modal = document.querySelector(".overlay .modal") as HTMLElement;
   expect(modal).toBeTruthy();
   await expandSections(modal);
-  for (const label of ["نام کاربری", "رمز عبور", "ادرس نمایندگی", "عکس مشتری", "کپی تذکره",
+  for (const label of ["ادرس نمایندگی", "عکس مشتری", "کپی تذکره",
     "تاریخ حساب افتتاحیه", "موجودی قبلی برای انتقال حساب‌ها از کتاب به کامپیوتر"]) {
     expect(modal.textContent || "", label).toContain(label);
   }

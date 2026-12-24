@@ -775,9 +775,6 @@ function EditCustomerModal({ open, onClose, customer, onSaved }: {
         <Field label="درجهٔ خطر"><select className="select" value={f.danger_grade || "low"} onChange={(e) => set("danger_grade", e.target.value)}>
           <option value="low">کم</option><option value="medium">متوسط</option><option value="high">بلند</option>
         </select></Field>
-        <Field label="دسترسی استیتمنت"><select className="select" value={f.statement_access || "no"} onChange={(e) => set("statement_access", e.target.value)}>
-          <option value="no">بدون دسترسی</option><option value="yes">فعال</option>
-        </select></Field>
       </div>
     </Modal>
   );

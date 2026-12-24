@@ -1470,5 +1470,33 @@
 "یادداشت یا تفصیل": {
 "en": "Note or details",
 "ps": "یادښت یا تفصیل"
+},
+"ناظر": {
+"en": "Observer",
+"ps": "ناظر"
+},
+"مدیر — دسترسی کامل": {
+"en": "Manager — full access",
+"ps": "مدیر — بشپړ لاسرسی"
+},
+"ناظر — فقط مشاهده": {
+"en": "Observer — read only",
+"ps": "ناظر — یوازه لیدل"
+},
+"حساب و کاربران": {
+"en": "Account & Users",
+"ps": "حساب او کارونکي"
+},
+"پایان نشست فعلی روی این دستگاه": {
+"en": "Ends the current session on this device",
+"ps": "د دستگاه په هم راتګ ناستې پای"
+},
+"نشست فعلی بسته می‌شود؛ داده‌ها روی همین دستگاه می‌مانند و برای ورود دوباره نام کاربری و رمز لازم است.": {
+"en": "The current session will end; data stays on this device and you'll need your username and password to sign in again.",
+"ps": "اوسنی ناسته ته پاییږي؛ معلومات په هم دستگاه کې پاتې وي او بیا ننوتل لپاره نوم کارونکی او پټنوم اړین دي."
+},
+"رمز عبور باید حداقل ۶ حرف باشد. نقش «ناظر» فقط اجازهٔ مشاهده دارد.": {
+"en": "Password must be at least 6 characters. The Observer role is read-only.",
+"ps": "پټنوم باید لږ تر لږه ۶ حروف وي. د «ناظر» رول یوازه لیدل لري."
 }
 }

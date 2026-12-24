@@ -64,7 +64,7 @@ it("روی پایگاه‌دادهٔ وارداتی هم کاربران seed س�
   const admin = await first<any>(`SELECT * FROM users WHERE username='admin'`);
   expect(admin).toBeTruthy();
   const manager = await first<any>(`SELECT * FROM users WHERE username='manager'`);
-  expect(manager).toBeTruthy();
+  expect(manager, "manager دیگر از seed ساخته نمی‌شود").toBeFalsy();
   const viewer = await first<any>(`SELECT * FROM users WHERE username='viewer'`);
   expect(viewer).toBeTruthy();
 });
@@ -75,9 +75,7 @@ it("login با admin/admin123 موفق می‌شود", async () => {
   expect(r.user?.role).toBe("admin");
 });
 
-it("login با manager/manager123 و viewer/viewer123 موفق می‌شود", async () => {
-  const r1 = await login("manager", "manager123");
-  expect(r1.ok).toBe(true);
+it("login با viewer/viewer123 موفق می‌شود", async () => {
   const r2 = await login("viewer", "viewer123");
   expect(r2.ok).toBe(true);
 });
@@ -109,7 +107,7 @@ it("کلید بازیابی نادرست رد می‌شود", async () => {
 
 it("ساخت کاربر با کلید بازیابی و ورود با رمز تازه", async () => {
   const { recoveryKey } = await createUserWithRecovery({
-    name: "کاربر آزمون بازیابی", username: "rectest", password: "rectest1", role: "manager",
+    name: "کاربر آزمون بازیابی", username: "rectest", password: "rectest1", role: "viewer",
   });
   expect(recoveryKey).toMatch(/^SRF-[A-Z2-9]{4}-[A-Z2-9]{4}-[A-Z2-9]{4}$/);
   expect((await login("rectest", "rectest1")).ok).toBe(true);

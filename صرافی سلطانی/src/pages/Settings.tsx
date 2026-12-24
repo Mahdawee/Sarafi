@@ -13,7 +13,7 @@ import {
 } from "../db/database";
 import { importSqlFile, type ImportProgress, type ImportResult } from "../db/sql-import";
 import { databaseStats, exportJsonBackup, exportSqlBackup } from "../db/export";
-import { changePassword, changeUsername, createUserWithRecovery, ensureDefaultAdmin } from "../db/auth";
+import { changePassword, changeUsername, createUserWithRecovery, ensureDefaultAdmin, logout } from "../db/auth";
 import { approvePendingTransactions } from "../db/accounting";
 import { Confirm, CustomerPicker, DatePicker, Field, Logo, Notice, PageHead, SearchSelect, useToast } from "../components/ui";
 import { fmt } from "../lib/format";
@@ -63,7 +63,7 @@ function tabs(): Array<{ id: TabId; label: string; icon: any }> {
     { id: "general", label: "عمومی", icon: SlidersHorizontal },
     { id: "appearance", label: "ظاهر", icon: Palette },
     { id: "accounting", label: "حسابداری", icon: Wallet },
-    { id: "account", label: "حساب کاربری", icon: UserCog },
+    { id: "account", label: "حساب و کاربران", icon: UserCog },
     { id: "backup", label: "داده و پشتیبان", icon: Database },
     { id: "system", label: "سیستم", icon: Info },
   ];
@@ -234,7 +234,7 @@ function GeneralTab() {
 }
 
 /* ------------------------------------------------------------------ */
-/* حساب کاربری — تغییر نام کاربری و رمز عبور                          */
+/* حساب و کاربران — نشست، نام کاربری، رمز و کاربران                   */
 /* ------------------------------------------------------------------ */
 function AccountTab() {
   const { user, setUser, refresh } = useApp();
@@ -243,7 +243,7 @@ function AccountTab() {
   const [busyU, setBusyU] = useState(false);
   const [pw, setPw] = useState({ current: "", next: "", repeat: "" });
   const [busyP, setBusyP] = useState(false);
-  const [nu, setNu] = useState({ name: "", username: "", password: "", role: "user" });
+  const [nu, setNu] = useState({ name: "", username: "", password: "", role: "viewer" });
   const [busyN, setBusyN] = useState(false);
   const [createdKey, setCreatedKey] = useState<string | null>(null);
   const navigate = useNavigate();
@@ -254,7 +254,7 @@ function AccountTab() {
 
   if (!user) return null;
 
-  const roleText = user.role === "admin" ? "مدیر سیستم" : user.role === "viewer" ? "بیننده" : "مدیر";
+  const roleText = user.role === "viewer" ? "ناظر" : "مدیر";
 
   // توابع به‌صورت const هستند تا بعد از بررسی null بودن user، تایپ‌اسکریپت
   // هم مقدار non-null را داخلشان حفظ کند (اعلان تابع hoist می‌شود و narrow نمی‌شود).
@@ -301,7 +301,7 @@ function AccountTab() {
     try {
       const created = await createUserWithRecovery({ name, username, password: nu.password, role: nu.role as any });
       setCreatedKey(created.recoveryKey);
-      setNu({ name: "", username: "", password: "", role: "user" });
+      setNu({ name: "", username: "", password: "", role: "viewer" });
       refresh();
       toast.push(`کاربر «${name}» ساخته شد — کلید بازیابی را به او بدهید`);
     } catch (e: any) {
@@ -379,6 +379,34 @@ function AccountTab() {
         </div>
       </div>
 
+      <div className="card">
+        <div className="card-head">
+          <div><h3>خروج از حساب</h3><div className="sub">پایان نشست فعلی روی این دستگاه</div></div>
+        </div>
+        <div className="card-body">
+          <p className="muted-note" style={{ marginTop: 0 }}>
+            نشست فعلی بسته می‌شود؛ داده‌ها روی همین دستگاه می‌مانند و برای ورود دوباره نام کاربری و رمز لازم است.
+          </p>
+          <button className="btn" onClick={() => { logout(); setUser(null); }}>
+            <LogOut size={15} /> خروج از حساب
+          </button>
+        </div>
+      </div>
+
+      <div className="card">
+        <div className="card-head"><h3>حافظهٔ صفحه‌ها</h3></div>
+        <div className="card-body">
+          <p className="muted-note" style={{ marginTop: 0 }}>
+            فیلترها، جستجو، شمارهٔ صفحه و تب‌های هر صفحه برای همین نشست نگه داشته می‌شوند تا با برگشت به صفحه، همان‌جا ادامه دهید.
+          </p>
+          <button className="btn" onClick={() => {
+            clearPageMemory();
+            clearScrollMemory();
+            toast.push("حافظهٔ صفحه‌ها پاک شد");
+          }}><RotateCcw size={14} /> پاک کردن حافظهٔ صفحه‌ها</button>
+        </div>
+      </div>
+
       {user.role === "admin" && (
         <div className="card" style={{ gridColumn: "1 / -1" }}>
           <div className="card-head">
@@ -399,10 +427,8 @@ function AccountTab() {
               </Field>
               <Field label="نقش">
                 <select className="select" value={nu.role} onChange={(e) => setNu({ ...nu, role: e.target.value })}>
-                  <option value="user">کاربر</option>
-                  <option value="admin">مدیر سیستم</option>
-                  <option value="manager">مدیر شعبه</option>
-                  <option value="viewer">بیننده</option>
+                  <option value="admin">مدیر — دسترسی کامل</option>
+                  <option value="viewer">ناظر — فقط مشاهده</option>
                 </select>
               </Field>
             </div>
@@ -652,10 +678,25 @@ function BackupTab() {
   const exporting = sqlTask?.status === "running" ? "sql" : jsonTask?.status === "running" ? "json" : "";
   const xprogress = sqlTask?.status === "running" ? sqlTask.progress : jsonTask?.status === "running" ? jsonTask.progress : null;
   const fileRef = useRef<HTMLInputElement>(null);
+  const [confirmReset, setConfirmReset] = useState(false);
+  const [resetBusy, setResetBusy] = useState(false);
   const { data } = useAsync(async () => ({
     size: await databaseSize(),
     stats: await databaseStats(),
   }), []);
+
+  async function doReset() {
+    if (!isAdmin()) { toast.push("فقط مدیر سیستم می‌تواند داده‌ها را پاک کند", "error"); return; }
+    setResetBusy(true);
+    try {
+      await resetDatabase();
+      await initDatabase();
+      clearSession();
+      toast.push("دیتابیس خالی شد — برنامه بازنشانی می‌شود");
+      setTimeout(() => location.reload(), 1000);
+    } catch (e: any) { toast.push(String(e?.message || e), "error"); }
+    finally { setResetBusy(false); setConfirmReset(false); }
+  }
 
   const totalRows = data?.stats.reduce((s, t) => s + t.rows, 0) ?? 0;
 
@@ -838,6 +879,40 @@ function BackupTab() {
           </div>
         </div>
       </div>
+
+      <div className="grid grid-2" style={{ marginTop: 16 }}>
+        <div className="card" style={{ gridColumn: "1 / -1" }}>
+          <div className="card-head"><h3>جدول‌های پایگاه‌داده</h3><div className="spacer" /><span className="chip gray">{data?.stats.length || 0} دارای داده</span></div>
+          <div className="table-wrap" style={{ maxHeight: 340, overflow: "auto" }}>
+            <table className="tbl">
+              <thead><tr><th>جدول</th><th className="ltr">ردیف</th></tr></thead>
+              <tbody>
+                {(data?.stats || []).map((t) => <tr key={t.table}><td><span dir="ltr">{t.table}</span></td><td className="ltr">{fmt(t.rows)}</td></tr>)}
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div className="card" style={{ gridColumn: "1 / -1" }}>
+          <div className="card-head"><h3>منطقهٔ خطر</h3></div>
+          <div className="card-body">
+            <p className="muted-note" style={{ marginTop: 0 }}>پاک‌سازی کامل، همهٔ اسناد، مشتریان و کاربران را حذف می‌کند و فقط حساب‌های سیستمی و کاربر پیش‌فرض باقی می‌مانند. این عمل برگشت‌پذیر نیست.</p>
+            {!confirmReset ? (
+              <button className="btn btn-danger" onClick={() => setConfirmReset(true)}><RotateCcw size={15} /> پاک‌سازی کامل داده‌ها</button>
+            ) : (
+              <div className="notice danger">
+                <div>
+                  <b>آیا مطمئن هستید؟</b> پیش از ادامه بکاپ بگیرید.
+                  <div style={{ display: "flex", gap: 6, marginTop: 8 }}>
+                    <button className="btn btn-sm btn-danger" disabled={resetBusy} onClick={doReset}>{resetBusy ? <Loader2 className="spin" size={14} /> : null} بلی، پاک کن</button>
+                    <button className="btn btn-sm" onClick={() => setConfirmReset(false)}>انصراف</button>
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
     </>
   );
 }
@@ -846,27 +921,10 @@ function BackupTab() {
 /* سیستم                                                               */
 /* ------------------------------------------------------------------ */
 function SystemTab() {
-  const toast = useToast();
-  const [confirmReset, setConfirmReset] = useState(false);
-  const [busy, setBusy] = useState(false);
   const { data } = useAsync(async () => ({
     size: await databaseSize(),
-    stats: await databaseStats(),
     demo: await getMeta("demo_seeded"),
   }), []);
-
-  async function doReset() {
-    if (!isAdmin()) { toast.push("فقط مدیر سیستم می‌تواند داده‌ها را پاک کند", "error"); return; }
-    setBusy(true);
-    try {
-      await resetDatabase();
-      await initDatabase();
-      clearSession();
-      toast.push("دیتابیس خالی شد — برنامه بازنشانی می‌شود");
-      setTimeout(() => location.reload(), 1000);
-    } catch (e: any) { toast.push(String(e?.message || e), "error"); }
-    finally { setBusy(false); setConfirmReset(false); }
-  }
 
   return (
     <div className="grid grid-2">
@@ -882,59 +940,10 @@ function SystemTab() {
             <dt>جدول‌ها</dt><dd>{TABLES.length}</dd>
           </div>
           <Notice kind="ok" title="کاملاً آفلاین">داده‌ها فقط روی همین دستگاه ذخیره می‌شوند و برنامه به اینترنت نیاز ندارد.</Notice>
-          <div className="card-actions" style={{ justifyContent: "flex-start" }}>
-            <button className="btn" onClick={() => { clearSession(); location.reload(); }}><LogOut size={15} /> خروج از حساب</button>
-          </div>
-        </div>
-      </div>
-
-      <div className="card">
-        <div className="card-head"><h3>جدول‌های پایگاه‌داده</h3><div className="spacer" /><span className="chip gray">{data?.stats.length || 0} دارای داده</span></div>
-        <div className="table-wrap" style={{ maxHeight: 340, overflow: "auto" }}>
-          <table className="tbl">
-            <thead><tr><th>جدول</th><th className="ltr">ردیف</th></tr></thead>
-            <tbody>
-              {(data?.stats || []).map((t) => <tr key={t.table}><td><span dir="ltr">{t.table}</span></td><td className="ltr">{fmt(t.rows)}</td></tr>)}
-            </tbody>
-          </table>
         </div>
       </div>
 
       <LicenseInfoCard />
-
-      <div className="card">
-        <div className="card-head"><h3>حافظهٔ صفحه‌ها</h3></div>
-        <div className="card-body">
-          <p className="muted-note" style={{ marginTop: 0 }}>
-            فیلترها، جستجو، شمارهٔ صفحه و تب‌های هر صفحه برای همین نشست نگه داشته می‌شوند تا با برگشت به صفحه، همان‌جا ادامه دهید.
-          </p>
-          <button className="btn" onClick={() => {
-            clearPageMemory();
-            clearScrollMemory();
-            toast.push("حافظهٔ صفحه‌ها پاک شد");
-          }}><RotateCcw size={14} /> پاک کردن حافظهٔ صفحه‌ها</button>
-        </div>
-      </div>
-
-      <div className="card" style={{ gridColumn: "1 / -1" }}>
-        <div className="card-head"><h3>منطقهٔ خطر</h3></div>
-        <div className="card-body">
-          <p className="muted-note" style={{ marginTop: 0 }}>پاک‌سازی کامل، همهٔ اسناد، مشتریان و کاربران را حذف می‌کند و فقط حساب‌های سیستمی و کاربر پیش‌فرض باقی می‌مانند. این عمل برگشت‌پذیر نیست.</p>
-          {!confirmReset ? (
-            <button className="btn btn-danger" onClick={() => setConfirmReset(true)}><RotateCcw size={15} /> پاک‌سازی کامل داده‌ها</button>
-          ) : (
-            <div className="notice danger">
-              <div>
-                <b>آیا مطمئن هستید؟</b> پیش از ادامه بکاپ بگیرید.
-                <div style={{ display: "flex", gap: 6, marginTop: 8 }}>
-                  <button className="btn btn-sm btn-danger" disabled={busy} onClick={doReset}>{busy ? <Loader2 className="spin" size={14} /> : null} بلی، پاک کن</button>
-                  <button className="btn btn-sm" onClick={() => setConfirmReset(false)}>انصراف</button>
-                </div>
-              </div>
-            </div>
-          )}
-        </div>
-      </div>
     </div>
   );
 }

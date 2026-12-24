@@ -359,17 +359,6 @@ export function CustomerFormModal({
       </div>
 
       </FormSection>
-      <FormSection title="دسترسی به استتمنت">
-      <div className="grid grid-3" style={{ marginBottom: 12 }}>
-        <Field label="دسترسی به حساب خود میدهید؟"><select className="select" value={f.statement_access} onChange={(e) => set("statement_access", e.target.value)}>
-          <option value="no">نه</option><option value="yes">بلی</option>
-        </select></Field>
-        <Field label="نام کاربری"><input className="input ltr" disabled={!access} value={f.username} onChange={(e) => set("username", e.target.value)} /></Field>
-        <Field label="رمز عبور"><input className="input ltr" type="password" disabled={!access} value={f.password} onChange={(e) => set("password", e.target.value)} /></Field>
-      </div>
-      <Field label="لینک استتمنت" style={{ marginBottom: 12 }}><input className="input ltr" readOnly value="http://www.sarafisoltani.com" style={{ fontSize: 10 }} /></Field>
-
-      </FormSection>
       <FormSection title="اسناد و مدارک">
       <div className="grid grid-4" style={{ marginBottom: 12 }}>
         {fileField("attachment", "اپلود نمودن فایل", f.attachment, set)}

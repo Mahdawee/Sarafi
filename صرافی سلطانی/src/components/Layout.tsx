@@ -138,6 +138,9 @@ export function Layout({ children }: { children: React.ReactNode }) {
   const [quickForm, setQuickForm] = useState<QuickKind | null>(null);
   const [quickPos, setQuickPos] = useState<{ top: number; left: number } | null>(null);
   const quickBtnRef = useRef<HTMLButtonElement>(null);
+  const [userMenuOpen, setUserMenuOpen] = useState(false);
+  const [userMenuPos, setUserMenuPos] = useState<{ top: number; left: number } | null>(null);
+  const userBtnRef = useRef<HTMLButtonElement>(null);
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>(() => {
     try {
       const raw = localStorage.getItem("soltani.nav.collapsed.v2");
@@ -162,7 +165,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
     return next;
   });
 
-  useEffect(() => { setOpen(false); setQuickOpen(false); }, [location.pathname]);
+  useEffect(() => { setOpen(false); setQuickOpen(false); setUserMenuOpen(false); }, [location.pathname]);
   const openTab = async (to: string, label: string) => {
     const result = await openSectionInNewTab(to, label);
     if (result === "opened") {
@@ -218,7 +221,21 @@ export function Layout({ children }: { children: React.ReactNode }) {
       const left = rtl ? r.left : r.right - width;
       setQuickPos({ top: r.bottom + 8, left: Math.max(8, Math.min(left, window.innerWidth - width - 8)) });
     }
+    setUserMenuOpen(false);
     setQuickOpen((v) => !v);
+  };
+
+  // منوی کاربر بالای آواتار در نوار بالا؛ دکمه به‌جای ناوبری مستقیم، منو را باز می‌کند.
+  const toggleUserMenu = () => {
+    const r = userBtnRef.current?.getBoundingClientRect();
+    if (r) {
+      const width = 232;
+      const rtl = getComputedStyle(document.documentElement).direction === "rtl";
+      const left = rtl ? r.left : r.right - width;
+      setUserMenuPos({ top: r.bottom + 8, left: Math.max(8, Math.min(left, window.innerWidth - width - 8)) });
+    }
+    setQuickOpen(false);
+    setUserMenuOpen((v) => !v);
   };
 
   const info = useMemo(() => {
@@ -357,7 +374,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
             <span className="avatar">{initials(user?.name || "م")}</span>
             <div style={{ minWidth: 0 }}>
               <b>{user?.name || "کاربر"}</b>
-              <span>{user?.role === "admin" ? "مدیر سیستم" : user?.role === "viewer" ? "بیننده" : "مدیر"}</span>
+              <span>{user?.role === "viewer" ? "ناظر" : "مدیر"}</span>
             </div>
             <button className="icon-btn" style={{ width: 30, height: 30, marginRight: "auto", background: "transparent", borderColor: "var(--line)", color: "var(--muted-2)" }}
               title="خروج" onClick={() => { logout(); setUser(null); }}>
@@ -397,12 +414,14 @@ export function Layout({ children }: { children: React.ReactNode }) {
           <ExternalLink />
         </button>
         <button ref={quickBtnRef} className="icon-btn topbar-add" title="ثبت سریع" onClick={toggleQuick}><Plus /></button>
-        <button className="topbar-user" title="تنظیمات" onClick={() => navigate("/settings")}>
+        <button ref={userBtnRef} className="topbar-user" title="حساب کاربری"
+          aria-haspopup="menu" aria-expanded={userMenuOpen} onClick={toggleUserMenu}>
           <span className="avatar">{initials(user?.name || "م")}</span>
           <span className="topbar-user-meta">
             <b>{user?.name || "کاربر"}</b>
-            <span>{user?.role === "admin" ? "مدیر سیستم" : user?.role === "viewer" ? "بیننده" : "مدیر"}</span>
+            <span>{user?.role === "viewer" ? "ناظر" : "مدیر"}</span>
           </span>
+          <ChevronDown size={13} style={{ opacity: .55, marginInlineStart: 2, transform: userMenuOpen ? "rotate(180deg)" : undefined, transition: "transform .15s" }} />
         </button>
       </header>
       {readOnly && (
@@ -419,6 +438,28 @@ export function Layout({ children }: { children: React.ReactNode }) {
             <button key={q.kind} className={`quick-menu-item qmi-${i}`} role="menuitem"
               onClick={() => { setQuickOpen(false); setQuickForm(q.kind); }}><Plus size={15} />{t(q.label)}</button>
           ))}
+        </div>
+      )}
+      {userMenuOpen && <div className="quick-scrim" onClick={() => setUserMenuOpen(false)} />}
+      {userMenuOpen && (
+        <div className="user-menu" role="menu" style={userMenuPos || undefined}>
+          <div className="user-menu-head">
+            <span className="avatar">{initials(user?.name || "م")}</span>
+            <div className="user-menu-id">
+              <b>{user?.name || "کاربر"}</b>
+              <span dir="ltr">@{user?.username || "—"}</span>
+            </div>
+            <span className="chip violet">{user?.role === "viewer" ? "ناظر" : "مدیر"}</span>
+          </div>
+          <button className="user-menu-item" role="menuitem"
+            onClick={() => { setUserMenuOpen(false); navigate("/settings"); }}>
+            <Settings size={15} /> {t("تنظیات")}
+          </button>
+          <div className="user-menu-sep" />
+          <button className="user-menu-item danger" role="menuitem"
+            onClick={() => { setUserMenuOpen(false); logout(); setUser(null); }}>
+            <LogOut size={15} /> {t("خروج از حساب")}
+          </button>
         </div>
       )}
         <main className={`page page-${location.pathname.split("/")[1] || "dashboard"}`}>

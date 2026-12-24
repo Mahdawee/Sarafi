@@ -138,7 +138,6 @@ export default function Login() {
           {demo && (
             <div className="ms-login-demo">
               <button type="button" className="btn btn-sm" onClick={() => quick("admin", "admin123")}>admin / admin123</button>
-              <button type="button" className="btn btn-sm" onClick={() => quick("manager", "manager123")}>manager / manager123</button>
               <button type="button" className="btn btn-sm" onClick={() => quick("viewer", "viewer123")}>viewer / viewer123</button>
             </div>
           )}

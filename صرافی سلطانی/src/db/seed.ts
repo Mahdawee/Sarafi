@@ -14,12 +14,11 @@ let seeded = false;
  * کاربران ازپیش‌ساخته — روی هر پایگاه‌داده‌ای (تازه، وارداتی، قدیمی) باید
  * موجود باشند تا نام‌های کاربری و رمزهای اعلام‌شده همیشه کار کنند؛
  * اگر نام کاربری از بکاپِ وارداتی از قبل وجود داشته باشد دست نمی‌خوریم.
- * کلید بازیابی (فراموشی رمز) هم برای هر سه حساب تعریف و هش می‌شود.
+ * کلید بازیابی (فراموشی رمز) هم برای هر دو حساب تعریف و هش می‌شود.
  */
 export const SEED_USERS = [
   { username: "admin", password: "admin123", name: "مدیر سیستم", role: "admin", recovery: "SRF-7K3M-9Q2Z-XW51" },
-  { username: "manager", password: "manager123", name: "مدیر شعبه", role: "manager", recovery: "SRF-4B8N-2XK7-RT36" },
-  { username: "viewer", password: "viewer123", name: "بیننده", role: "viewer", recovery: "SRF-9C5P-1ZJD-MH84" },
+  { username: "viewer", password: "viewer123", name: "ناظر", role: "viewer", recovery: "SRF-9C5P-1ZJD-MH84" },
 ] as const;
 
 async function ensureSeedUsers(): Promise<void> {
@@ -93,7 +92,6 @@ async function seedBase() {
   const diffUid = uid("CUS");
   const now = nowSql();
   const adminPw = hashPassword("admin123");
-  const managerPw = hashPassword("manager123");
   const viewerPw = hashPassword("viewer123");
 
   await transaction(async () => {
@@ -170,8 +168,7 @@ async function seedBase() {
     // کاربران
     const users = [
       { name: "مدیر سیستم", username: "admin", pw: adminPw, role: "admin" },
-      { name: "مدیر شعبه", username: "manager", pw: managerPw, role: "manager" },
-      { name: "بیننده", username: "viewer", pw: viewerPw, role: "viewer" },
+      { name: "ناظر", username: "viewer", pw: viewerPw, role: "viewer" },
     ];
     for (const u of users) {
       await insertRow("users", {

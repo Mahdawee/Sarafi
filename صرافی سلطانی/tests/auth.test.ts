@@ -48,8 +48,8 @@ describe("تغییر نام کاربری و رمز عبور", () => {
     const SQL = await initSqlJs();
     await installAdapter(new NodeAdapter(new SQL.Database()));
     await ensureDefaultAdmin();
-    await createUser({ name: "کاربر آزمون", username: "tester1", password: "secret12", role: "manager" });
-    await createUser({ name: "کاربر دوم", username: "tester3", password: "secret12", role: "manager" });
+    await createUser({ name: "کاربر آزمون", username: "tester1", password: "secret12", role: "viewer" });
+    await createUser({ name: "کاربر دوم", username: "tester3", password: "secret12", role: "viewer" });
   });
 
   it("تغییر نام کاربری با ورود بعدی با نام جدید انجام می‌شود", async () => {
@@ -100,11 +100,11 @@ describe("تغییر نام کاربری و رمز عبور", () => {
   it("ساخت کاربر با نام یا نام کاربری مبهم رد می‌شود اما نام نمایشی تکراری آزاد است", async () => {
     // username جدید با «نام» کاربر دیگری یکی شود → ورود گیج‌کننده می‌شود
     await expect(
-      createUser({ name: "کاربر سوم", username: "کاربر آزمون", password: "secret12", role: "manager" })
+      createUser({ name: "کاربر سوم", username: "کاربر آزمون", password: "secret12", role: "viewer" })
     ).rejects.toThrow("این نام کاربری قبلاً وجود دارد");
     // name جدید با «نام کاربری» کاربر دیگری یکی شود
     await expect(
-      createUser({ name: "tester2", username: "tester9", password: "secret12", role: "manager" })
+      createUser({ name: "tester2", username: "tester9", password: "secret12", role: "viewer" })
     ).rejects.toThrow("این نام کاربری قبلاً وجود دارد");
     // نام نمایشیِ تکراری (اسم مشترک) مانعی ندارد
     await createUser({ name: "کاربر آزمون", username: "tester8", password: "secret12", role: "viewer" });
