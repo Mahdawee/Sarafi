@@ -6,7 +6,7 @@ import { useAsync } from "../lib/hooks";
 import { usePageMemory } from "../lib/pageMemory";
 import { all } from "../db/database";
 import { trialBalance } from "../db/queries";
-import { currencies, toUsd } from "../db/accounting";
+import { currencies, toUsd, dailyExchangeUsd } from "../db/accounting";
 import { DatePicker, DateText, Empty, Loading, PageHead, Tabs, useToast } from "../components/ui";
 import { fmt, num } from "../lib/format";
 import { exportCsv, exportExcel } from "../lib/csv";
@@ -167,16 +167,18 @@ export default function Reports() {
     const hawalaRows = [...sentRows, ...recRows].sort((a, b) =>
       String(b.hawala_date || b.rec_hawala_date || "").localeCompare(String(a.hawala_date || a.rec_hawala_date || ""))
     ).slice(0, 300);
-    const dailyRows = await all<any>(
-      `SELECT exchange_date AS date, COUNT(*) AS cnt,
+    // هر گروه با ارز خودش به دالر تبدیل می‌شود (مانند «مفاد / نقص»)؛ جمع خام چندارزی نادرست است.
+    const dailyGroups = await all<any>(
+      `SELECT exchange_date AS date, purchase_currency AS pc, sale_currency AS sc, COUNT(*) AS cnt,
               SUM(CAST(purchase_amount AS REAL)) AS purchase, SUM(CAST(sale_amount AS REAL)) AS sale,
               SUM(CASE WHEN profit_status='loss' THEN -ABS(CAST(profit_loss AS REAL))
                        WHEN profit_status='profit' THEN ABS(CAST(profit_loss AS REAL)) ELSE 0 END) AS profit
        FROM exchange
        ${dateWhere.length ? "WHERE " + dateWhere.map((w) => w.replace("statement_date", "exchange_date")).join(" AND ") : ""}
-       GROUP BY exchange_date ORDER BY exchange_date DESC LIMIT 90`,
+       GROUP BY exchange_date, purchase_currency, sale_currency ORDER BY exchange_date DESC`,
       dateParams
     );
+    const dailyRows = dailyExchangeUsd(dailyGroups, cmap).slice(0, 90);
 
     return {
       trial, customerRows, recv, pay, accountRows, grandRows, safeRows,
@@ -622,8 +624,8 @@ export default function Reports() {
                     {data.dailyRows.map((r: any) => (
                       <tr key={r.date}>
                         <td><DateText value={r.date} /></td><td className="ltr">{fmt(r.cnt)}</td>
-                        <td className="ltr">{fmt(num(r.purchase))}</td><td className="ltr">{fmt(num(r.sale))}</td>
-                        <td className="ltr" style={{ color: num(r.profit) >= 0 ? "var(--green)" : "var(--red)" }}>{fmt(num(r.profit))}</td>
+                        <td className="ltr">${fmt(num(r.purchase))}</td><td className="ltr">${fmt(num(r.sale))}</td>
+                        <td className="ltr" style={{ color: num(r.profit) >= 0 ? "var(--green)" : "var(--red)" }}>${fmt(num(r.profit))}</td>
                       </tr>
                     ))}
                   </tbody>

@@ -59,6 +59,27 @@ export function toUsd(amount: number, c: Currency | undefined | null): number {
   return c.is_high ? amount * rate : amount / rate;
 }
 
+/**
+ * گروه‌های روزانهٔ تبادله (تاریخ + ارز خرید + ارز فروش) را به معادل دالر جمع می‌کند.
+ * هر مبلغ با ارز خودش تبدیل می‌شود؛ مفاد با ارز خرید (همان منطق «مفاد / نقص»).
+ * خروجی بر اساس تاریخ نزولی است.
+ */
+export function dailyExchangeUsd(
+  groups: { date: string; pc: string; sc: string; cnt: number; purchase: number; sale: number; profit: number }[],
+  cmap: Map<string, Currency>
+): { date: string; cnt: number; purchase: number; sale: number; profit: number }[] {
+  const byDate = new Map<string, { date: string; cnt: number; purchase: number; sale: number; profit: number }>();
+  for (const g of groups) {
+    const d = byDate.get(g.date) || { date: g.date, cnt: 0, purchase: 0, sale: 0, profit: 0 };
+    d.cnt += Number(g.cnt) || 0;
+    d.purchase += toUsd(toNum(g.purchase), cmap.get(String(g.pc)));
+    d.sale += toUsd(toNum(g.sale), cmap.get(String(g.sc)));
+    d.profit += toUsd(toNum(g.profit), cmap.get(String(g.pc)));
+    byDate.set(g.date, d);
+  }
+  return [...byDate.values()].sort((a, b) => String(b.date).localeCompare(String(a.date)));
+}
+
 export function convert(amount: number, from: Currency | null | undefined, to: Currency | null | undefined): number {
   if (!from || !to) return 0;
   const usd = toUsd(amount, from);

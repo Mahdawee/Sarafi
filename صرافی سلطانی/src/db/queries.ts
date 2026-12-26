@@ -461,7 +461,7 @@ export async function moduleTotals(from?: string, to?: string) {
   };
   const [j, s, r, e, t, c, x] = await Promise.all([
     p("journal_date", "journal"), p("hawala_date", "sent_hawala"), p("rec_hawala_date", "recieved_hawala"),
-    p("exchange_date", "exchange"), p("transaction_date", "transactions"), p("cheque_date", "cheques"), p("event_date", "expenses"),
+    p("exchange_date", "exchange"), p("transaction_date", "transactions"), p("cheque_date", "cheques"), p("expense_date", "expenses"),
   ]);
   return { journal: Number(j ?? 0), sent: Number(s ?? 0), rec: Number(r ?? 0), exchange: Number(e ?? 0), tx: Number(t ?? 0), cheques: Number(c ?? 0), expenses: Number(x ?? 0) };
 }
