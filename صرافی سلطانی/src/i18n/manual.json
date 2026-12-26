@@ -5931,6 +5931,10 @@
 "en": "This desktop copy is not activated yet and limits still apply. Enter the owner code or license token once more in the box below.",
 "ps": "دا ډیسک ټاپ نسخه لا نه ده فعاله شوې او محدودیتونه پلي کیږي. د owner کود یا د لایسنس توکن یو ځل بیا لاندې ساحه کې ولیکئ."
 },
+"برای جابه‌جایی، سرتیتر را بکشید": {
+"en": "Drag the header to move",
+"ps": "د لیږدولو لپاره سرلیک کش کړئ"
+},
 "تازه‌سازی": {
 "en": "Reload",
 "ps": "تازه کول"

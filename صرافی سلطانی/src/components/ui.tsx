@@ -59,11 +59,31 @@ export function Modal({
     document.body.style.overflow = "hidden";
     return () => { document.removeEventListener("keydown", fn); document.body.style.overflow = ""; };
   }, [open, onClose]);
+  // جابه‌جایی پنجره با کشیدن سرتیتر؛ هر بار که باز می‌شود به وسط برمی‌گردد.
+  const [pos, setPos] = useState({ x: 0, y: 0 });
+  const dragRef = useRef<{ sx: number; sy: number; ox: number; oy: number } | null>(null);
+  useEffect(() => { if (open) setPos({ x: 0, y: 0 }); }, [open]);
+  useEffect(() => {
+    const move = (e: PointerEvent) => {
+      const d = dragRef.current;
+      if (d) setPos({ x: d.ox + e.clientX - d.sx, y: d.oy + e.clientY - d.sy });
+    };
+    const up = () => { dragRef.current = null; };
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", up);
+    return () => { window.removeEventListener("pointermove", move); window.removeEventListener("pointerup", up); };
+  }, []);
+  const startDrag = (e: React.PointerEvent) => {
+    if (e.button !== 0 || (e.target as HTMLElement).closest("button, input, select, textarea, a")) return;
+    dragRef.current = { sx: e.clientX, sy: e.clientY, ox: pos.x, oy: pos.y };
+  };
   if (!open) return null;
   return createPortal(
     <div className={`overlay ${variant}`} onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
-      <div className={`modal ${size} ${variant}`} role="dialog" aria-modal="true">
-        <div className="modal-head">
+      <div className={`modal ${size} ${variant}`} role="dialog" aria-modal="true"
+        style={pos.x || pos.y ? { transform: `translate(${pos.x}px, ${pos.y}px)` } : undefined}>
+        <div className="modal-head modal-drag" onPointerDown={startDrag} title={t("برای جابه‌جایی، سرتیتر را بکشید")}
+          style={{ cursor: "move", touchAction: "none", userSelect: "none" }}>
           <div>
             <h3>{title}</h3>
             {sub && <div className="sub">{sub}</div>}

@@ -445,7 +445,7 @@ export default function CustomerProfile() {
                             </td>
                             <td className="stmt-desc">
                               <b>{r.module_name || "—"}</b>
-                              {r.description && <span>{r.description}</span>}
+                              {(r.description || stmtDetails(r)) && <span>{r.description || stmtDetails(r)}</span>}
                             </td>
                             <td className={`ltr money ${toNum(r.credit) ? "pos" : "zero"}`}>{toNum(r.credit) ? fmt(r.credit) : "0"} <small>{r.ccy?.name || ""}</small></td>
                             <td className={`ltr money ${toNum(r.debit) ? "neg" : "zero"}`}>{toNum(r.debit) ? `${fmt(r.debit)}-` : "0"} <small>{r.ccy?.name || ""}</small></td>
@@ -541,8 +541,8 @@ export default function CustomerProfile() {
                         <td className="num">{i + 1}</td>
                         <td className="stmt-print-date"><DateText value={r.statement_date} /></td>
                         <td>
-                          <b>{r.description || r.module_name || "—"}</b>
-                          {r.description && r.module_name ? <small>{r.module_name}</small> : null}
+                          <b>{r.description || stmtDetails(r) || r.module_name || "—"}</b>
+                          {(r.description || stmtDetails(r)) && r.module_name ? <small>{r.module_name}</small> : null}
                         </td>
                         <td className="num">{toNum(r.credit) ? fmt(Math.abs(toNum(r.credit))) : "—"}</td>
                         <td className="num">{toNum(r.debit) ? `${fmt(Math.abs(toNum(r.debit)))}-` : "—"}</td>
@@ -778,4 +778,11 @@ function EditCustomerModal({ open, onClose, customer, onSaved }: {
       </div>
     </Modal>
   );
+}
+
+/** تفصیل ردیف استیتمنت وقتی توضیح ثبت‌شده ندارد: شماره حواله و طرفین آن. */
+function stmtDetails(r: any): string {
+  const num = r.hawala ? `#${r.hawala}` : "";
+  const parties = [r.sender, r.receiver].map((x) => String(x || "").trim()).filter(Boolean).join(" → ");
+  return [num, parties].filter(Boolean).join(" — ");
 }

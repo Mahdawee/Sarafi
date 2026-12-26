@@ -243,6 +243,8 @@ export default function Roznamcha() {
     let opening: Array<{ currency: string; net: number }> = [];
     let prior: Array<{ currency: string; net: number }> = [];
     if (company.uid) {
+      const custRows = await all<any>(`SELECT uid, name FROM customers`);
+      const custName = new Map<string, string>(custRows.map((r: any) => [String(r.uid), String(r.name || "")]));
       const endCond = (col: string) => scoped ? `date(${col}) <= ?` : "1=1";
       const [allJournals, allExchanges, allSent, allRec, allExpenses, allCheques] = await Promise.all([
         all<any>(`SELECT * FROM journal WHERE ${endCond("journal_date")} ORDER BY journal_date, id`, scoped ? [end] : []),
@@ -253,6 +255,12 @@ export default function Roznamcha() {
         all<any>(`SELECT * FROM cheques WHERE ${endCond("cheque_date")} AND status='passed' ORDER BY cheque_date, id`, scoped ? [end] : []),
       ]);
 
+      // تفصیل قید: نام طرف حساب (مشتری) اضافه می‌شود تا معلوم باشد معامله با کدام مشتری است.
+      const withParty = (desc: string, party: string) => (party && !desc.includes(party) ? `${desc} — ${party}` : desc);
+      const partyNames = (...uids: unknown[]) => [...new Set(
+        uids.map((u) => String(u ?? "")).filter((u) => u && u !== String(company.uid))
+          .map((u) => custName.get(u) || "").filter(Boolean)
+      )].join(" / ");
       const addEffect = (date: string, ccy: any, inAmt: any, outAmt: any) => {
         const c = String(ccy || ""), i = num(inAmt), o = num(outAmt);
         if (!c || (!i && !o)) return;
@@ -277,7 +285,8 @@ export default function Roznamcha() {
         const isCompanyRow = String(j.account || "") === String(company.uid);
         const recCcy = j.recieved_currency, recAmt = j.recieved_amount;
         const paidCcy = j.paid_currency, paidAmt = j.paid_amount;
-        const desc = String(j.description || "").trim() || `${trans ? "رسید از" : "پرداخت به"} ${j.account_name || ""}`;
+        const baseDesc = String(j.description || "").trim() || `${trans ? "رسید از" : "پرداخت به"} ${j.account_name || ""}`;
+        const desc = isCompanyRow ? baseDesc : withParty(baseDesc, String(j.account_name || ""));
         const d = String(j.journal_date || "").slice(0, 10);
         const tm = String(j.sorting_date_time || j.created_at || "");
         if (!isExchange) {
@@ -320,7 +329,7 @@ export default function Roznamcha() {
       for (const h of allSent) {
         const d = String(h.hawala_date || "").slice(0, 10);
         const tm = String(h.sorting_date_time || h.created_at || "");
-        const desc = `حواله ارسالی نقد #${h.hawala_num || ""} ${h.sender_name || ""} → ${h.reciever_name || ""} ${h.description || ""}`.trim();
+        const desc = withParty(`حواله ارسالی نقد #${h.hawala_num || ""} ${h.sender_name || ""} → ${h.reciever_name || ""} ${h.description || ""}`.trim(), partyNames(h.from_account, h.to_account));
         addEffect(d, h.send_currency, h.send_amount, 0);
         const mainKey = addRow("in", d, tm, "حوالهٔ ارسالی", desc, h.send_currency, h.send_amount, h.user_name, "sent", h.uid);
         // کمیشن رسیدِ حوالهٔ نقدی، مثل Mastersoft، ردیف جداگانه و چسبیده به همان حواله است.
@@ -339,7 +348,7 @@ export default function Roznamcha() {
       for (const h of allRec) {
         const d = String(h.status_date || h.rec_hawala_date || "").slice(0, 10);
         const tm = String(h.sorting_date_time || h.created_at || "");
-        const desc = `حواله دریافتی نقد اجرا #${h.rec_hawala_num || ""} ${h.sender_name || ""} → ${h.reciever_name || ""} ${h.description || ""}`.trim();
+        const desc = withParty(`حواله دریافتی نقد اجرا #${h.rec_hawala_num || ""} ${h.sender_name || ""} → ${h.reciever_name || ""} ${h.description || ""}`.trim(), partyNames(h.from_account, h.to_account));
         // پرداخت نقدی به مشتری در ارز و مبلغ «دریافتی» است، نه ارسال؛ در حوالهٔ
         // تبادله‌ای این دو متفاوت‌اند و قبلاً کیش اشتباه محاسبه می‌شد.
         const recCcy = h.rec_currency || h.send_currency;
