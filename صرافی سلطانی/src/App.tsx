@@ -39,7 +39,7 @@ function Boot({ progress, error, onRetry }: { progress: string; error?: string |
       <div className="boot-card">
         <div className="boot-logo"><Logo size={86} /></div>
         <h1>صرافی سلطانی</h1>
-        <p>سیستم جامع مدیریت صرافی · آفلاین و آنلاین</p>
+        <p>سامانه مدیریت صرافی</p>
         {!error ? (
           <>
             <div className="boot-bar"><i style={{ width: `${p}%` }} /></div>

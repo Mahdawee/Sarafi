@@ -281,9 +281,9 @@ export function Layout({ children }: { children: React.ReactNode }) {
           </div>
           <button className="icon-btn sidebar-close" onClick={() => setOpen(false)} aria-label="بستن منو"><X size={16} /></button>
         </div>
-        <div className="sidebar-branch">
-          <span className="dot" />
-          <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{branchName}</span>
+        <div className="sidebar-branch" title={branchName}>
+          <span className="sidebar-branch-label">{t("شعبه")}</span>
+          <span className="sidebar-branch-name">{branchName}</span>
         </div>
         <nav className="sidebar-nav">
           {NAV.map((entry) => {

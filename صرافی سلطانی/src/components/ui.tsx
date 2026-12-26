@@ -1,4 +1,4 @@
-import React, { createContext, useCallback, useContext, useDeferredValue, useEffect, useId, useMemo, useRef, useState } from "react";
+import React, { createContext, useCallback, useContext, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import {
   AlertTriangle, CalendarDays, Check, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, Inbox, Info,
@@ -865,28 +865,13 @@ export function CustomerPicker({
 /* Brand                                                               */
 /* ------------------------------------------------------------------ */
 export function Logo({ size = 40 }: { size?: number }) {
-  // هر نمونه شناسهٔ گرادیان خودش را دارد؛ در غیر این صورت اگر یک لوگو در
-  // حالت موبایل پنهان شود (مثل لوگوی ستون کناری)، نسخهٔ نمایش‌داده‌شده
-  // به گرادیانِ داخل SVG پنهان ارجاع می‌داد و خالی دیده می‌شد.
-  const uid = useId().replace(/[^a-zA-Z0-9_-]/g, "");
-  const ink = `soltani-logo-ink-${uid}`;
-  const accent = `soltani-logo-accent-${uid}`;
+  // نشانِ ساده و یکدست: حرف S روی کاغذ کرمی؛ بدون گرادیانت و بدون نقطهٔ رنگی
+  // (نقطهٔ رنگی شبیه نشانگر وضعیت آنلاین دیده می‌شد).
   return (
     <svg width={size} height={size} viewBox="0 0 64 64" fill="none" aria-hidden="true">
-      <defs>
-        <linearGradient id={ink} x1="18" y1="14" x2="48" y2="52" gradientUnits="userSpaceOnUse">
-          <stop stopColor="#2A2F3A" />
-          <stop offset="1" stopColor="#111318" />
-        </linearGradient>
-        <linearGradient id={accent} x1="38" y1="14" x2="54" y2="34" gradientUnits="userSpaceOnUse">
-          <stop stopColor="#818CF8" />
-          <stop offset="1" stopColor="#4F46E5" />
-        </linearGradient>
-      </defs>
       <rect width="64" height="64" rx="17" fill="#FCFBF8" />
       <rect x="0.75" y="0.75" width="62.5" height="62.5" rx="16.25" stroke="#E7E3DA" strokeWidth="1.5" />
-      <path d="M40.5 23.2c0-4.1-3.7-6.9-8.2-6.9-4.6 0-8.2 2.8-8.2 6.9 0 4.2 3.7 5.9 8.2 7 4.6 1.1 8.2 2.9 8.2 7.1 0 4.2-3.7 7-8.2 7-4.6 0-8.2-2.8-8.2-7" stroke={`url(#${ink})`} strokeWidth="3.8" strokeLinecap="round" strokeLinejoin="round" />
-      <circle cx="45.5" cy="20.5" r="4.2" fill={`url(#${accent})`} />
+      <path d="M40.5 23.2c0-4.1-3.7-6.9-8.2-6.9-4.6 0-8.2 2.8-8.2 6.9 0 4.2 3.7 5.9 8.2 7 4.6 1.1 8.2 2.9 8.2 7.1 0 4.2-3.7 7-8.2 7-4.6 0-8.2-2.8-8.2-7" stroke="#1B1F2A" strokeWidth="3.8" strokeLinecap="round" strokeLinejoin="round" />
     </svg>
   );
 }
