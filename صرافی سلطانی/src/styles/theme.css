@@ -2373,19 +2373,16 @@ table.tbl.roz-cash-tbl tfoot td { background: var(--paper-2); border-top: 1px so
 .roz-cash-tbl td.roz-cash-detail > b { max-width: 100%; }
 
 /* Round 23: دکمهٔ شناور پرش به بالا/پایین صفحه — سراسری */
-.scroll-jump {
-  position: fixed; right: 22px; bottom: 24px; z-index: 46;
-  width: 42px; height: 42px; border-radius: 50%;
-  display: grid; place-items: center;
-  border: 1px solid var(--line);
-  background: var(--card); color: var(--ink-2);
-  box-shadow: 0 8px 22px rgba(15, 23, 42, .16);
-  transition: transform .15s, box-shadow .15s, background .15s;
+/* دکمهٔ بالا/پایین: کنار عقب/جلو/تازه‌سازی، درشت‌تر و متمایز */
+.topbar-history .history-scroll {
+  width: 34px; height: 34px; margin-inline-start: 2px;
+  color: var(--accent); background: var(--accent-soft);
+  border: 1px solid var(--accent-2); border-radius: 9px;
 }
-.scroll-jump:hover { transform: translateY(-2px); box-shadow: 0 12px 26px rgba(15, 23, 42, .22); background: var(--paper-2); color: var(--ink); }
-.scroll-jump:active { transform: translateY(0); }
-@media (max-width: 760px) { .scroll-jump { right: 14px; bottom: 78px; width: 40px; height: 40px; } }
-@media print { .scroll-jump { display: none !important; } }
+.topbar-history .history-scroll:hover:not(:disabled) { background: var(--accent); color: #fff; border-color: var(--accent); }
+.topbar-history .history-scroll svg { width: 18px; height: 18px; }
+html[dir] .topbar-history .icon-btn.history-scroll { background: var(--accent-soft); border-color: var(--accent-2); box-shadow: none; }
+html[dir] .topbar-history .icon-btn.history-scroll:hover:not(:disabled) { background: var(--accent); border-color: var(--accent); color: #fff; }
 
 /* Round 24: کارایی انتخاب‌گر مشتری با فهرست‌های بزرگ */
 .drop-more {
@@ -2578,7 +2575,6 @@ table.tbl.roz-cash-tbl td.roz-cash-op { position: sticky; inset-inline-end: 0; z
   body.has-print-root > .date-panel,
   body.has-print-root > .quick-menu,
   body.has-print-root > .mobile-scrim,
-  body.has-print-root > .scroll-jump { display: none !important; }
   body.has-print-root > #print-root { display: block !important; }
 
   #print-root {

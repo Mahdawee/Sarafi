@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { NavLink, useLocation, useNavigate } from "react-router-dom";
 import {
-  ArrowDown, ArrowLeftRight, BadgeDollarSign, BarChart3, BookOpen,
+  ArrowLeftRight, BadgeDollarSign, BarChart3, BookOpen,
   ChevronDown, CreditCard, FileSpreadsheet, LayoutDashboard, LogOut, Menu,
-  ReceiptText, Search, Settings, UserCog, Users, Wallet, X, ArrowUp,
+  ReceiptText, Search, Settings, UserCog, Users, Wallet, X,
   CircleDollarSign, ArrowDownUp, Clock3, Plus, Minus, ExternalLink, Eye,
 } from "lucide-react";
 import { useApp, loadCustomersForPicker } from "../state/app";
@@ -72,32 +72,6 @@ function ZoomControl() {
       <button type="button" className="zoom-val" onClick={() => setZoom(100)} title="بازگشت به ۱۰۰٪">{z}٪</button>
       <button type="button" onClick={() => setZoom(z + 10)} aria-label="بزرگ‌تر"><Plus size={13} /></button>
     </div>
-  );
-}
-
-/** دکمهٔ شناور پرش بین بالای صفحه و پایین صفحه — در همهٔ صفحات کار می‌کند */
-function ScrollJump() {
-  const [atBottom, setAtBottom] = useState(false);
-  useEffect(() => {
-    const onScroll = () => {
-      const d = document.scrollingElement || document.documentElement;
-      setAtBottom(d.scrollTop + window.innerHeight >= d.scrollHeight - 90);
-    };
-    window.addEventListener("scroll", onScroll, { passive: true });
-    window.addEventListener("resize", onScroll);
-    onScroll();
-    return () => { window.removeEventListener("scroll", onScroll); window.removeEventListener("resize", onScroll); };
-  }, []);
-  function jump() {
-    const d = document.scrollingElement || document.documentElement;
-    window.scrollTo({ top: atBottom ? 0 : d.scrollHeight, behavior: "smooth" });
-  }
-  return (
-    <button type="button" className="scroll-jump" onClick={jump}
-      title={atBottom ? "رفتن به بالای صفحه" : "رفتن به پایین صفحه"}
-      aria-label={atBottom ? "رفتن به بالای صفحه" : "رفتن به پایین صفحه"}>
-      {atBottom ? <ArrowUp size={18} /> : <ArrowDown size={18} />}
-    </button>
   );
 }
 
@@ -513,7 +487,6 @@ export function Layout({ children }: { children: React.ReactNode }) {
         </div>
       </Modal>
       <QuickActionModal kind={quickForm} onClose={() => setQuickForm(null)} />
-      <ScrollJump />
       <nav className="bottom-nav">
         <NavLink to="/" end><LayoutDashboard /><span>داشبورد</span></NavLink>
         <NavLink to="/journal"><ReceiptText /><span>ژورنال</span></NavLink>

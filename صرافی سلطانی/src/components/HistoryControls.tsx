@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useLocation, useNavigate, useNavigationType } from "react-router-dom";
-import { ArrowLeft, ArrowRight, RotateCw } from "lucide-react";
+import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, RotateCw } from "lucide-react";
 import { Confirm } from "./ui";
 import { useI18n } from "../i18n/runtime";
 
@@ -17,6 +17,35 @@ function historyIndex(): number {
  * باشند. «جلو» تا زمانی فعال می‌ماند که کاربر با back عقب رفته و هنوز مسیر
  * جدیدی push نکرده باشد.
  */
+/**
+ * پرش بین بالا و پایین صفحه؛ کنار دکمه‌های ناوبری قرار دارد و در همهٔ صفحات
+ * (از جمله گوشی) کار می‌کند.
+ */
+function ScrollJumpButton() {
+  const [atBottom, setAtBottom] = useState(false);
+  useEffect(() => {
+    const onScroll = () => {
+      const d = document.scrollingElement || document.documentElement;
+      setAtBottom(d.scrollTop + window.innerHeight >= d.scrollHeight - 90);
+    };
+    window.addEventListener("scroll", onScroll, { passive: true });
+    window.addEventListener("resize", onScroll);
+    onScroll();
+    return () => { window.removeEventListener("scroll", onScroll); window.removeEventListener("resize", onScroll); };
+  }, []);
+  function jump() {
+    const d = document.scrollingElement || document.documentElement;
+    window.scrollTo({ top: atBottom ? 0 : d.scrollHeight, behavior: "smooth" });
+  }
+  const label = atBottom ? "رفتن به بالای صفحه" : "رفتن به پایین صفحه";
+  return (
+    <button type="button" className="history-btn history-scroll" onClick={jump}
+      title={label} aria-label={label}>
+      {atBottom ? <ArrowUp /> : <ArrowDown />}
+    </button>
+  );
+}
+
 export function HistoryControls() {
   const { t } = useI18n();
   const navigate = useNavigate();
@@ -80,6 +109,7 @@ export function HistoryControls() {
           onClick={requestReload} aria-label={t("تازه‌سازی")} title={`${t("تازه‌سازی")} (F5)`}>
           <RotateCw />
         </button>
+        <ScrollJumpButton />
       </div>
       <Confirm
         open={askReload}

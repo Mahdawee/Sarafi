@@ -65,8 +65,6 @@
   .bottom-nav svg { width: 20px; height: 20px; }
 
   .toasts { bottom: calc(78px + env(safe-area-inset-bottom, 0px)); }
-  /* در گوشی، پیمایش لمسی کافی است؛ دکمهٔ شناور روی محتوای جدول می‌افتاد. */
-  .scroll-jump { display: none !important; }
 
   /* ---------- فرم‌ها و ابزارها ---------- */
   .toolbar { gap: 6px; padding: 9px; }
