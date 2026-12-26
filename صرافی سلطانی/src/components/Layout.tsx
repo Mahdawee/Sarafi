@@ -95,7 +95,46 @@ function titles(): Record<string, { title: string; crumb: string }> {
   };
 }
 
+/**
+ * Enter در فیلدهای یک فرمِ باز (مودال)، اقدام اصلی همان فرم را اجرا می‌کند:
+ * اول «افزودن به لیست»، در غیر این صورت «ثبت/ذخیره».
+ * فقط وقتی اقدام یکتا و فعال باشد؛ دراپ‌داون‌ها، جستجو، جدول‌ها، فیلد چندخطی
+ * و دکمه‌های خطرناک هرگز با Enter اجرا نمی‌شوند.
+ */
+const ENTER_ACTIONS = [".pill-add", ".btn-primary", ".entry-submit"];
+const ENTER_INPUT_TYPES = ["text", "number", "date", "search", "tel", "email", ""];
+export function findEnterAction(target: EventTarget | null, e: Pick<KeyboardEvent, "key" | "shiftKey" | "ctrlKey" | "metaKey" | "altKey" | "isComposing">): HTMLButtonElement | null {
+  if (e.key !== "Enter" || e.shiftKey || e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return null;
+  if (!(target instanceof HTMLInputElement)) return null;
+  if (!ENTER_INPUT_TYPES.includes(target.type) || target.disabled || target.readOnly) return null;
+  if (target.getAttribute("aria-expanded") === "true") return null;
+  if (target.closest("table, .toolbar, .search-field, [role=combobox], [role=listbox], [data-no-enter]")) return null;
+  const modal = target.closest(".modal");
+  if (!modal) return null;
+  if (document.querySelector(".date-panel")) return null;
+  for (const sel of ENTER_ACTIONS) {
+    const btns = Array.from(modal.querySelectorAll<HTMLButtonElement>(sel))
+      .filter((b) => !b.disabled && !b.classList.contains("btn-danger") && !b.closest("table"));
+    if (btns.length === 1) return btns[0];
+    if (btns.length > 1) return null; // مبهم: کاری نکن
+  }
+  return null;
+}
+
+function useEnterSubmitsForm() {
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.defaultPrevented) return;
+      const btn = findEnterAction(e.target, e);
+      if (btn) { e.preventDefault(); btn.click(); }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+}
+
 export function Layout({ children }: { children: React.ReactNode }) {
+  useEnterSubmitsForm();
   const { lang, t } = useI18n();
   const NAV = useMemo(navItems, [lang]);
   const TITLES = useMemo(titles, [lang]);

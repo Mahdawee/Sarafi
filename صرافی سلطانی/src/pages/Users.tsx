@@ -26,11 +26,14 @@ export default function Users() {
   const tableScope = useRef<HTMLDivElement>(null);
   const cols = useColumnVisibility("users");
   const { data, reload } = useAsync(async () => {
-    const [rows, branches] = await Promise.all([
+    const [rows, branches, logins] = await Promise.all([
       all<any>(`SELECT u.*, (SELECT name FROM branches b WHERE b.uid = u.branch_id) AS branch_name FROM users u ORDER BY u.id`),
       all<any>(`SELECT uid, name FROM branches ORDER BY name`),
+      all<any>(`SELECT k, v FROM _soltani_meta WHERE k LIKE 'last_login:%'`).catch(() => [] as any[]),
     ]);
-    return { rows, branches };
+    // آخرین ورود از متای برنامه خوانده می‌شود (ثبت در auth.ts).
+    const lastLogin = new Map<string, string>(logins.map((r: any) => [String(r.k).slice("last_login:".length), String(r.v)]));
+    return { rows: rows.map((u: any) => ({ ...u, last_login_at: lastLogin.get(String(u.id)) ?? null })), branches };
   }, [revision]);
   const rows = data?.rows || [];
 

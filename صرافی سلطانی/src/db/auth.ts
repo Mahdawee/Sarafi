@@ -1,5 +1,5 @@
 import bcrypt from "bcryptjs";
-import { first, run } from "./database";
+import { first, run, setMeta } from "./database";
 import { getSession, setSession, clearSession, type SessionUser } from "../state/session";
 import { insertRow, nowSql, uid } from "./util";
 
@@ -47,7 +47,8 @@ export async function login(username: string, password: string): Promise<LoginRe
     permissions: String(row.user_access || ""),
   };
   setSession(user);
-  await run(`UPDATE users SET last_login_at=? WHERE id=?`, [nowSql(), row.id]).catch(() => {});
+  // آخرین ورود در متای برنامه ثبت می‌شود؛ ستون users.last_login_at در اسکیمای Mastersoft وجود ندارد.
+  await setMeta(`last_login:${row.id}`, nowSql()).catch(() => {});
   return { ok: true, user };
 }
 
