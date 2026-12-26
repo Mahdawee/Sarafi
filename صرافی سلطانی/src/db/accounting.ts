@@ -544,6 +544,17 @@ export interface ReceivedHawalaInput {
   recieverInfo?: { name?: string; fatherName?: string; mobile?: string; address?: string; tazkira?: string };
 }
 
+/**
+ * قاعدهٔ «مقصد = مبدأ»: حواله‌ای که مقصدش همان مشتری مبدأ است (نه حساب شرکت)
+ * قید اعتباری جمع برای همان مشتری نمی‌سازد؛ فقط قید بدهکار (بنام) می‌ماند،
+ * مطابق Mastersoft. مقصد شرکت از این قاعده مستثناست.
+ */
+export function isSelfTargetRec(from: unknown, to: unknown, companyUid: string): boolean {
+  const f = String(from ?? "").trim();
+  const t = String(to ?? "").trim();
+  return f !== "" && f === t && t !== String(companyUid);
+}
+
 export async function createReceivedHawala(rows: ReceivedHawalaInput[]): Promise<number> {
   const sess = getSession();
   const company = await getCompany();
@@ -650,7 +661,7 @@ export async function createReceivedHawala(rows: ReceivedHawalaInput[]): Promise
         crossCheck: `rec_hawala_from_debit_${hUid}`,
       });
       // طرف مقصد فقط وقتی پاس/اجرا شده، جمع می‌شود
-      if (r.toAccount && (status === "done" || status === "passed")) {
+      if (r.toAccount && (status === "done" || status === "passed") && !isSelfTargetRec(r.fromAccount, r.toAccount, company.uid)) {
         entries.push({
           ...base, customer: r.toAccount, currency: recCur, credit: recAmt, hide: r.toAccount === company.uid,
           crossCheck: `rec_hawala_to_credit_${hUid}`,
@@ -778,7 +789,8 @@ async function passReceivedHawalaCore(
       String(round2(recAmt)), String(toNum(extra.rate) || toNum(row.rate) || 1),
       hawalaUid, `rec_hawala_from_debit_${hawalaUid}`]
   );
-  const entries: StatementInput[] = [{
+  const selfTarget = isSelfTargetRec(row.from_account, toAccount, company.uid);
+  const entries: StatementInput[] = selfTarget ? [] : [{
     date: date || row.rec_hawala_date || todaySql(),
     customer: toAccount || company.uid,
     currency: recCur,
@@ -1249,7 +1261,56 @@ export async function approvePendingTransactions(uids?: string[]): Promise<numbe
  * فقط قید گم‌شده درج می‌شود و شناسه‌های حسابی/ارزی قدیمی یکدست می‌شوند.
  * این کار در شروع برنامه یک‌بار و پس از هر بازیابی اجرا می‌شود.
  */
+/**
+ * پاک‌سازی قیدهای «جمع» ساختگیِ خودمقصد که نسخه‌های قبلی برنامه ساخته بودند.
+ * فقط ردیف‌هایی حذف می‌شوند که خودِ برنامه با نام‌گذاری rec_hawala_to_credit_/
+ * rec_hawala_pass_to_ ساخته و به همان مشتری مبدأ خورده، به‌همراه ردیف‌های
+ * معکوس لغوِ آن‌ها. ردیف‌های واردشدهٔ Mastersoft (نام‌گذاری متفاوت) دست‌نخورده
+ * می‌مانند. متن کامل ردیف‌های حذف‌شده در متای برنامه ثبت می‌شود (قابل بازبینی).
+ * idempotent است و در هر اجرای برنامه امن است.
+ */
+export const SELF_TARGET_CLEANUP_KEY = "selftarget_phantom_cleanup_v1";
+export async function cleanupSelfTargetPhantoms(): Promise<number> {
+  const company = await getCompany();
+  const hs = await all<any>(
+    `SELECT uid, from_account FROM recieved_hawala
+     WHERE COALESCE(from_account,'')<>'' AND from_account=to_account AND to_account<>?`,
+    [company.uid]
+  );
+  if (!hs.length) return 0;
+  const removed: any[] = [];
+  await transaction(async () => {
+    for (const h of hs) {
+      const uidv = String(h.uid);
+      const phantoms = await all<any>(
+        `SELECT * FROM statement WHERE module_uid=? AND customer=?
+           AND COALESCE(is_commission,'no')<>'yes'
+           AND cross_check_id IN (?, ?)`,
+        [uidv, String(h.from_account), `rec_hawala_to_credit_${uidv}`, `rec_hawala_pass_to_${uidv}`]
+      );
+      for (const p of phantoms) {
+        const rev = await all<any>(
+          `SELECT * FROM statement WHERE module_uid=? AND cross_check_id=?`,
+          [uidv, `rec_hawala_cancel_${uidv}_${p.id}`]
+        );
+        for (const r of [p, ...rev]) {
+          removed.push(r);
+          await run(`DELETE FROM statement WHERE id=?`, [r.id]);
+        }
+      }
+    }
+    if (removed.length) {
+      let log: any[] = [];
+      try { log = JSON.parse((await getMeta(SELF_TARGET_CLEANUP_KEY)) || "[]"); } catch { log = []; }
+      log.push({ at: nowSql(), rows: removed });
+      await setMeta(SELF_TARGET_CLEANUP_KEY, JSON.stringify(log));
+    }
+  });
+  return removed.length;
+}
+
 export async function ensureTradeStatements(force = false): Promise<number> {
+  try { await cleanupSelfTargetPhantoms(); } catch (e) { console.warn("self-target cleanup", e); }
   // نسخهٔ v2 علاوه بر انتقال/تبادله، حواله‌های ارسالی/دریافتی و چک‌های پاس‌شده
   // را هم بازسازی می‌کند. نسخه عوض شده تا پایگاه‌های موجود که v1 را دارند،
   // یک بار این ترمیم را اجرا کنند.
@@ -1532,7 +1593,7 @@ export async function ensureTradeStatements(force = false): Promise<number> {
     }
     const passed = String(h.status || "").toLowerCase() === "passed"
       || String(h.status || "").toLowerCase() === "done";
-    if (passed && to && to !== company.uid && recCur && recAmt > 0) {
+    if (passed && to && to !== company.uid && recCur && recAmt > 0 && !isSelfTargetRec(from, to, company.uid)) {
       queueIfMissing({
         ...base, customer: to, currency: recCur, credit: recAmt,
         crossCheck: `rec_hawala_to_credit_${hUid}`,
