@@ -42,8 +42,23 @@ class NodeAdapter implements SqlAdapter {
 let root: any;
 let container: HTMLDivElement;
 
+/**
+ * انتظار تا پایداری رندر: حداقل `ms` و حداکثر ~۱٫۵ ثانیه، و تا وقتی DOM
+ * دیگر تغییر نکرده. (روی CI کندِ ویندوز، تأخیر ثابت ۱۲۰ms برای رندر کافی نبود.)
+ */
 async function settle(ms = 120) {
-  await act(async () => { await new Promise((r) => setTimeout(r, ms)); });
+  const start = Date.now();
+  let last = "";
+  let stable = 0;
+  while (Date.now() - start < 1500) {
+    await act(async () => { await new Promise((r) => setTimeout(r, 40)); });
+    const now = container ? container.innerHTML : "";
+    if (Date.now() - start >= ms) {
+      stable = now === last ? stable + 1 : 0;
+      if (stable >= 2) return;
+    }
+    last = now;
+  }
 }
 
 /** بخش‌های جمع‌شوندهٔ فرم مشتری را برای ادعاها باز می‌کند (پیش‌فرض بسته‌اند). */
