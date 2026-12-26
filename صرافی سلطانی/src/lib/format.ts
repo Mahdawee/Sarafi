@@ -10,13 +10,17 @@ export function persianDigitsEnabled(): boolean { return PERSIAN_DIGITS; }
 export function enDigits(input: string): string {
   return String(input)
     .replace(/[۰-۹]/g, (d) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(d)))
-    .replace(/[٠-٩]/g, (d) => String("٠١٢٣٤٥٦٧٨٩".indexOf(d)));
+    .replace(/[٠-٩]/g, (d) => String("٠١٢٣٤٥٦٧٨٩".indexOf(d)))
+    // جداکننده اعشار عربی/فارسی (٫) و علامت منفی یونیکد (−، –، —) به شکل ASCII
+    .replace(/\u066b/g, ".")
+    .replace(/[\u2212\u2012\u2013\u2014]/g, "-");
 }
 
 export function num(v: any): number {
   if (typeof v === "number") return Number.isFinite(v) ? v : 0;
   if (v == null || v === "") return 0;
-  const s = enDigits(String(v)).replace(/[,\s٬]/g, "").replace(/[^\d.+-]/g, "");
+  // جداکننده هزارگان: ویرگول انگلیسی/عربی/فارسی، ٬ و فاصله
+  const s = enDigits(String(v)).replace(/[,\s\u066c\u060c]/g, "").replace(/[^\d.+-]/g, "");
   const n = parseFloat(s);
   return Number.isFinite(n) ? n : 0;
 }

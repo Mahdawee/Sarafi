@@ -460,7 +460,7 @@ export async function createSentHawala(rows: SentHawalaInput[]): Promise<number>
       const base = {
         date: r.date, moduleUid: hUid, moduleName: "Sent Hawala",
         link: `sent_hawala/edit/${hUid}`, description: r.description || "",
-        sender: r.sender, receiver: r.receiver, hawala: Number(r.hawalaNum),
+        sender: r.sender, receiver: r.receiver, hawala: toNum(r.hawalaNum),
         sendCurrency: r.sendCurrency, sendAmount: r.sendAmount,
         recCurrency: recCur, recAmount: recAmt, rate: toNum(r.rate) || 1,
         province: r.province,
@@ -594,7 +594,7 @@ export async function createReceivedHawala(rows: ReceivedHawalaInput[]): Promise
         sorting_date_time: nowSql(),
         from_account: r.fromAccount,
         from_account_name: await customerName(r.fromAccount),
-        rec_hawala_num: Number(r.hawalaNum),
+        rec_hawala_num: toNum(r.hawalaNum),
         to_account: r.toAccount || null,
         to_account_name: r.toAccount ? await customerName(r.toAccount) : null,
         sender_name: r.sender,
@@ -646,7 +646,7 @@ export async function createReceivedHawala(rows: ReceivedHawalaInput[]): Promise
       const base = {
         date: r.date, moduleUid: hUid, moduleName: "Rec Hawala",
         link: `recieved_hawala/edit/${hUid}`, description: r.description || "",
-        sender: r.sender, receiver: r.receiver, hawala: Number(r.hawalaNum),
+        sender: r.sender, receiver: r.receiver, hawala: toNum(r.hawalaNum),
         sendCurrency: r.sendCurrency, sendAmount: r.sendAmount,
         recCurrency: recCur, recAmount: recAmt, rate: toNum(r.rate) || 1,
         province: r.province,

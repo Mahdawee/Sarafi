@@ -77,7 +77,9 @@ export function toNum(v: any): number {
   const s = String(v)
     .replace(/[۰-۹]/g, (d) => String(fa.indexOf(d)))
     .replace(/[٠-٩]/g, (d) => String(ar.indexOf(d)))
-    .replace(/[,\u066c\s]/g, "")
+    .replace(/\u066b/g, ".")
+    .replace(/[\u2212\u2012\u2013\u2014]/g, "-")
+    .replace(/[,\u066c\u060c\s]/g, "")
     .replace(/[^\d.+-]/g, "");
   const n = parseFloat(s);
   return Number.isFinite(n) ? n : 0;

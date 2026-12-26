@@ -222,7 +222,7 @@ const DEMO_CUSTOMERS: DemoCustomer[] = [
   { first: "کمال", last: "حسن", type: "general", hk: "h", phone: "0788776655", addr: "کابل" },
   { first: "اختر محمد", last: "ننگرهار", type: "general", hk: "h", phone: "0700223344", addr: "ننگرهار، جلال‌آباد" },
   { first: "ملا بشیر", last: "کندز", type: "general", hk: "h", phone: "0788990011", addr: "کندز" },
-  { first: "شركت نور", last: "لوژستیک", type: "general", hk: "k", phone: "0200300400", addr: "کابل، سرای شهزاده" },
+  { first: "شرکت نور", last: "لوژستیک", type: "general", hk: "k", phone: "0200300400", addr: "کابل، سرای شهزاده" },
   { first: "کارمند", last: "فروشگاه", type: "employee", hk: "h", phone: "0700778899", addr: "کابل", comm: true },
   { first: "مشتری", last: "موقت", type: "general", hk: "h", phone: "0700001122", addr: "کابل", temp: true },
 ];

@@ -165,7 +165,7 @@ function AddCurrency({ open, onClose, onSaved }: any) {
       micro_cash_formula: f.high === "yes" ? "multiply" : "divide",
       balancesheet_formula: f.high === "yes" ? "multiply" : "divide",
       ist_formula: f.high === "yes" ? "multiply" : "divide",
-      max_limit: f.limit === "" ? 0 : Number(f.limit), created_at: nowSql(), import_query: "no",
+      max_limit: f.limit === "" ? 0 : num(f.limit), created_at: nowSql(), import_query: "no",
     });
     clearCurrencyCache();
     toast.push("ارز اضافه شد"); onSaved(); onClose();
