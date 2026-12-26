@@ -8,6 +8,12 @@ name: Build Android APK
 
 on:
   workflow_dispatch:
+  # ci(موقت): ساخت هم‌نسخه با دسکتاپ R68 — بلافاصله پس از اجرا بازگردانده می‌شود
+  push:
+    branches: [arena/0ffe69f1-sarafi]
+    paths:
+      - 'صرافی سلطانی/**'
+      - '.github/workflows/android-apk.yml'
 
 permissions:
   contents: write
