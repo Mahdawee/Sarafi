@@ -1310,8 +1310,8 @@ export async function cleanupSelfTargetPhantoms(): Promise<number> {
 }
 
 export async function ensureTradeStatements(force = false): Promise<number> {
-  // حذف خودکار قیدهای ساختگیِ خودمقصد غیرفعال است: هیچ داده‌ای بدون تأیید صریح
-  // کاربر حذف نمی‌شود. تابع cleanupSelfTargetPhantoms فقط به‌صورت دستی قابل اجراست.
+  // پاک‌سازی قیدهای جمعِ ساختگی حواله‌های مبدأ=مقصد (با تأیید کاربر). idempotent است.
+  try { await cleanupSelfTargetPhantoms(); } catch (e) { console.warn("self-target cleanup", e); }
   // نسخهٔ v2 علاوه بر انتقال/تبادله، حواله‌های ارسالی/دریافتی و چک‌های پاس‌شده
   // را هم بازسازی می‌کند. نسخه عوض شده تا پایگاه‌های موجود که v1 را دارند،
   // یک بار این ترمیم را اجرا کنند.

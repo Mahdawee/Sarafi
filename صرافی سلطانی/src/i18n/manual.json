@@ -5927,6 +5927,10 @@
 "en": "Go forward",
 "ps": "بلې پاڼې ته تګ"
 },
+"این نسخهٔ دسکتاپ هنوز فعال نشده است و سقف‌ها اعمال می‌شوند. کد owner یا توکن لایسنس را یک‌بار دیگر در کادر زیر وارد کنید.": {
+"en": "This desktop copy is not activated yet and limits still apply. Enter the owner code or license token once more in the box below.",
+"ps": "دا ډیسک ټاپ نسخه لا نه ده فعاله شوې او محدودیتونه پلي کیږي. د owner کود یا د لایسنس توکن یو ځل بیا لاندې ساحه کې ولیکئ."
+},
 "تازه‌سازی": {
 "en": "Reload",
 "ps": "تازه کول"

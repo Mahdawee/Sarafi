@@ -43,13 +43,26 @@ export function LicenseInfoCard() {
   const [error, setError] = useState("");
   const [quota, setQuota] = useState<QuotaStatus[] | null>(null);
   const [changing, setChanging] = useState(false);
+  const [desktopMissing, setDesktopMissing] = useState(false);
 
   async function load() {
     const code = await currentDeviceCode().catch(() => "");
     setDevice(code);
-    const owner = ownerStoredPayload();
-    const res = owner ? null : await verifyLicense(storedLicenseText() || "", code);
-    setPayload(owner || (res?.ok ? res.payload || null : null));
+    if (isTauri()) {
+      // دسکتاپ: منبع حقیقت همان فایل فعال‌سازی Rust است که گیت سقف هم از آن می‌خواند.
+      // اگر فعال‌سازی فقط در localStorage مانده باشد، کارت نباید «فعال» نشان دهد.
+      const st = await invoke<any>("activation_status").catch(() => null);
+      const licensedHere = !!st?.licensed;
+      setPayload(licensedHere
+        ? ({ licensee: st.licensee, edition: st.edition, expiresAt: st.expiresAt ?? null } as LicensePayload)
+        : null);
+      setDesktopMissing(!licensedHere && !!(ownerStoredPayload() || storedLicenseText()));
+    } else {
+      const owner = ownerStoredPayload();
+      const res = owner ? null : await verifyLicense(storedLicenseText() || "", code);
+      setPayload(owner || (res?.ok ? res.payload || null : null));
+      setDesktopMissing(false);
+    }
     setQuota(await quotaStatus().catch(() => null));
   }
   useEffect(() => {
@@ -120,6 +133,11 @@ export function LicenseInfoCard() {
           {!quota && <span className="muted-note">سقف‌ها در حال بررسی…</span>}
         </div>
 
+        {desktopMissing && (
+          <div className="license-error" style={{ marginBottom: 8 }}>
+            این نسخهٔ دسکتاپ هنوز فعال نشده است و سقف‌ها اعمال می‌شوند. کد owner یا توکن لایسنس را یک‌بار دیگر در کادر زیر وارد کنید.
+          </div>
+        )}
         {!licensed || changing ? (
           <div className="license-activate-form">
             <label className="license-field">
