@@ -207,7 +207,7 @@ export function ChequeModal({ open, initial, onClose, currencies, customers, onS
       <Field label="جزئیات"><textarea className="input" value={f.description} onChange={(e) => set("description", e.target.value)} /></Field>
       <Field label="کپی اسکن شده" style={{ marginTop: 10 }}>
         <label className="ms-file">
-          <span>{f.img || "No file chosen"}</span>
+          <span>{f.img || "فایلی انتخاب نشده"}</span>
           <input type="file" onChange={(e) => set("img", e.target.files?.[0]?.name || "")} />
         </label>
       </Field>

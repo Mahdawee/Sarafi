@@ -297,7 +297,7 @@ export function HawalaEditModal({
               <div className="entry-grid entry-grid-3" style={{ marginTop: 10 }}>
                 <Field label="تذکره"><input className="input ltr" placeholder="00900990990" value={f.nic || ""} onChange={(e) => set("nic", e.target.value)} /></Field>
                 <Field label="Upload Nic Copy">
-                  <label className="ms-file"><span>{f.nicCopy || "No file chosen"}</span>
+                  <label className="ms-file"><span>{f.nicCopy || "فایلی انتخاب نشده"}</span>
                     <input type="file" onChange={(e) => set("nicCopy", e.target.files?.[0]?.name || "")} />
                   </label>
                 </Field>

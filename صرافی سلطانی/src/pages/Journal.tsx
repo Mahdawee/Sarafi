@@ -284,7 +284,7 @@ export function NewJournalModal({ open, onClose, currencies, company, customers,
   const [queue, setQueue] = useState<Row[]>([]);
   const queueTableScope = useRef<HTMLDivElement>(null);
   const queueCols = useColumnVisibility("journal-queue");
-  const queueLabels = ["تایپ کردن", "حساب", "واحد پول", "مبلغ", "Details", "انجام"];
+  const queueLabels = ["تایپ کردن", "حساب", "واحد پول", "مبلغ", "تفصیل", "انجام"];
   const blank = (): Row => ({
     account: "", transType: "credit", journalType: "simple",
     currency: preferredCurrency(currencies), amount: "",
@@ -495,7 +495,7 @@ export function NewJournalModal({ open, onClose, currencies, company, customers,
         <div className="entry-table-wrap" ref={queueTableScope}>
           <ColumnHider scopeRef={queueTableScope} hidden={queueCols.hidden} widths={queueCols.widths} />
           <table className="tbl">
-            <thead><tr><th>تایپ کردن</th><th>حساب</th><th>واحد پول</th><th>مبلغ</th><th>Details</th><th>انجام</th></tr></thead>
+            <thead><tr><th>تایپ کردن</th><th>حساب</th><th>واحد پول</th><th>مبلغ</th><th>تفصیل</th><th>انجام</th></tr></thead>
             <tbody>
               {queue.map((r, i) => (
                 <tr key={i} className={r.transType === "credit" ? "ms-row-credit" : "ms-row-debit"}>

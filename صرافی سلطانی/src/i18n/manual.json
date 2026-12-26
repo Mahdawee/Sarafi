@@ -6454,5 +6454,13 @@
 "رمز عبور باید حداقل ۶ حرف باشد. نقش «ناظر» فقط اجازهٔ مشاهده دارد.": {
 "en": "Password must be at least 6 characters. The Observer role is read-only.",
 "ps": "پټنوم باید لږ تر لږه ۶ حروف وي. د «ناظر» رول یوازه لیدل لري."
+},
+"انتخاب واحد پول": {
+"en": "Select currency",
+"ps": "اسعار وټاکئ"
+},
+"واحد پول کمیشن پاس": {
+"en": "Passing commission currency",
+"ps": "د پاس کمیشن اسعار"
 }
 }

@@ -127,7 +127,7 @@ export default function CustomerNew() {
       <label>{label}</label>
       <label className="ms-file">
         <Upload size={15} />
-        <span>{f[key] || "No file chosen"}</span>
+        <span>{f[key] || "فایلی انتخاب نشده"}</span>
         <input type="file" onChange={(e) => set(key, e.target.files?.[0]?.name || "")} />
       </label>
     </div>

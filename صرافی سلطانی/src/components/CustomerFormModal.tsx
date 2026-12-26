@@ -45,7 +45,7 @@ function fileField(
       <label>{label}</label>
       <label className="ms-file">
         <Upload size={15} />
-        <span>{value || "No file chosen"}</span>
+        <span>{value || "فایلی انتخاب نشده"}</span>
         <input type="file" onChange={(e) => set(key, e.target.files?.[0]?.name || "")} />
       </label>
     </div>

@@ -76,3 +76,14 @@ export function colorFor(text: string): string {
   for (let i = 0; i < text.length; i++) h = (h * 31 + text.charCodeAt(i)) >>> 0;
   return PALETTE[h % PALETTE.length];
 }
+
+/**
+ * شماره‌ی بعدی برای حواله‌ها (مثلاً «۱۲۳» → «124»).
+ * اگر شماره عددی نباشد، رشته‌ی خالی برمی‌گرداند تا کاربر خودش وارد کند؛
+ * قبلاً «NaN» ساخته می‌شد.
+ */
+export function nextSeqNumber(v: any): string {
+  const s = enDigits(String(v ?? "")).trim();
+  if (!/^\d+$/.test(s)) return "";
+  return String(Number(s) + 1);
+}

@@ -222,7 +222,7 @@ export default function Directory() {
                   </select>
                 ) : x.type === "file" ? (
                   <label className="ms-file">
-                    <span>{f[x.key] || "No file chosen"}</span>
+                    <span>{f[x.key] || "فایلی انتخاب نشده"}</span>
                     <input type="file" onChange={(e) => set(x.key, e.target.files?.[0]?.name || "")} />
                   </label>
                 ) : (

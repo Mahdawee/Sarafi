@@ -363,7 +363,7 @@ export function ExchangeModal({ open, onClose, currencies, customers, company, o
             }}>
               <option value="account_exchange">تبادله ازحساب</option>
               <option value="cash_exchange">نقده</option>
-              <option value="client_to_client">Client To Client</option>
+              <option value="client_to_client">مشتری به مشتری</option>
             </select>
           </Field>
           <Field label="نوعیت معامله">
@@ -424,7 +424,7 @@ export function ExchangeModal({ open, onClose, currencies, customers, company, o
           <Field label="جزئیات"><textarea className="input" rows={2} placeholder="جزئیات" value={f.description} onChange={(e) => set("description", e.target.value)} /></Field>
           <Field label="سند">
             <label className="input" style={{ display: "flex", alignItems: "center", justifyContent: "space-between", cursor: "pointer", textAlign: "right" }}>
-              <span style={{ color: fileName ? "#222" : "#8b9aa1", fontSize: 11 }}>{fileName || "No file chosen"}</span>
+              <span style={{ color: fileName ? "#222" : "#8b9aa1", fontSize: 11 }}>{fileName || "فایلی انتخاب نشده"}</span>
               <span className="btn btn-sm" style={{ height: 24 }}>Choose File</span>
               <input type="file" style={{ display: "none" }} onChange={(e) => setFileName(e.target.files?.[0]?.name || "")} />
             </label>

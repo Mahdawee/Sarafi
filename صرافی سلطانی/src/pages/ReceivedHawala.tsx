@@ -16,7 +16,7 @@ import {
 import { ColumnHider, ColumnMenu, SortTh, useColumnVisibility, useSortable } from "../components/DataTools";
 import { HawalaEditModal } from "../components/HawalaEdit";
 import { CustomerBalanceLine } from "../components/BalanceHint";
-import { fmt, num } from "../lib/format";
+import { fmt, num, nextSeqNumber } from "../lib/format";
 import { preferredCurrency } from "../lib/prefs";
 import { hawalaRepCustomers } from "../lib/hawala";
 import { exportCsv, exportExcel } from "../lib/csv";
@@ -572,7 +572,7 @@ export function RecModal({ open, onClose, currencies, customers, company, onSave
     const manualRec = num(f.recAmount);
     setQueue((q) => [...q, { ...f, recAmount: isExchange ? (manualRec || computedRec) : num(f.sendAmount) }]);
     setF((x: any) => {
-      const nextNum = String(Number(x.hawalaNum || 0) + 1);
+      const nextNum = nextSeqNumber(x.hawalaNum);
       if (x.fromAccount) numberCache.current[x.fromAccount] = nextNum;
       return { ...x, hawalaNum: nextNum, sender: "", receiver: "", sendAmount: "", recAmount: "", commission: "", debitCommission: "", description: "" };
     });
@@ -701,7 +701,7 @@ export function RecModal({ open, onClose, currencies, customers, company, onSave
             <div className="entry-grid entry-grid-3" style={{ marginTop: 10 }}>
               <Field label="تذکره"><input className="input ltr" placeholder="00900990990" value={f.nic} onChange={(e) => set("nic", e.target.value)} /></Field>
               <Field label="Upload Nic Copy">
-                <label className="ms-file"><Upload size={15} /><span>{f.nicCopy || "No file chosen"}</span>
+                <label className="ms-file"><Upload size={15} /><span>{f.nicCopy || "فایلی انتخاب نشده"}</span>
                   <input type="file" onChange={(e) => set("nicCopy", e.target.files?.[0]?.name || "")} /></label>
               </Field>
             </div>
@@ -741,7 +741,7 @@ export function RecModal({ open, onClose, currencies, customers, company, onSave
           <ColumnHider scopeRef={queueTableScope} hidden={queueCols.hidden} widths={queueCols.widths} />
           <table className="tbl">
             <thead>
-              <tr><th>Date</th><th>Hawala#</th><th>Sender</th><th>Receiver</th><th>Send/Amount</th><th>Rate</th><th>Received/Amount</th><th>From/Acc</th><th>To/Acc</th><th>Dr/Com</th><th>Cr/Com</th><th>Action</th></tr>
+              <tr><th>تاریخ</th><th>نمبر حواله</th><th>فرستنده</th><th>گیرنده</th><th>مبلغ ارسالی</th><th>نرخ</th><th>مبلغ دریافتی</th><th>از حساب</th><th>به حساب</th><th>کمیشن برد</th><th>کمیشن رسید</th><th>عملیات</th></tr>
             </thead>
             <tbody>
               {queue.map((r, i) => (
@@ -881,16 +881,16 @@ function PassModal({ open, onClose, hawala, customers, company, currencies, onDo
           <Field label="مبلغ"><input className="input ltr" value={f.recAmount} onChange={(e) => set("recAmount", e.target.value)} /></Field>
           <Field label="به حساب"><CustomerPicker customers={customers} value={f.account} onChange={(v) => set("account", v)} allowEmpty={false} /></Field>
           <Field label="Upload Nic Copy">
-            <label className="ms-file"><Upload size={15} /><span>{f.nicCopy || "No file chosen"}</span>
+            <label className="ms-file"><Upload size={15} /><span>{f.nicCopy || "فایلی انتخاب نشده"}</span>
               <input type="file" onChange={(e) => set("nicCopy", e.target.files?.[0]?.name || "")} /></label>
           </Field>
-          <Field label="Passing Commission Currency">
+          <Field label="واحد پول کمیشن پاس">
             <select className="select" value={f.passCommissionCurrency} onChange={(e) => set("passCommissionCurrency", e.target.value)}>
-              <option value="">Passing Commission Currency</option>
+              <option value="">انتخاب واحد پول</option>
               {currencies.map((c: any) => <option key={c.uid} value={c.uid}>{c.name}</option>)}
             </select>
           </Field>
-          <Field label="Passing Commission"><input className="input ltr" value={f.passCommission} onChange={(e) => set("passCommission", e.target.value)} /></Field>
+          <Field label="کمیشن پاس"><input className="input ltr" value={f.passCommission} onChange={(e) => set("passCommission", e.target.value)} /></Field>
         </div>
         <div className="notice warn" style={{ marginTop: 12 }}>
           <div>مبلغ به حساب انتخاب‌شده «جمع» خواهد شد. برای حساب شرکت، قید مخفی ثبت می‌شود.</div>

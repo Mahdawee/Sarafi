@@ -79,7 +79,7 @@ export default function Branches() {
         <Field label="آدرس" style={{ marginBottom: 12 }}><textarea className="input" value={f.address || ""} onChange={(e) => set("address", e.target.value)} /></Field>
         <Field label="بنر" style={{ marginBottom: 12 }}>
           <label className="ms-file">
-            <span>{f.banner || "No file chosen"}</span>
+            <span>{f.banner || "فایلی انتخاب نشده"}</span>
             <input type="file" onChange={(e) => set("banner", e.target.files?.[0]?.name || "")} />
           </label>
         </Field>
