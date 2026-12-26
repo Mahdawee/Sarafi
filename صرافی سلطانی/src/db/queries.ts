@@ -1,4 +1,4 @@
-import { all, first, scalar } from "./database";
+import { all, first, scalar, db, dataVersionNow } from "./database";
 import { currencies, getCompany, toUsd, type Currency } from "./accounting";
 import { cashEffectsFromRows, summarizeCash } from "../lib/cash";
 import { searchSql } from "../lib/search";
@@ -22,7 +22,28 @@ export interface CurrencyBalance {
   pay: number;
 }
 
+/* کش مانده‌ها: کلید = مشتری/همه؛ باطل‌سازی با نسخهٔ داده و هویت آداپتور.
+   هر فراخوانی یک کپی تازه برمی‌گرداند تا تغییر نتیجه روی کش اثر نگذارد. */
+type BalanceCacheEntry = { v: number; a: unknown; rows: CurrencyBalance[] };
+const balanceCache = new Map<string, BalanceCacheEntry>();
+const BALANCE_CACHE_MAX = 64;
+
 export async function balancesByCurrency(opts: { customer?: string; onlyCustomers?: boolean } = {}): Promise<CurrencyBalance[]> {
+  const key = JSON.stringify([opts.customer ?? null, !!opts.onlyCustomers]);
+  const v = dataVersionNow();
+  const a = db();
+  const hit = balanceCache.get(key);
+  if (hit && hit.v === v && hit.a === a) return hit.rows.map((r) => ({ ...r }));
+  const rows = await computeBalancesByCurrency(opts);
+  if (balanceCache.size >= BALANCE_CACHE_MAX) {
+    const oldest = balanceCache.keys().next().value;
+    if (oldest !== undefined) balanceCache.delete(oldest);
+  }
+  balanceCache.set(key, { v, a, rows });
+  return rows.map((r) => ({ ...r }));
+}
+
+async function computeBalancesByCurrency(opts: { customer?: string; onlyCustomers?: boolean }): Promise<CurrencyBalance[]> {
   const cs = await currencies();
   const cmap = new Map(cs.map((c) => [c.uid, c]));
   let sql = `SELECT currency, SUM(CAST(debit AS REAL)) AS d, SUM(CAST(credit AS REAL)) AS c,

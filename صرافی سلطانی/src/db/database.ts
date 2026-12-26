@@ -8,6 +8,25 @@
 import { invoke } from "@tauri-apps/api/core";
 import { TABLES, INDEXES, sqliteDdl, type TableDef } from "./schema.generated";
 
+/* شمارندهٔ نسخهٔ داده: هر نوشتن/تعویض پایگاه‌داده آن را بالا می‌برد تا کش‌های
+   محاسباتی (مثل مانده‌ها) خودکار باطل شوند. فقط افزایشی است و در دیتابیس ذخیره نمی‌شود. */
+let dataVersion = 0;
+export function bumpDataVersion(): void { dataVersion++; }
+export function dataVersionNow(): number { return dataVersion; }
+/* قرارداد یکنواخت: هر آداپتور نصب/بازشده، متدهای نوشتن‌اش نسخهٔ داده را بالا می‌برند،
+   حتی اگر پیاده‌سازی آن آداپتور این کار را نکند (کش هرگز نتیجهٔ قدیمی نمی‌دهد). */
+const WRITE_METHODS = ["run", "exec", "begin", "commit", "rollback"] as const;
+function bumpOnWrite(a: SqlAdapter): void {
+  const target = a as unknown as Record<string, unknown>;
+  for (const m of WRITE_METHODS) {
+    const orig = target[m];
+    if (typeof orig !== "function" || (orig as any).__bumpsVersion) continue;
+    const wrapped = (...args: unknown[]) => { bumpDataVersion(); return (orig as (...x: unknown[]) => unknown).apply(a, args); };
+    (wrapped as any).__bumpsVersion = true;
+    target[m] = wrapped;
+  }
+}
+
 export type Row = Record<string, any>;
 export type SqlValue = string | number | null | Uint8Array;
 
@@ -134,6 +153,7 @@ class BrowserAdapter implements SqlAdapter {
   }
 
   private execScript(sql: string) {
+    bumpDataVersion();
     this.db.run(sql);
   }
 
@@ -150,6 +170,7 @@ class BrowserAdapter implements SqlAdapter {
   }
 
   async run(sql: string, params: SqlValue[] = []): Promise<RunResult> {
+    bumpDataVersion();
     this.assertWritable();
     if (params && params.length) {
       const stmt = this.db.prepare(sql);
@@ -237,6 +258,7 @@ class TauriAdapter implements SqlAdapter {
     sql: string,
     params?: SqlValue[]
   ): Promise<{ rowsAffected: number; lastInsertId: number }> {
+    bumpDataVersion();
     return await invoke<{ rowsAffected: number; lastInsertId: number }>("db_execute", {
       sql,
       params: params ?? [],
@@ -324,6 +346,7 @@ export async function initDatabase(onProgress?: (msg: string) => void): Promise<
     const secondary = firstDatabaseOpen && typeof window !== "undefined"
       && new URLSearchParams(window.location.search).get("sarafi-tab") === "1";
     const a = isTauri() ? await TauriAdapter.create() : await BrowserAdapter.create(secondary);
+    bumpOnWrite(a);
     adapter = a;
     // پنجرهٔ دوم در نخستین باز شدن از ساختار موجود استفاده می‌کند؛ اجرای
     // دوبارهٔ DDL/reconcile می‌تواند هنگام باز بودن تب اول قفل ایجاد کند.
@@ -350,6 +373,8 @@ export function isDatabaseReadOnly(): boolean {
  * ساختار جدول‌ها به‌صورت خودکار بررسی/ساخته می‌شود.
  */
 export async function installAdapter(a: SqlAdapter, ensure = true): Promise<SqlAdapter> {
+  bumpDataVersion();
+  bumpOnWrite(a);
   adapter = a;
   initPromise = null;
   if (ensure) await ensureSchema(a);
@@ -358,6 +383,7 @@ export async function installAdapter(a: SqlAdapter, ensure = true): Promise<SqlA
 
 /** فقط برای آزمون: بستن و آزاد کردن آداپتور */
 export async function detachAdapter(): Promise<void> {
+  bumpDataVersion();
   if (adapter) { try { await adapter.close(); } catch { /* noop */ } }
   adapter = null; initPromise = null;
 }
@@ -606,6 +632,7 @@ export async function transaction<T>(fn: () => Promise<T>): Promise<T> {
 /* ------------------------------------------------------------------ */
 
 export async function resetDatabase(): Promise<void> {
+  bumpDataVersion();
   const a = db();
   await a.exec("PRAGMA foreign_keys=OFF");
   for (const t of [...TABLES].reverse()) {
@@ -628,6 +655,7 @@ export async function resetDatabase(): Promise<void> {
 
 /** جایگزینی کامل فایل SQLite (فقط در مرورگر) */
 export async function replaceWithSqliteFile(bytes: Uint8Array): Promise<void> {
+  bumpDataVersion();
   if (isTauri()) throw new Error("در نسخهٔ نصبی، بکاپ .sql یا .db را از بخش تنظیمات بازیابی کنید");
   await idbPut(IDB_KEY, bytes);
   if (adapter) { try { await adapter.close(); } catch { /* noop */ } }
