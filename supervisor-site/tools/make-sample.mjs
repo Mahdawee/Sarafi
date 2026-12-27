@@ -35,7 +35,8 @@ const customers = Array.from({ length: 25 }, (_, i) => {
       // مثبت = بنام (مشتری بدهکار است)، منفی = جمع (مشتری طلبکار است)
       amount: Math.round((rnd() * 20000 - 8000) * 100) / 100,
     }));
-  return { account: String(1001 + i), name: `مشتری نمونه ${i + 1}`, balances };
+  // هر پنجمین نمونه «متفرقه» است تا فیلتر متفرقه در آزمون دیده شود
+  return { account: String(1001 + i), name: `مشتری نمونه ${i + 1}`, temporary: i % 5 === 4, balances };
 });
 
 const plain = JSON.stringify({ currencies, customers });

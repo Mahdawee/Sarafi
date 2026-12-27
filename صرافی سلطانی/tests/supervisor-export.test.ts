@@ -11,7 +11,7 @@ import { getCompany } from "../src/db/accounting";
 import {
   buildSupervisorSnapshot, encryptSnapshot, renderSiteFiles, SUPERVISOR_ITERATIONS,
 } from "../src/lib/supervisor";
-import { joinPath, siteFilePath, publishSupervisorOnce, startSupervisor, isSupervisorSupported } from "../src/lib/supervisorPublisher";
+import { joinPath, siteFilePath, publishSupervisorOnce, startAutoSync, isSupervisorSupported } from "../src/lib/supervisorPublisher";
 
 class NodeAdapter implements SqlAdapter {
   readonly kind = "browser" as const;
@@ -74,15 +74,27 @@ describe("خروجی بیلانس برای سایت ناظران (با داده�
     expect(checked).toBeGreaterThan(0);
   });
 
-  it("حساب شرکت، کمیشن، مشتری موقت و غیرمشتری در خروجی نیستند", async () => {
-    const excluded = await all<any>(
-      `SELECT account FROM customers WHERE uid=? OR COALESCE(is_commission,'no')='yes' OR COALESCE(is_temporary,'no')='yes' OR COALESCE(is_customer,'yes')<>'yes'`,
+  it("همهٔ مشتریان (از جمله متفرقه) در خروجی‌اند؛ فقط حساب شرکت و حساب‌های سیستمی حذف می‌شوند", async () => {
+    const systemRows = await all<any>(
+      `SELECT account, uid FROM customers WHERE uid=? OR COALESCE(built_in,'no')='yes'`,
       [companyUid]
     );
-    const bad = new Set(excluded.map((r) => String(r.account)));
-    for (const c of snapshot.customers) {
-      expect(bad.has(c.account) && c.account !== "").toBe(false);
-    }
+    const systemAccounts = new Set(systemRows.map((r) => String(r.account ?? r.uid)));
+    const out = new Set(snapshot.customers.map((c: any) => c.account));
+    for (const a of systemAccounts) expect(out.has(a), `حساب سیستمی ${a} نباید باشد`).toBe(false);
+
+    const expected = await all<any>(
+      `SELECT COUNT(*) AS n FROM customers WHERE uid<>? AND COALESCE(built_in,'no')<>'yes'`,
+      [companyUid]
+    );
+    expect(snapshot.customers.length).toBe(Number(expected[0].n));
+
+    const temp = await all<any>(
+      `SELECT COUNT(*) AS n FROM customers WHERE COALESCE(is_temporary,'no')='yes' AND uid<>? AND COALESCE(built_in,'no')<>'yes'`,
+      [companyUid]
+    );
+    const tempInOut = snapshot.customers.filter((c: any) => c.temporary).length;
+    expect(tempInOut).toBe(Number(temp[0].n));
   });
 
   it("هیچ فیلد حساسی در متن خروجی نیست", async () => {
@@ -125,7 +137,7 @@ describe("خروجی بیلانس برای سایت ناظران (با داده�
 
   it("خارج از دسکتاپ، زمان‌بند هیچ کاری نمی‌کند", async () => {
     expect(isSupervisorSupported()).toBe(false);
-    expect(startSupervisor("long-enough-pass").ok).toBe(false);
+    expect(startAutoSync().ok).toBe(false);
     const r = await publishSupervisorOnce();
     expect(r.ok).toBe(false);
   });

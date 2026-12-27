@@ -92,6 +92,16 @@ assert.ok(await until(() => !$("view-detail").hidden), "صفحه‌ی جزئیا
 assert.equal($("detAccount").textContent, "1001");
 assert.equal($("detCards").querySelectorAll(".ccy-card").length, 3, "یک کارت برای هر ارز");
 
+// ۷ب) فیلتر متفرقه
+$("onlyTemp").checked = true;
+$("onlyTemp").dispatchEvent(new window.Event("change"));
+const tempCount = rowCount();
+assert.ok(tempCount > 0 && tempCount < 25, "فیلتر متفرقه باید زیرمجموعه‌ای برگرداند");
+assert.ok($("rows").textContent.includes("متفرقه"), "برچسب متفرقه در فهرست");
+$("onlyTemp").checked = false;
+$("onlyTemp").dispatchEvent(new window.Event("change"));
+assert.equal(rowCount(), 25);
+
 // ۸) شماره حساب ناشناخته به فهرست برمی‌گردد
 window.location.hash = "#customer/99999";
 assert.ok(await until(() => !$("view-list").hidden), "حساب ناشناخته باید به فهرست برگردد");

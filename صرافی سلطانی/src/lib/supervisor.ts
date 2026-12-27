@@ -2,9 +2,10 @@
  * خروجی بیلانس برای سایت ناظران (فقط خواندنی، رمزنگاری‌شده).
  *
  * - فقط خواندن: هیچ دستور نوشتنی روی پایگاه‌داده اجرا نمی‌شود.
- * - فقط فیلدهای لازم: نام، شماره حساب، ارز و مبلغ. تلفن، تذکره، رمز کاربری،
+ * - فقط فیلدهای لازم: نام، شماره حساب، پرچم متفرقه، ارز و مبلغ. تلفن، تذکره، رمز کاربری،
  *   شرح تراکنش و هر فیلد دیگر هرگز در خروجی نیست.
- * - حذف از خروجی: حساب شرکت، ردیف‌های کمیشن، مشتریان موقت و حساب‌های غیرمشتری.
+ * - همهٔ مشتریان در خروجی‌اند، از جمله مشتریان متفرقه (temporary).
+ *   فقط حساب‌های سیستمی (built_in = yes) و حساب خود شرکت حذف می‌شوند، چون مشتری نیستند.
  * - مانده‌ها دقیقاً با فرمول برنامه محاسبه می‌شوند: بدهکار − بستانکار، به تفکیک ارز.
  *   ارزها هرگز با هم جمع نمی‌شوند.
  * - قالب و پارامترها با سایت supervisor-site یکسان است:
@@ -27,6 +28,8 @@ export interface SupervisorCurrency {
 export interface SupervisorCustomer {
   account: string;
   name: string;
+  /** مشتری متفرقه (موقت) است */
+  temporary: boolean;
   /** مثبت = بنام (مشتری بدهکار)، منفی = جمع (مشتری طلبکار) */
   balances: Array<{ code: string; amount: number }>;
 }
@@ -63,11 +66,9 @@ export async function buildSupervisorSnapshot(now: Date = new Date()): Promise<S
   }));
 
   const customers = await all<any>(
-    `SELECT uid, account, firstname, lastname, business_name
+    `SELECT uid, account, firstname, lastname, business_name, COALESCE(is_temporary,'no') AS is_temporary
        FROM customers
-      WHERE COALESCE(is_customer,'yes')='yes'
-        AND COALESCE(is_commission,'no')<>'yes'
-        AND COALESCE(is_temporary,'no')<>'yes'
+      WHERE COALESCE(built_in,'no')<>'yes'
         AND uid<>?
       ORDER BY account, id`,
     [company.uid]
@@ -79,9 +80,7 @@ export async function buildSupervisorSnapshot(now: Date = new Date()): Promise<S
        FROM statement s
        JOIN customers k ON k.uid = s.customer
       WHERE s.customer<>?
-        AND COALESCE(k.is_customer,'yes')='yes'
-        AND COALESCE(k.is_commission,'no')<>'yes'
-        AND COALESCE(k.is_temporary,'no')<>'yes'
+        AND COALESCE(k.built_in,'no')<>'yes'
       GROUP BY s.customer, s.currency`,
     [company.uid]
   );
@@ -106,6 +105,7 @@ export async function buildSupervisorSnapshot(now: Date = new Date()): Promise<S
     return {
       account: String(c.account ?? c.uid),
       name,
+      temporary: String(c.is_temporary) === "yes",
       balances,
     };
   });

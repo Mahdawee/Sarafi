@@ -145,6 +145,7 @@
   function renderList() {
     var q = norm($("search").value);
     var onlyActive = $("onlyActive").checked;
+    var onlyTemp = $("onlyTemp").checked;
     var ccy = $("ccyFilter").value;
     var rows = $("rows");
     rows.replaceChildren();
@@ -153,6 +154,7 @@
       if (q && norm(c.name).indexOf(q) === -1 && norm(c.account).indexOf(q) === -1) return false;
       var bals = c.balances.filter(function (b) { return !ccy || b.code === ccy; });
       if (onlyActive && !bals.some(function (b) { return Math.abs(b.amount) > EPS; })) return false;
+      if (onlyTemp && !c.temporary) return false;
       return true;
     });
 
@@ -168,7 +170,10 @@
       tr.addEventListener("keydown", function (e) { if (e.key === "Enter") go(); });
 
       tr.append(el("td", "ltr", c.account));
-      tr.append(el("td", "cust-name", c.name));
+      var nameCell = el("td");
+      nameCell.append(el("span", "cust-name", c.name));
+      if (c.temporary) nameCell.append(document.createTextNode(" "), el("span", "tag", "متفرقه"));
+      tr.append(nameCell);
 
       var tdBal = el("td");
       var chips = el("div", "chips");
@@ -196,6 +201,7 @@
     if (!c) { location.hash = "#list"; return; }
 
     $("detName").textContent = c.name;
+    $("detTag").hidden = !c.temporary;
     $("detAccount").textContent = c.account;
     document.title = c.name + " · نمای بیلانس";
 
@@ -244,6 +250,7 @@
     $("pass").value = "";
     $("search").value = "";
     $("onlyActive").checked = false;
+    $("onlyTemp").checked = false;
     $("ccyFilter").value = "";
     $("rows").replaceChildren();
     $("ccyTotals").replaceChildren();
@@ -331,6 +338,7 @@
 
   $("search").addEventListener("input", function () { if (state) renderList(); });
   $("onlyActive").addEventListener("change", function () { if (state) renderList(); });
+  $("onlyTemp").addEventListener("change", function () { if (state) renderList(); });
   $("ccyFilter").addEventListener("change", function () { if (state) renderList(); });
   $("lock").addEventListener("click", lock);
   $("printBtn").addEventListener("click", function () { window.print(); });

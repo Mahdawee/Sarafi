@@ -74,6 +74,7 @@
             <input id="search" type="search" placeholder="جستجوی نام یا شماره حساب…" aria-label="جستجو" />
           </div>
           <label class="check"><input id="onlyActive" type="checkbox" /> فقط بیلانس غیرصفر</label>
+          <label class="check"><input id="onlyTemp" type="checkbox" /> فقط متفرقه</label>
           <select id="ccyFilter" aria-label="فیلتر ارز"></select>
           <span id="count" class="muted"></span>
         </div>
@@ -106,6 +107,7 @@
         <div>
           <p class="muted small">شماره حساب <span id="detAccount" class="ltr"></span></p>
           <h2 id="detName"></h2>
+          <span id="detTag" class="tag" hidden>متفرقه</span>
         </div>
         <button class="btn ghost small" id="printBtn" type="button">چاپ</button>
       </div>
