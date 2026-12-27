@@ -4,7 +4,7 @@ import { Field, Notice, useToast } from "./ui";
 import { MIN_PASSPHRASE_LENGTH } from "../lib/supervisor";
 import {
   clearSessionPassphrase, getSupervisorConfig, getSupervisorStatus, isSupervisorSupported,
-  manualSync, PUBLISH_INTERVAL_MS, saveSupervisorConfig, setSessionPassphrase,
+  INTERVAL_OPTIONS_MIN, manualSync, saveSupervisorConfig, setAutoInterval, setSessionPassphrase,
   startAutoSync, stopAutoSync, subscribeSupervisor,
 } from "../lib/supervisorPublisher";
 
@@ -149,8 +149,20 @@ export function SupervisorTab() {
               disabled={!cfg.folder || !status.hasPassphrase}
               onChange={(e) => toggleAuto(e.target.checked)}
             />
-            ارسال خودکار هر ۵ دقیقه
+            ارسال خودکار هر
           </label>
+          <select
+            className="input ltr"
+            style={{ width: 120 }}
+            value={cfg.intervalMin}
+            disabled={status.busy}
+            onChange={(e) => { setCfg(setAutoInterval(Number(e.target.value))); toast.push("فاصلهٔ ارسال ذخیره شد"); }}
+            aria-label="فاصلهٔ ارسال خودکار"
+          >
+            {INTERVAL_OPTIONS_MIN.map((m) => (
+              <option key={m} value={m}>{m} دقیقه</option>
+            ))}
+          </select>
         </div>
         {(!cfg.folder || !status.hasPassphrase) && (
           <p className="sub" style={{ marginTop: 8 }}>

@@ -6714,5 +6714,21 @@
 "GitHub CLI (gh) باید روی این کامپیوتر نصب و یک‌بار با «gh auth login» وارد شده باشد. توکن در برنامه ذخیره یا وارد نمی‌شود. اگر این گزینه خاموش باشد، داده فقط در پوشهٔ انتخابی نوشته می‌شود.": {
 "en": "GitHub CLI (gh) must be installed on this computer and signed in once with \"gh auth login\". The token is never stored or entered in the app. If this option is off, data is only written to the chosen folder.",
 "ps": "GitHub CLI (gh) باید په دې کمپیوټر کې نصب وي او یو ځل د «gh auth login» سره ننوتل شوي وي. ټوکن په اپلیکیشن کې نه ساتل کېږي او نه دننه کېږي. که دا اختیار بند وي، ډاټا یوازې په ټاکل شوي فولډر کې ولیکل کېږي."
+},
+"ارسال خودکار هر": {
+"en": "Automatic upload every",
+"ps": "اتومات لېږل هر"
+},
+"فاصلهٔ ارسال خودکار": {
+"en": "Automatic upload interval",
+"ps": "د اتومات لېږل فاصله"
+},
+"فاصلهٔ ارسال ذخیره شد": {
+"en": "Upload interval saved",
+"ps": "د لېږل فاصله وساتل شوه"
+},
+"دقیقه": {
+"en": "min",
+"ps": "دقیقې"
 }
 }

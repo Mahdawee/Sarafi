@@ -20,7 +20,17 @@ import {
   MIN_PASSPHRASE_LENGTH,
 } from "./supervisor";
 
-export const PUBLISH_INTERVAL_MS = 5 * 60 * 1000;
+/** فاصله‌های مجاز ارسال خودکار (دقیقه). پیش‌فرض ۵ دقیقه. */
+export const INTERVAL_OPTIONS_MIN = [1, 2, 5, 10, 15, 30, 60] as const;
+export const DEFAULT_INTERVAL_MIN = 5;
+export const PUBLISH_INTERVAL_MS = DEFAULT_INTERVAL_MIN * 60 * 1000;
+
+/** مقدار نامعتبر را به نزدیک‌ترین فاصلهٔ مجاز می‌برد. */
+export function normalizeIntervalMin(v: unknown): number {
+  const n = Number(v);
+  if (!Number.isFinite(n)) return DEFAULT_INTERVAL_MIN;
+  return INTERVAL_OPTIONS_MIN.includes(n as any) ? n : DEFAULT_INTERVAL_MIN;
+}
 const CONFIG_KEY = "sarafi.supervisor.config.v1";
 const LAST_KEY = "sarafi.supervisor.last.v1";
 const GH_HASH_KEY = "sarafi.supervisor.githubHash.v1";
@@ -34,6 +44,8 @@ export interface SupervisorConfig {
   autoEnabled: boolean;
   /** ارسال به GitHub Pages با gh (فقط وقتی داده تغییر کرده باشد) */
   github: boolean;
+  /** فاصلهٔ ارسال خودکار به دقیقه */
+  intervalMin: number;
 }
 
 export interface SupervisorLast {
@@ -84,14 +96,23 @@ export function isSupervisorSupported(): boolean {
   return true;
 }
 
+function defaultConfig(): SupervisorConfig {
+  return { folder: "", autoEnabled: false, github: false, intervalMin: DEFAULT_INTERVAL_MIN };
+}
+
 export function getSupervisorConfig(): SupervisorConfig {
   try {
     const raw = localStorage.getItem(CONFIG_KEY);
-    if (!raw) return { folder: "", autoEnabled: false, github: false };
+    if (!raw) return defaultConfig();
     const v = JSON.parse(raw);
-    return { folder: String(v.folder ?? ""), autoEnabled: !!v.autoEnabled, github: !!v.github };
+    return {
+      folder: String(v.folder ?? ""),
+      autoEnabled: !!v.autoEnabled,
+      github: !!v.github,
+      intervalMin: normalizeIntervalMin(v.intervalMin),
+    };
   } catch {
-    return { folder: "", autoEnabled: false, github: false };
+    return defaultConfig();
   }
 }
 
@@ -202,8 +223,12 @@ async function hashContent(snapshot: { currencies: unknown; customers: unknown }
   return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, "0")).join("");
 }
 
+function intervalMs(): number {
+  return getSupervisorConfig().intervalMin * 60 * 1000;
+}
+
 function scheduleNext() {
-  nextAt = Date.now() + PUBLISH_INTERVAL_MS;
+  nextAt = Date.now() + intervalMs();
 }
 
 function stopTimer() {
@@ -218,7 +243,7 @@ function startTimer() {
   timer = setInterval(() => {
     scheduleNext();
     void publishSupervisorOnce();
-  }, PUBLISH_INTERVAL_MS);
+  }, intervalMs());
 }
 
 /** ثبت رمز ناظر برای همین نشست (بدون روشن کردن ارسال خودکار). */
@@ -250,6 +275,14 @@ export function startAutoSync(): { ok: boolean; message: string } {
   emit();
   void publishSupervisorOnce();
   return { ok: true, message: "ارسال خودکار روشن شد." };
+}
+
+/** تغییر فاصلهٔ ارسال خودکار؛ اگر روشن است، زمان‌بند از نو شروع می‌شود. */
+export function setAutoInterval(min: number): SupervisorConfig {
+  const cfg = saveSupervisorConfig({ intervalMin: normalizeIntervalMin(min) });
+  if (timer) startTimer();
+  emit();
+  return cfg;
 }
 
 export function stopAutoSync(): void {
