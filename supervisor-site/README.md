@@ -56,6 +56,10 @@
 
 ### همگام‌سازی خودکار بدون آپلود دستی
 
+> **سایت شما Worker است** (آدرس `soltani.aqeel2.workers.dev`). در این حالت به‌جای `--project` از `--worker soltani` استفاده کنید و نیازی به پروژهٔ Pages نیست. دستورها در ادامه همین را نشان می‌دهند.
+> هدرهای امنیتی فایل `_headers` روی Worker اعمال نمی‌شوند؛ امنیت اصلی از رمزنگاری داده می‌آید.
+
+
 این بخش آپلود را خودکار می‌کند. توکن را فقط روی همین کامپیوتر نگه می‌دارید و هرگز در فایل یا چت نمی‌گذارید.
 
 **الف) ساخت توکن API در Cloudflare**
@@ -86,14 +90,14 @@
 بعد از این، یک بار از ویندوز خارج و دوباره وارد شوید تا متغیرها اعمال شوند.
 
 **و) تست دستی**
-`node "مسیر\supervisor-site\tools\publish-cloudflare.mjs" --folder "C:\Users\شما\Desktop\sarafi-site" --project sarafi-supervisor --force`
+`node "مسیر\supervisor-site\tools\publish-cloudflare.mjs" --folder "C:\Users\شما\Desktop\sarafi-site" --worker soltani --force`
 
 اگر پیام «آپلود انجام شد» دیدید، آدرس `sarafi-supervisor.pages.dev` را باز کنید.
 
 **ز) زمان‌بندی هر ۵ دقیقه (Task Scheduler)**
 در PowerShell (یک‌بار):
 
-`schtasks /Create /SC MINUTE /MO 5 /TN "SarafiSupervisorPublish" /TR "node \"مسیر\supervisor-site\tools\publish-cloudflare.mjs\" --folder \"C:\Users\شما\Desktop\sarafi-site\" --project sarafi-supervisor"`
+`schtasks /Create /SC MINUTE /MO 5 /TN "SarafiSupervisorPublish" /TR "node \"مسیر\supervisor-site\tools\publish-cloudflare.mjs\" --folder \"C:\Users\شما\Desktop\sarafi-site\" --worker soltani"`
 
 **منطق آپلود:** فقط وقتی فایل داده از آخرین آپلود تغییر کرده باشد، آپلود می‌کند. وقتی برنامهٔ صرافی بسته است، فایل تغییر نمی‌کند و آپلودی انجام نمی‌شود. اگر آپلود خطا بدهد، دفعهٔ بعد دوباره امتحان می‌کند.
 

@@ -2,7 +2,8 @@
 // همگام‌سازی خودکار پوشهٔ سایت ناظران با Cloudflare Pages (بدون آپلود دستی).
 //
 // اجرا (ویندوز یا هر سیستمی با Node.js 18+):
-//   node tools/publish-cloudflare.mjs --folder "C:\Users\me\Desktop\sarafi-site" --project sarafi-supervisor
+//   Pages:   node tools/publish-cloudflare.mjs --folder "C:\...\sarafi-site" --project sarafi-supervisor
+//   Worker:  node tools/publish-cloudflare.mjs --folder "C:\...\sarafi-site" --worker soltani
 //
 // متغیرهای محیطی (فقط روی همین کامپیوتر، هرگز در فایل یا مخزن):
 //   CLOUDFLARE_API_TOKEN   توکن با دسترسی Account → Cloudflare Pages → Edit
@@ -20,13 +21,15 @@ import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 
 const EXIT = { ok: 0, runtime: 1, usage: 2, folder: 3, env: 4 };
+const COMPAT_DATE = "2026-01-01";
 
 function parseArgs(argv) {
-  const out = { folder: "", project: "", force: false, dryRun: false };
+  const out = { folder: "", project: "", worker: "", force: false, dryRun: false };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === "--folder") out.folder = argv[++i] ?? "";
     else if (a === "--project") out.project = argv[++i] ?? "";
+    else if (a === "--worker") out.worker = argv[++i] ?? "";
     else if (a === "--force") out.force = true;
     else if (a === "--dry-run") out.dryRun = true;
   }
@@ -72,8 +75,9 @@ function runWrangler(args) {
 
 async function main() {
   const opts = parseArgs(process.argv.slice(2));
-  if (!opts.folder || !opts.project) {
-    fail(EXIT.usage, "استفاده: node tools/publish-cloudflare.mjs --folder <پوشهٔ سایت> --project <نام پروژه در Cloudflare>");
+  const target = opts.worker ? "worker" : "pages";
+  if (!opts.folder || (target === "pages" && !opts.project)) {
+    fail(EXIT.usage, "استفاده: --folder <پوشهٔ سایت> و یکی از --project <نام پروژهٔ Pages> یا --worker <نام Worker>");
   }
   const folder = resolve(opts.folder);
   if (!existsSync(join(folder, "index.html"))) {
@@ -95,18 +99,23 @@ async function main() {
 
   const mtime = Math.floor(statSync(dataFile).mtimeMs);
   const state = readState();
-  if (!opts.force && state.folder === folder && state.mtime === mtime) {
+  const targetKey = opts.worker || opts.project;
+  if (!opts.force && state.folder === folder && state.mtime === mtime && state.target === targetKey) {
     console.log("داده از آخرین آپلود تغییری نکرده؛ آپلود انجام نشد.");
     process.exit(EXIT.ok);
   }
 
-  const args = ["pages", "deploy", folder, "--project-name", opts.project];
+  // Worker (Static Assets): پوشه به‌عنوان دارایی‌های ایستا منتشر می‌شود.
+  // Pages: پروژهٔ Direct Upload به‌روز می‌شود.
+  const args = target === "worker"
+    ? ["deploy", "--assets", folder, "--name", opts.worker, "--compatibility-date", COMPAT_DATE]
+    : ["pages", "deploy", folder, "--project-name", opts.project];
   if (opts.dryRun) {
     console.log("dry-run:", process.env.SARAFI_WRANGLER || "wrangler", args.join(" "));
     process.exit(EXIT.ok);
   }
 
-  console.log(`آپلود ${folder} به پروژهٔ ${opts.project} ...`);
+  console.log(`آپلود ${folder} به ${target === "worker" ? "Worker " + opts.worker : "پروژهٔ " + opts.project} ...`);
   const r = await runWrangler(args);
   if (r.error) {
     fail(EXIT.runtime, "Wrangler پیدا نشد. ابتدا Node.js و سپس `npm install -g wrangler` را اجرا کنید.");
@@ -114,7 +123,7 @@ async function main() {
   if (r.code !== 0) {
     fail(EXIT.runtime, `آپلود ناموفق بود (کد ${r.code}). وضعیت قبلی تغییر نکرد؛ دوباره امتحان می‌شود.`);
   }
-  writeState({ folder, mtime, uploadedAt: new Date().toISOString(), project: opts.project });
+  writeState({ folder, mtime, uploadedAt: new Date().toISOString(), target: opts.worker || opts.project });
   console.log("آپلود انجام شد.");
   process.exit(EXIT.ok);
 }

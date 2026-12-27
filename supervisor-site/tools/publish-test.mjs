@@ -74,6 +74,15 @@ try {
   r = run({}, ["--folder", site, "--project", "sarafi-supervisor", "--force"]);
   assert.equal(r.code, 0);
 
+  // ۸) حالت Worker: دستور deploy --assets با نام Worker
+  const workerState = join(root, "state-worker.json");
+  const w = spawnSync(process.execPath, [script, "--folder", site, "--worker", "soltani"], {
+    env: { ...process.env, SARAFI_WRANGLER: bin, SARAFI_PUBLISH_STATE: workerState, CLOUDFLARE_API_TOKEN: "t", CLOUDFLARE_ACCOUNT_ID: "a" },
+    encoding: "utf8",
+  });
+  assert.equal(w.status, 0, (w.stdout || "") + (w.stderr || ""));
+  assert.match(calls().at(-1), /^deploy --assets .* --name soltani --compatibility-date/);
+
   console.log("OK: توکن نبود، index نبود، اولین آپلود، بدون آپلود تکراری، آپلود بعد از تغییر، شکست Wrangler، و --force همه درست‌اند.");
 } finally {
   rmSync(root, { recursive: true, force: true });
