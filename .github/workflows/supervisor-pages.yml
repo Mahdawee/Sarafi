@@ -33,9 +33,6 @@ jobs:
     name: انتشار سایت ناظران
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
 
     steps:
       - name: دریافت کد
