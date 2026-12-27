@@ -6730,5 +6730,21 @@
 "دقیقه": {
 "en": "min",
 "ps": "دقیقې"
+},
+"بررسی GitHub CLI": {
+"en": "Check GitHub CLI",
+"ps": "GitHub CLI وازمویل"
+},
+"در حال بررسی…": {
+"en": "Checking…",
+"ps": "وازمویل کېږي…"
+},
+"GitHub CLI درست است": {
+"en": "GitHub CLI is working",
+"ps": "GitHub CLI سم کار کوي"
+},
+"مشکل پیدا شد؛ گزارش را ببینید": {
+"en": "A problem was found; see the report",
+"ps": "ستونزه وموندل شوه؛ راپور وګورئ"
 }
 }

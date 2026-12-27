@@ -7,7 +7,13 @@
 use base64::Engine as _;
 use serde::Deserialize;
 use std::io::Write;
+use std::path::PathBuf;
 use std::process::{Command, Stdio};
+
+#[cfg(windows)]
+const GH_EXE: &str = "gh.exe";
+#[cfg(not(windows))]
+const GH_EXE: &str = "gh";
 
 #[derive(Deserialize)]
 pub struct PublishFile {
@@ -36,9 +42,34 @@ fn valid_branch(branch: &str) -> bool {
         && branch.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_' || c == '.' || c == '/')
 }
 
+/// مسیرهای احتمالی gh: PATH برنامه و محل‌های معمول نصب در ویندوز.
+/// برنامهٔ دسکتاپ ممکن است PATH تازه‌نصب‌شده را نبیند (مثلاً بعد از winget)، پس مسیر کامل هم بررسی می‌شود.
+fn gh_candidates() -> Vec<PathBuf> {
+    let mut out = Vec::new();
+    if let Some(path) = std::env::var_os("PATH") {
+        for dir in std::env::split_paths(&path) {
+            out.push(dir.join(GH_EXE));
+        }
+    }
+    for var in ["ProgramFiles", "ProgramFiles(x86)"] {
+        if let Some(v) = std::env::var_os(var) {
+            out.push(PathBuf::from(v).join("GitHub CLI").join(GH_EXE));
+        }
+    }
+    if let Some(v) = std::env::var_os("LOCALAPPDATA") {
+        out.push(PathBuf::from(v).join("Microsoft").join("WinGet").join("Links").join(GH_EXE));
+    }
+    out
+}
+
+fn resolve_gh() -> Option<PathBuf> {
+    gh_candidates().into_iter().find(|p| p.is_file())
+}
+
 /// اجرای gh با ورودی اختیاری از stdin. خروجی: (موفق بودن، stdout، stderr).
 fn run_gh(args: &[&str], stdin_text: Option<&str>) -> Result<(bool, String, String), String> {
-    let mut cmd = Command::new("gh");
+    let program = resolve_gh().unwrap_or_else(|| PathBuf::from("gh"));
+    let mut cmd = Command::new(program);
     cmd.args(args)
         .stdin(if stdin_text.is_some() { Stdio::piped() } else { Stdio::null() })
         .stdout(Stdio::piped())
@@ -125,4 +156,78 @@ pub fn supervisor_github_publish(files: Vec<PublishFile>, repo: String, branch: 
         }
     }
     Ok(format!("{} فایل به GitHub ارسال شد", files.len()))
+}
+
+/// گزارش تشخیص برای کاربر. هیچ توکنی در خروجی نمی‌آید.
+#[tauri::command]
+pub fn supervisor_gh_diagnose() -> String {
+    let mut lines: Vec<String> = Vec::new();
+    lines.push(format!("سیستم‌عامل: {}", std::env::consts::OS));
+
+    let in_path = std::env::var_os("PATH")
+        .map(|p| std::env::split_paths(&p).any(|d| d.join(GH_EXE).is_file()))
+        .unwrap_or(false);
+    lines.push(format!("gh در PATH این برنامه: {}", if in_path { "بله" } else { "خیر" }));
+
+    let resolved = resolve_gh();
+    match &resolved {
+        Some(p) => lines.push(format!("مسیر gh که پیدا شد: {}", p.display())),
+        None => lines.push("مسیر gh که پیدا شد: هیچ‌کدام".into()),
+    }
+
+    let version = match run_gh(&["--version"], None) {
+        Ok((true, out, _)) => Some(format!("نسخه: {}", out.lines().next().unwrap_or("").trim())),
+        Ok((false, _, err)) => {
+            lines.push(format!("اجرای gh --version ناموفق بود: {}", err.trim()));
+            None
+        }
+        Err(e) => {
+            lines.push(e);
+            None
+        }
+    };
+    if let Some(v) = &version {
+        lines.push(v.clone());
+    }
+
+    let mut logged_in = false;
+    if version.is_some() {
+        match run_gh(&["auth", "status"], None) {
+            Ok((true, out, err)) => {
+                logged_in = true;
+                lines.push("ورود به GitHub: انجام شده".into());
+                // توکن را هرگز نمایش نمی‌دهیم
+                for l in out.lines().chain(err.lines()) {
+                    let t = l.trim();
+                    if !t.is_empty() && !t.to_lowercase().contains("token") {
+                        lines.push(t.to_string());
+                    }
+                }
+            }
+            Ok((false, _, err)) => {
+                let filtered: Vec<String> = err
+                    .lines()
+                    .map(|l| l.trim().to_string())
+                    .filter(|l| !l.is_empty() && !l.to_lowercase().contains("token"))
+                    .collect();
+                lines.push(format!("ورود به GitHub: انجام نشده ({})", filtered.join(" | ")));
+            }
+            Err(e) => lines.push(e),
+        }
+    }
+
+    lines.push(String::new());
+    let verdict = if resolved.is_none() {
+        "نتیجه: gh پیدا نشد. اگر تازه نصب کرده‌اید، برنامهٔ Sarafi و PowerShell را ببندید و دوباره باز کنید. اگر نصب نیست، از cli.github.com نصب کنید."
+    } else if version.is_none() {
+        "نتیجه: فایل gh پیدا شد ولی اجرا نشد. نسخهٔ نصب‌شده را بررسی یا دوباره نصب کنید."
+    } else if !logged_in {
+        "نتیجه: gh نصب است ولی وارد نشده. یک‌بار در PowerShell بنویسید: gh auth login"
+    } else if !in_path {
+        "نتیجه: موفق. gh نصب و وارد شده است. برنامه مسیر کامل gh را استفاده می‌کند."
+    } else {
+        "نتیجه: موفق. gh نصب و وارد شده است و برنامه می‌تواند از آن استفاده کند."
+    };
+    lines.push(verdict.into());
+    lines.join("\n")
 }

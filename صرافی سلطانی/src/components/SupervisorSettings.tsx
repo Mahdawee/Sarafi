@@ -1,4 +1,5 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
+import { invoke } from "@tauri-apps/api/core";
 import { FolderOpen, Lock, RefreshCw, ShieldCheck, Unlock } from "lucide-react";
 import { Field, Notice, useToast } from "./ui";
 import { MIN_PASSPHRASE_LENGTH } from "../lib/supervisor";
@@ -16,6 +17,8 @@ export function SupervisorTab() {
   const [pass, setPass] = useState("");
   const [pass2, setPass2] = useState("");
   const [now, setNow] = useState(Date.now());
+  const [diag, setDiag] = useState<string | null>(null);
+  const [diagBusy, setDiagBusy] = useState(false);
 
   useEffect(() => {
     const id = setInterval(() => setNow(Date.now()), 1000);
@@ -74,6 +77,19 @@ export function SupervisorTab() {
   async function syncNow() {
     const r = await manualSync();
     toast.push(r.message, r.ok ? "success" : "error");
+  }
+
+  async function runDiagnose() {
+    setDiagBusy(true);
+    try {
+      const text = await invoke<string>("supervisor_gh_diagnose");
+      setDiag(text);
+      toast.push(text.includes("نتیجه: موفق") ? "GitHub CLI درست است" : "مشکل پیدا شد؛ گزارش را ببینید", text.includes("نتیجه: موفق") ? "success" : "error");
+    } catch (e: any) {
+      setDiag(String(e?.message || e));
+    } finally {
+      setDiagBusy(false);
+    }
   }
 
   const last = status.last;
@@ -182,6 +198,14 @@ export function SupervisorTab() {
           />
           ارسال خودکار به GitHub Pages (فقط وقتی داده تغییر کرده باشد)
         </label>
+        <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", marginTop: 8 }}>
+          <button className="btn" onClick={runDiagnose} disabled={diagBusy || status.busy}>
+            <RefreshCw size={14} /> {diagBusy ? "در حال بررسی…" : "بررسی GitHub CLI"}
+          </button>
+        </div>
+        {diag && (
+          <pre className="ltr" style={{ marginTop: 10, whiteSpace: "pre-wrap", userSelect: "text", fontSize: 12 }}>{diag}</pre>
+        )}
         <Notice kind="info" title="پیش‌نیاز">
           <div style={{ display: "flex", gap: 6, alignItems: "flex-start" }}>
             <ShieldCheck size={16} style={{ flexShrink: 0, marginTop: 2 }} />
