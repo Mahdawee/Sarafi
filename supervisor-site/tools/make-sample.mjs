@@ -62,4 +62,7 @@ const doc = {
 };
 mkdirSync(dirname(out), { recursive: true });
 writeFileSync(out, JSON.stringify(doc, null, 2) + "\n", "utf8");
-console.log("نوشته شد:", out, "| مشتریان نمونه:", customers.length);
+// نسخه‌ی اسکریپتی همان داده، تا صفحه روی file:// (دوبار کلیک) هم کار کند.
+const outJs = resolve(here, "..", "data", "balances.enc.js");
+writeFileSync(outJs, "window.SARAFI_DATA = " + JSON.stringify(doc) + ";\n", "utf8");
+console.log("نوشته شد:", out, "و", outJs, "| مشتریان نمونه:", customers.length);

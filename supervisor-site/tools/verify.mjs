@@ -1,24 +1,30 @@
-// آزمون رمزگشایی: همان تابع decrypt فایل app.js را اجرا می‌کند (بدون مرورگر).
+// آزمون مستقل داده: فایل data/balances.enc.js را می‌خواند و با قالب تعریف‌شده رمزگشایی می‌کند.
 import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { webcrypto } from "node:crypto";
 import assert from "node:assert/strict";
 
-const here = dirname(fileURLToPath(import.meta.url));
-const root = resolve(here, "..");
-const src = readFileSync(resolve(root, "app.js"), "utf8");
-const start = src.indexOf("const enc = new TextEncoder()");
-const end = src.indexOf("const fmt = ");
-const body = src.slice(start, end);
-const decrypt = new Function("crypto", "atob", `${body}; return decrypt;`)(globalThis.crypto, globalThis.atob);
-
-const doc = JSON.parse(readFileSync(resolve(root, "data/balances.enc.json"), "utf8"));
+const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+const src = readFileSync(resolve(root, "data/balances.enc.js"), "utf8");
+const doc = new Function(src.replace("window.SARAFI_DATA =", "return ") )();
+const json = JSON.parse(readFileSync(resolve(root, "data/balances.enc.json"), "utf8"));
+assert.deepEqual(doc, json, "نسخه‌ی .js و .json باید یکسان باشند");
 assert.equal(doc.format, "sarafi-supervisor-v1");
 
-const good = await decrypt(doc, "demo-sample-2026");
-assert.ok(Array.isArray(good.customers) && good.customers.length === 25, "تعداد مشتریان نمونه");
-assert.ok(good.currencies.every((c) => c.code && c.name), "ارزها کامل‌اند");
-assert.ok(good.customers.every((c) => c.account && c.name), "مشتریان کامل‌اند");
+const b64 = (s) => Buffer.from(s, "base64");
+async function open(pass) {
+  const base = await webcrypto.subtle.importKey("raw", new TextEncoder().encode(pass), "PBKDF2", false, ["deriveKey"]);
+  const key = await webcrypto.subtle.deriveKey(
+    { name: "PBKDF2", salt: b64(doc.kdf.salt), iterations: doc.kdf.iterations, hash: doc.kdf.hash },
+    base, { name: "AES-GCM", length: 256 }, false, ["decrypt"]);
+  const plain = await webcrypto.subtle.decrypt({ name: "AES-GCM", iv: b64(doc.cipher.iv) }, key, b64(doc.data));
+  return JSON.parse(new TextDecoder().decode(plain));
+}
 
-await assert.rejects(() => decrypt(doc, "wrong-password-xx"), "رمز اشتباه باید رد شود");
-console.log("OK: رمزگشایی درست؛ رمز اشتباه رد شد؛ مشتریان:", good.customers.length);
+const good = await open("demo-sample-2026");
+assert.equal(good.customers.length, 25);
+assert.ok(good.currencies.every((c) => c.code && c.name));
+assert.ok(good.customers.every((c) => c.account && c.name && Array.isArray(c.balances)));
+await assert.rejects(() => open("wrong-password-xx"));
+console.log("OK: داده‌ی .js و .json یکسان؛ رمزگشایی درست؛ رمز غلط رد شد؛ مشتریان:", good.customers.length);

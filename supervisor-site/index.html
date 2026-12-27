@@ -5,68 +5,121 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <meta name="robots" content="noindex, nofollow" />
   <meta name="referrer" content="no-referrer" />
-  <title>نمای بیلانس مشتریان — صرافی سلطانی</title>
+  <meta name="color-scheme" content="light" />
+  <title>نمای بیلانس مشتریان · صرافی سلطانی</title>
+  <link rel="icon" href="favicon.svg" type="image/svg+xml" />
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
-  <header class="top">
-    <h1>نمای بیلانس مشتریان</h1>
-    <div class="meta">
-      <span id="sampleBadge" class="badge" hidden>داده‌ی نمونه (ساختگی)</span>
-      <span id="updated"></span>
-      <button id="lock" class="btn ghost" hidden>قفل کردن</button>
+  <div class="bg-orbs" aria-hidden="true"><span></span><span></span><span></span></div>
+
+  <header class="topbar">
+    <div class="brand">
+      <span class="logo" aria-hidden="true">
+        <svg viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20Zm1 15.5v1.3h-2v-1.3c-1.6-.3-2.9-1.2-3-2.9h1.9c.1.8.8 1.4 2.1 1.4 1.3 0 2-.6 2-1.4 0-.9-.7-1.3-2.7-1.8-2.4-.6-3.4-1.5-3.4-3.2 0-1.4 1.1-2.5 2.8-2.8V5.2h2v1.3c1.5.3 2.5 1.2 2.6 2.7h-1.9c-.1-.8-.7-1.4-1.9-1.4-1.2 0-1.9.6-1.9 1.3 0 .8.7 1.2 2.6 1.7 2.5.6 3.6 1.5 3.6 3.3 0 1.5-1.1 2.6-2.9 2.9Z"/></svg>
+      </span>
+      <div>
+        <h1>نمای بیلانس مشتریان</h1>
+        <p class="sub">صرافی سلطانی · فقط خواندنی</p>
+      </div>
+    </div>
+    <div class="status">
+      <span id="sampleBadge" class="pill warn" hidden>داده‌ی نمونه (ساختگی)</span>
+      <span id="updated" class="pill"></span>
+      <button id="lock" class="btn ghost small" hidden>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10V8a5 5 0 0 1 10 0v2h1a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1v-9a1 1 0 0 1 1-1h1Zm2 0h6V8a3 3 0 0 0-6 0v2Z"/></svg>
+        قفل کردن
+      </button>
     </div>
   </header>
 
   <main>
-    <!-- صفحه ۱: باز کردن با رمز -->
-    <section id="view-unlock" class="card narrow">
-      <h2>ورود ناظر</h2>
-      <p class="muted">رمز عبور ارائه‌شده توسط مدیریت را وارد کنید. داده‌ها فقط پس از رمزگشایی در مرورگر شما نمایش داده می‌شوند.</p>
-      <form id="unlockForm" autocomplete="off">
-        <label for="pass">رمز عبور</label>
-        <input id="pass" type="password" required minlength="8" autocomplete="current-password" />
-        <button class="btn" type="submit">باز کردن</button>
-        <p id="unlockError" class="error" role="alert" hidden></p>
-      </form>
-    </section>
-
-    <!-- صفحه ۲: فهرست بیلانس‌ها -->
-    <section id="view-list" class="card" hidden>
-      <div class="toolbar">
-        <input id="search" type="search" placeholder="جستجوی نام یا شماره حساب…" aria-label="جستجو" />
-        <span id="count" class="muted"></span>
+    <!-- ورود -->
+    <section id="view-unlock" class="unlock">
+      <div class="glass unlock-card">
+        <div class="lock-art" aria-hidden="true">
+          <svg viewBox="0 0 24 24"><path d="M7 10V8a5 5 0 0 1 10 0v2h1a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1v-9a1 1 0 0 1 1-1h1Zm2 0h6V8a3 3 0 0 0-6 0v2Z"/></svg>
+        </div>
+        <h2>ورود ناظر</h2>
+        <p class="muted">رمز عبورِ ارائه‌شده را وارد کنید. داده‌ها فقط در مرورگر شما و پس از رمزگشایی نمایش داده می‌شوند.</p>
+        <form id="unlockForm" autocomplete="off">
+          <label for="pass">رمز عبور</label>
+          <div class="input-wrap">
+            <input id="pass" type="password" required minlength="8" autocomplete="current-password" placeholder="••••••••" />
+            <button type="button" id="toggle" class="eye" aria-label="نمایش رمز">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5c5 0 9 4.5 10 7-1 2.5-5 7-10 7S3 14.5 2 12c1-2.5 5-7 10-7Zm0 2C8.5 7 5.7 9.9 4.5 12c1.2 2.1 4 5 7.5 5s6.3-2.9 7.5-5C18.3 9.9 15.5 7 12 7Zm0 2.5a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5Z"/></svg>
+            </button>
+          </div>
+          <button class="btn" type="submit" id="unlockBtn">
+            <span class="btn-text">باز کردن</span>
+            <span class="spinner" aria-hidden="true"></span>
+          </button>
+          <p id="unlockError" class="error" role="alert" hidden></p>
+        </form>
       </div>
-      <div class="table-wrap">
-        <table>
-          <thead>
-            <tr>
-              <th>شماره حساب</th>
-              <th>نام مشتری</th>
-              <th>بیلانس به تفکیک ارز</th>
-            </tr>
-          </thead>
-          <tbody id="rows"></tbody>
-        </table>
+    </section>
+
+    <!-- داشبورد + فهرست -->
+    <section id="view-list" hidden>
+      <div class="stats">
+        <div class="stat glass"><span class="stat-label">مشتریان</span><strong id="statCustomers">۰</strong><span class="stat-foot" id="statActive"></span></div>
+        <div class="stat glass"><span class="stat-label">ارزهای فعال</span><strong id="statCurrencies">۰</strong><span class="stat-foot">به تفکیک ارز</span></div>
+        <div id="ccyTotals" class="stat-wide glass"></div>
       </div>
-      <p class="muted small">مثبت = بنام (مشتری بدهکار است) · منفی = جمع (مشتری طلبکار است)</p>
+
+      <div class="glass panel">
+        <div class="toolbar">
+          <div class="search">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 4a6 6 0 1 0 3.9 10.6l4.8 4.8 1.4-1.4-4.8-4.8A6 6 0 0 0 10 4Zm0 2a4 4 0 1 1 0 8 4 4 0 0 1 0-8Z"/></svg>
+            <input id="search" type="search" placeholder="جستجوی نام یا شماره حساب…" aria-label="جستجو" />
+          </div>
+          <label class="check"><input id="onlyActive" type="checkbox" /> فقط بیلانس غیرصفر</label>
+          <select id="ccyFilter" aria-label="فیلتر ارز"></select>
+          <span id="count" class="muted"></span>
+        </div>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th class="w-acc">حساب</th>
+                <th>مشتری</th>
+                <th>بیلانس</th>
+                <th class="w-go"></th>
+              </tr>
+            </thead>
+            <tbody id="rows"></tbody>
+          </table>
+          <p id="empty" class="empty" hidden>موردی پیدا نشد.</p>
+        </div>
+        <p class="legend">
+          <span class="dot pos"></span> بنام: مشتری بدهکار است
+          <span class="dot neg"></span> جمع: مشتری طلبکار است
+        </p>
+      </div>
     </section>
 
-    <!-- صفحه ۳: جزئیات یک مشتری -->
-    <section id="view-detail" class="card narrow" hidden>
-      <a href="#list" class="back" id="back">← بازگشت به فهرست</a>
-      <h2 id="detName"></h2>
-      <p class="muted">شماره حساب: <span id="detAccount" class="ltr"></span></p>
-      <table>
-        <thead><tr><th>ارز</th><th>بیلانس</th><th>وضعیت</th></tr></thead>
-        <tbody id="detRows"></tbody>
-      </table>
+    <!-- جزئیات -->
+    <section id="view-detail" hidden>
+      <a href="#list" class="back">← بازگشت به فهرست</a>
+      <div class="glass hero">
+        <div>
+          <p class="muted small">شماره حساب <span id="detAccount" class="ltr"></span></p>
+          <h2 id="detName"></h2>
+        </div>
+        <button class="btn ghost small" id="printBtn" type="button">چاپ</button>
+      </div>
+      <div id="detCards" class="cards"></div>
     </section>
 
-    <p id="globalError" class="error" role="alert" hidden></p>
+    <p id="globalError" class="error global" role="alert" hidden></p>
   </main>
 
-  <footer class="small muted">فقط خواندنی. هیچ تغییری از این صفحه به برنامه‌ی صرافی ارسال نمی‌شود.</footer>
-  <script src="app.js" type="module"></script>
+  <footer>
+    <span>فقط خواندنی · هیچ تغییری از این صفحه به برنامه‌ی صرافی ارسال نمی‌شود</span>
+  </footer>
+
+  <script src="data/balances.enc.js"></script>
+  <script src="app.js"></script>
 </body>
 </html>
