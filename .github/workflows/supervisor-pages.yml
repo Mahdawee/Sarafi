@@ -3,7 +3,7 @@ name: Supervisor site (GitHub Pages)
 # سایت ناظران را فقط از فایل‌های عمومی supervisor-site منتشر می‌کند.
 # پوشهٔ tools و README منتشر نمی‌شوند.
 # این workflow فقط وقتی اجرا می‌شود که داده‌های رمزشدهٔ بیلانس تغییر کنند،
-# یا به‌صورت دستی (workflow_dispatch).
+# یا به‌صورت دستی (workflow_dispatch). (اجرای دوم: فعال‌سازی Pages با Source = GitHub Actions)
 
 on:
   push:
