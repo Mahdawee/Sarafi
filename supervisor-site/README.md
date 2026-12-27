@@ -54,12 +54,53 @@
 2. در Cloudflare، همان پروژه را باز کنید و **کل پوشهٔ سایت** را دوباره آپلود کنید؛ هر آپلود یک نسخهٔ کامل جدید است.
    - **نکته:** فقط پوشهٔ `data` را آپلود نکنید؛ در این صورت `index.html` حذف می‌شود.
 
-### اتوماتیک‌کردن آپلود (اختیاری، آزمایش‌نشده)
-اگر Node.js روی کامپیوتر باشد، می‌توانید با Wrangler (ابزار رسمی Cloudflare) آپلود را یک خط کنید. برای این کار یک **API Token** با دسترسی «Cloudflare Pages: Edit» بسازید و آن را فقط در همان پنجرهٔ ترمینال تنظیم کنید:
+### همگام‌سازی خودکار بدون آپلود دستی
 
-`set CLOUDFLARE_API_TOKEN=...` سپس `npx wrangler pages deploy "مسیر-پوشه-سایت" --project-name=sarafi-supervisor`
+این بخش آپلود را خودکار می‌کند. توکن را فقط روی همین کامپیوتر نگه می‌دارید و هرگز در فایل یا چت نمی‌گذارید.
 
-این مسیر در محیط ما آزمایش نشده است. توکن را هرگز در فایل یا مخزن نگذارید.
+**الف) ساخت توکن API در Cloudflare**
+1. وارد حساب Cloudflare شوید. روی آیکون پروفایل (بالا راست) → **My Profile** → **API Tokens** را بزنید.
+2. **Create Token** → **Create Custom Token** (یا Custom token).
+3. نام بدهید، مثلاً `sarafi-supervisor-publish`.
+4. در بخش **Permissions** یک ردیف اضافه کنید: **Account** | **Cloudflare Pages** | **Edit**. دسترسی دیگری لازم نیست.
+5. در بخش **Account Resources** حساب خودتان را انتخاب کنید (Include → حساب شما).
+6. (اختیاری) در بخش TTL مدت اعتبار بگذارید. مدت کوتاه امنیت بیشتری دارد.
+7. **Continue to summary** → **Create Token**. توکن فقط **یک بار** نشان داده می‌شود؛ همان لحظه کپی کنید.
+
+**ب) شناسهٔ حساب (Account ID)**
+به **Workers & Pages** بروید. در ستون سمت راست، **Account ID** را کپی کنید. این شناسه محرمانه نیست، ولی لازم است.
+
+**ج) ساخت پروژه (یک‌بار)**
+در **Workers & Pages** یک پروژهٔ Pages با نام `sarafi-supervisor` بسازید (با آپلود مستقیم، و یک بار کل پوشهٔ سایت را آپلود کنید). بعدش همگام‌سازی خودکار همین پروژه را به‌روز می‌کند.
+
+**د) نصب Node.js و Wrangler (یک‌بار)**
+1. از nodejs.org نسخهٔ LTS را نصب کنید.
+2. PowerShell را باز کنید و بزنید: `npm install -g wrangler`
+
+**ه) ذخیرهٔ متغیرهای محیطی روی همین کامپیوتر (یک‌بار)**
+در PowerShell (مقدارها را خودتان تایپ کنید؛ اینجا کپی نکنید):
+
+`[Environment]::SetEnvironmentVariable("CLOUDFLARE_API_TOKEN", "توکن-شما", "User")`
+`[Environment]::SetEnvironmentVariable("CLOUDFLARE_ACCOUNT_ID", "شناسه-حساب", "User")`
+
+بعد از این، یک بار از ویندوز خارج و دوباره وارد شوید تا متغیرها اعمال شوند.
+
+**و) تست دستی**
+`node "مسیر\supervisor-site\tools\publish-cloudflare.mjs" --folder "C:\Users\شما\Desktop\sarafi-site" --project sarafi-supervisor --force`
+
+اگر پیام «آپلود انجام شد» دیدید، آدرس `sarafi-supervisor.pages.dev` را باز کنید.
+
+**ز) زمان‌بندی هر ۵ دقیقه (Task Scheduler)**
+در PowerShell (یک‌بار):
+
+`schtasks /Create /SC MINUTE /MO 5 /TN "SarafiSupervisorPublish" /TR "node \"مسیر\supervisor-site\tools\publish-cloudflare.mjs\" --folder \"C:\Users\شما\Desktop\sarafi-site\" --project sarafi-supervisor"`
+
+**منطق آپلود:** فقط وقتی فایل داده از آخرین آپلود تغییر کرده باشد، آپلود می‌کند. وقتی برنامهٔ صرافی بسته است، فایل تغییر نمی‌کند و آپلودی انجام نمی‌شود. اگر آپلود خطا بدهد، دفعهٔ بعد دوباره امتحان می‌کند.
+
+**محدودیت‌ها:**
+- هر آپلود یک نسخهٔ جدید از سایت است؛ Cloudflare ۱۰۰ نسخهٔ آخر را نگه می‌دارد.
+- اگر توکن لو برود، فوراً در همان صفحهٔ API Tokens آن را **Roll** یا حذف کنید و توکن جدید بسازید.
+- ارسال فقط وقتی برنامه داده‌ی تازه می‌نویسد انجام می‌شود، پس هنگام بسته بودن صرافی، ناظران آخرین داده را با هشدار «قدیمی» می‌بینند.
 
 ### گزینه‌های دیگر
 - **InfinityFree / هاست Apache:** فایل `.htaccess` هدرها را تنظیم می‌کند؛ آپلود کل پوشه از File Manager در `htdocs`. (محدودیت‌های هدر ممکن است اعمال نشوند.)
@@ -74,6 +115,7 @@
 ## آزمون‌ها (برای توسعه‌دهنده)
 - `node tools/verify.mjs`: رمزگشایی درست، رد شدن رمز غلط، و یکسان بودن `.js` و `.json`.
 - `node tools/ui-test.mjs`: ورود، جستجو، فیلتر، جزئیات و قفل در jsdom.
+- `node tools/publish-test.mjs`: منطق همگام‌سازی خودکار با Wrangler ساختگی (توکن، آپلود تکراری، شکست).
 - نمونه‌ی ساختگی: `node tools/make-sample.mjs <رمز>` (فقط برای آزمون، نه برای داده‌ی واقعی).
 
 ## قالب داده
