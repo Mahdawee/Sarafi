@@ -1,0 +1,61 @@
+name: Supervisor site (GitHub Pages)
+
+# سایت ناظران را فقط از فایل‌های عمومی supervisor-site منتشر می‌کند.
+# پوشهٔ tools و README منتشر نمی‌شوند.
+# این workflow فقط وقتی اجرا می‌شود که داده‌های رمزشدهٔ بیلانس تغییر کنند،
+# یا به‌صورت دستی (workflow_dispatch).
+
+on:
+  push:
+    branches:
+      - arena/0ffe69f1-sarafi
+    paths:
+      - "supervisor-site/data/**"
+      - "supervisor-site/index.html"
+      - "supervisor-site/app.js"
+      - "supervisor-site/styles.css"
+      - "supervisor-site/favicon.svg"
+      - "supervisor-site/robots.txt"
+      - ".github/workflows/supervisor-pages.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: supervisor-pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: انتشار سایت ناظران
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+
+    steps:
+      - name: دریافت کد
+        uses: actions/checkout@v4
+
+      - name: آماده‌سازی فایل‌های عمومی
+        run: |
+          mkdir -p _site/data
+          cp supervisor-site/index.html supervisor-site/app.js supervisor-site/styles.css supervisor-site/favicon.svg supervisor-site/robots.txt _site/
+          cp supervisor-site/data/balances.enc.js supervisor-site/data/balances.enc.json _site/data/
+          touch _site/.nojekyll
+
+      - name: پیکربندی Pages
+        uses: actions/configure-pages@v5
+
+      - name: آپلود آرتیفکت
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+      - name: انتشار
+        id: deployment
+        uses: actions/deploy-pages@v4
