@@ -1,10 +1,10 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { invoke } from "@tauri-apps/api/core";
-import { FolderOpen, Lock, RefreshCw, ShieldCheck, Unlock } from "lucide-react";
+import { ExternalLink, FolderOpen, Lock, RefreshCw, ShieldCheck, Unlock } from "lucide-react";
 import { Field, Notice, useToast } from "./ui";
 import { MIN_PASSPHRASE_LENGTH } from "../lib/supervisor";
 import {
-  clearSessionPassphrase, getSupervisorConfig, getSupervisorStatus, isSupervisorSupported,
+  clearSessionPassphrase, getGithubLast, getSupervisorConfig, SITE_URL, getSupervisorStatus, isSupervisorSupported,
   INTERVAL_OPTIONS_MIN, manualSync, saveSupervisorConfig, setAutoInterval, setSessionPassphrase,
   startAutoSync, stopAutoSync, subscribeSupervisor,
 } from "../lib/supervisorPublisher";
@@ -77,6 +77,30 @@ export function SupervisorTab() {
   async function syncNow() {
     const r = await manualSync();
     toast.push(r.message, r.ok ? "success" : "error");
+  }
+
+  async function toggleGithub(on: boolean) {
+    setCfg(saveSupervisorConfig({ github: on }));
+    if (!on) {
+      toast.push("ارسال به GitHub خاموش شد");
+      return;
+    }
+    if (cfg.folder && status.hasPassphrase && !status.busy) {
+      // روشن شدن گزینه بلافاصله یک ارسال کامل انجام می‌دهد تا سایت فوراً به‌روز شود.
+      const r = await manualSync();
+      toast.push(r.message, r.ok ? "success" : "error");
+    } else {
+      toast.push("ارسال به GitHub روشن شد. برای ارسال، پوشهٔ سایت را انتخاب و رمز ناظر را ثبت کنید.");
+    }
+    setCfg(getSupervisorConfig());
+  }
+
+  async function openSite() {
+    try {
+      await invoke("open_supervisor_site", { url: SITE_URL });
+    } catch (e: any) {
+      toast.push(String(e?.message || e), "error");
+    }
   }
 
   async function runDiagnose() {
@@ -194,13 +218,22 @@ export function SupervisorTab() {
             type="checkbox"
             checked={cfg.github}
             disabled={status.busy}
-            onChange={(e) => { setCfg(saveSupervisorConfig({ github: e.target.checked })); toast.push(e.target.checked ? "ارسال به GitHub روشن شد" : "ارسال به GitHub خاموش شد"); }}
+            onChange={(e) => void toggleGithub(e.target.checked)}
           />
           ارسال خودکار به GitHub Pages (فقط وقتی داده تغییر کرده باشد)
         </label>
+        <div className="sub" style={{ marginTop: 8 }}>
+          آخرین ارسال به GitHub: {getGithubLast() ? `${new Date(getGithubLast()!.at).toLocaleString("fa-AF")} — ${getGithubLast()!.ok ? "موفق" : "ناموفق"}` : "هنوز انجام نشده"}
+        </div>
+        {getGithubLast() && !getGithubLast()!.ok && (
+          <div style={{ marginTop: 6 }}><Notice kind="danger" title="ارسال به GitHub ناموفق بود">{getGithubLast()!.message}</Notice></div>
+        )}
         <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", marginTop: 8 }}>
           <button className="btn" onClick={runDiagnose} disabled={diagBusy || status.busy}>
             <RefreshCw size={14} /> {diagBusy ? "در حال بررسی…" : "بررسی GitHub CLI"}
+          </button>
+          <button className="btn" onClick={openSite}>
+            <ExternalLink size={14} /> باز کردن سایت ناظران
           </button>
         </div>
         {diag && (

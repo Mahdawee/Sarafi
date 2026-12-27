@@ -6746,5 +6746,21 @@
 "مشکل پیدا شد؛ گزارش را ببینید": {
 "en": "A problem was found; see the report",
 "ps": "ستونزه وموندل شوه؛ راپور وګورئ"
+},
+"آخرین ارسال به GitHub:": {
+"en": "Last upload to GitHub:",
+"ps": "GitHub ته وروستی لېږل:"
+},
+"ارسال به GitHub روشن شد. برای ارسال، پوشهٔ سایت را انتخاب و رمز ناظر را ثبت کنید.": {
+"en": "GitHub upload turned on. To upload, choose the site folder and enter the supervisor password.",
+"ps": "GitHub ته لېږل فعال شو. د لېږلو لپاره د سایټ فولډر وټاکئ او د ناظر پټنوم ولیکئ."
+},
+"ارسال به GitHub ناموفق بود": {
+"en": "Upload to GitHub failed",
+"ps": "GitHub ته لېږل ناکام شو"
+},
+"باز کردن سایت ناظران": {
+"en": "Open supervisor site",
+"ps": "د ناظرانو سایټ خلاص کړئ"
 }
 }

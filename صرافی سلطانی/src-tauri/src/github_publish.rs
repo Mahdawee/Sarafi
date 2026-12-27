@@ -231,3 +231,25 @@ pub fn supervisor_gh_diagnose() -> String {
     lines.push(verdict.into());
     lines.join("\n")
 }
+
+/// باز کردن آدرس سایت ناظران در مرورگر پیش‌فرض. فقط یک آدرس ثابت مجاز است.
+#[tauri::command]
+pub fn open_supervisor_site(url: String) -> Result<(), String> {
+    const ALLOWED: &str = "https://mahdawee.github.io/Sarafi/";
+    if url != ALLOWED {
+        return Err("این آدرس مجاز نیست.".into());
+    }
+    #[cfg(windows)]
+    let result = {
+        use std::os::windows::process::CommandExt;
+        Command::new("rundll32")
+            .args(["url.dll,FileProtocolHandler", ALLOWED])
+            .creation_flags(0x0800_0000)
+            .spawn()
+    };
+    #[cfg(target_os = "macos")]
+    let result = Command::new("open").arg(ALLOWED).spawn();
+    #[cfg(all(not(windows), not(target_os = "macos")))]
+    let result = Command::new("xdg-open").arg(ALLOWED).spawn();
+    result.map(|_| ()).map_err(|e| format!("باز کردن مرورگر ناموفق بود: {e}"))
+}

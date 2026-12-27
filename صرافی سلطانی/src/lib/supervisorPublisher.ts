@@ -34,6 +34,9 @@ export function normalizeIntervalMin(v: unknown): number {
 const CONFIG_KEY = "sarafi.supervisor.config.v1";
 const LAST_KEY = "sarafi.supervisor.last.v1";
 const GH_HASH_KEY = "sarafi.supervisor.githubHash.v1";
+const GH_LAST_KEY = "sarafi.supervisor.githubLast.v1";
+/** آدرس عمومی سایت ناظران (GitHub Pages). */
+export const SITE_URL = "https://mahdawee.github.io/Sarafi/";
 /** مخزن و شاخه‌ای که GitHub Pages از آن منتشر می‌کند. */
 export const GH_REPO = "Mahdawee/Sarafi";
 export const GH_BRANCH = "arena/0ffe69f1-sarafi";
@@ -123,6 +126,16 @@ export function saveSupervisorConfig(patch: Partial<SupervisorConfig>): Supervis
   return next;
 }
 
+/** آخرین نتیجهٔ ارسال به GitHub (جدا از نتیجهٔ نوشتن محلی). */
+export function getGithubLast(): SupervisorLast | null {
+  try {
+    const raw = localStorage.getItem(GH_LAST_KEY);
+    return raw ? (JSON.parse(raw) as SupervisorLast) : null;
+  } catch {
+    return null;
+  }
+}
+
 export function getSupervisorLast(): SupervisorLast | null {
   try {
     const raw = localStorage.getItem(LAST_KEY);
@@ -185,21 +198,30 @@ export async function publishSupervisorOnce(opts: { force?: boolean } = {}): Pro
     await writeFile(siteFilePath(cfg.folder, "balances.enc.js"), enc.encode(files.js));
     await writeFile(siteFilePath(cfg.folder, "balances.enc.json"), enc.encode(files.json));
 
-    let message = `${snapshot.customers.length} حساب نوشته شد`;
-    if (cfg.github) {
+    let message = `${snapshot.customers.length} حساب در پوشهٔ محلی نوشته شد`;
+    if (!cfg.github) {
+      message += "؛ ارسال به GitHub خاموش است، پس سایت تغییر نمی‌کند (گزینه را در همین صفحه روشن کنید)";
+    } else {
       const contentHash = await hashContent(snapshot);
       if (opts.force || contentHash !== localStorage.getItem(GH_HASH_KEY)) {
-        const { invoke } = await import("@tauri-apps/api/core");
-        const out: string = await invoke("supervisor_github_publish", {
-          files: [
-            { name: "balances.enc.json", content: files.json },
-            { name: "balances.enc.js", content: files.js },
-          ],
-          repo: GH_REPO,
-          branch: GH_BRANCH,
-        });
-        localStorage.setItem(GH_HASH_KEY, contentHash);
-        message += `؛ ${out}`;
+        try {
+          const { invoke } = await import("@tauri-apps/api/core");
+          const out: string = await invoke("supervisor_github_publish", {
+            files: [
+              { name: "balances.enc.json", content: files.json },
+              { name: "balances.enc.js", content: files.js },
+            ],
+            repo: GH_REPO,
+            branch: GH_BRANCH,
+          });
+          localStorage.setItem(GH_HASH_KEY, contentHash);
+          localStorage.setItem(GH_LAST_KEY, JSON.stringify({ at: new Date().toISOString(), ok: true, message: out }));
+          message += `؛ ${out}`;
+        } catch (ghErr: any) {
+          const text = String(ghErr?.message ?? ghErr ?? "خطای ناشناخته");
+          localStorage.setItem(GH_LAST_KEY, JSON.stringify({ at: new Date().toISOString(), ok: false, message: text }));
+          throw new Error(`فایل محلی نوشته شد، ولی ارسال به GitHub ناموفق بود: ${text}`);
+        }
       } else {
         message += "؛ تغییری برای GitHub نبود";
       }
