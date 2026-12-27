@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="robots" content="noindex, nofollow" />
+  <meta name="referrer" content="no-referrer" />
+  <title>نمای بیلانس مشتریان — صرافی سلطانی</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="top">
+    <h1>نمای بیلانس مشتریان</h1>
+    <div class="meta">
+      <span id="sampleBadge" class="badge" hidden>داده‌ی نمونه (ساختگی)</span>
+      <span id="updated"></span>
+      <button id="lock" class="btn ghost" hidden>قفل کردن</button>
+    </div>
+  </header>
+
+  <main>
+    <!-- صفحه ۱: باز کردن با رمز -->
+    <section id="view-unlock" class="card narrow">
+      <h2>ورود ناظر</h2>
+      <p class="muted">رمز عبور ارائه‌شده توسط مدیریت را وارد کنید. داده‌ها فقط پس از رمزگشایی در مرورگر شما نمایش داده می‌شوند.</p>
+      <form id="unlockForm" autocomplete="off">
+        <label for="pass">رمز عبور</label>
+        <input id="pass" type="password" required minlength="8" autocomplete="current-password" />
+        <button class="btn" type="submit">باز کردن</button>
+        <p id="unlockError" class="error" role="alert" hidden></p>
+      </form>
+    </section>
+
+    <!-- صفحه ۲: فهرست بیلانس‌ها -->
+    <section id="view-list" class="card" hidden>
+      <div class="toolbar">
+        <input id="search" type="search" placeholder="جستجوی نام یا شماره حساب…" aria-label="جستجو" />
+        <span id="count" class="muted"></span>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>شماره حساب</th>
+              <th>نام مشتری</th>
+              <th>بیلانس به تفکیک ارز</th>
+            </tr>
+          </thead>
+          <tbody id="rows"></tbody>
+        </table>
+      </div>
+      <p class="muted small">مثبت = بنام (مشتری بدهکار است) · منفی = جمع (مشتری طلبکار است)</p>
+    </section>
+
+    <!-- صفحه ۳: جزئیات یک مشتری -->
+    <section id="view-detail" class="card narrow" hidden>
+      <a href="#list" class="back" id="back">← بازگشت به فهرست</a>
+      <h2 id="detName"></h2>
+      <p class="muted">شماره حساب: <span id="detAccount" class="ltr"></span></p>
+      <table>
+        <thead><tr><th>ارز</th><th>بیلانس</th><th>وضعیت</th></tr></thead>
+        <tbody id="detRows"></tbody>
+      </table>
+    </section>
+
+    <p id="globalError" class="error" role="alert" hidden></p>
+  </main>
+
+  <footer class="small muted">فقط خواندنی. هیچ تغییری از این صفحه به برنامه‌ی صرافی ارسال نمی‌شود.</footer>
+  <script src="app.js" type="module"></script>
+</body>
+</html>
