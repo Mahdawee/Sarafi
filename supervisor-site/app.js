@@ -55,6 +55,11 @@
     return e;
   }
 
+  function curLabel(c) {
+    var code = c.code && c.code.length <= 8 ? " (" + c.code + ")" : "";
+    return c.name + code;
+  }
+
   function curOf(code) {
     for (var i = 0; i < state.currencies.length; i++) {
       if (state.currencies[i].code === code) return state.currencies[i];
@@ -99,7 +104,7 @@
     sel.append(el("option", "", "همه‌ی ارزها"));
     sel.firstChild.value = "";
     state.currencies.forEach(function (c) {
-      var o = el("option", "", c.name + " (" + c.code + ")");
+      var o = el("option", "", curLabel(c));
       o.value = c.code;
       sel.append(o);
     });
@@ -119,7 +124,7 @@
       });
       if (Math.abs(pos) < EPS && Math.abs(neg) < EPS) return;
       var row = el("div", "ccy-row");
-      row.append(el("span", "", c.name + " (" + c.code + ")"));
+      row.append(el("span", "", curLabel(c)));
       var v = el("span", "ltr");
       v.append(el("span", "pos", "بنام " + fmt(pos)), document.createTextNode("  "), el("span", "neg", "جمع " + fmt(neg)));
       row.append(v);
@@ -209,7 +214,7 @@
       var cls = dirClass(r.amount);
       var card = el("div", "glass ccy-card " + cls);
       card.append(el("div", "ccy-name", r.cur.name));
-      card.append(el("div", "ccy-code", r.cur.code));
+      if (r.cur.code && r.cur.code.length <= 8) card.append(el("div", "ccy-code", r.cur.code));
       card.append(el("div", "ccy-amount ltr", fmt(r.amount)));
       card.append(el("div", "ccy-dir", dirText(r.amount)));
       var bar = el("div", "bar");
@@ -270,7 +275,25 @@
     if (!doc || doc.format !== "sarafi-supervisor-v1") throw new Error("قالب داده ناشناخته است");
     meta = doc;
     if (doc.sample) $("sampleBadge").hidden = false;
-    $("updated").textContent = "به‌روزرسانی: " + new Date(doc.updated_at).toLocaleString("fa-AF");
+    refreshFreshness();
+    setInterval(refreshFreshness, 30000);
+  }
+
+  // تازگی داده: اگر برنامه‌ی صرافی بسته یا ارسال متوقف شده باشد، ناظر هشدار می‌بیند.
+  function refreshFreshness() {
+    if (!meta || !meta.updated_at) return;
+    var t = new Date(meta.updated_at).getTime();
+    if (isNaN(t)) return;
+    var mins = Math.max(0, Math.round((Date.now() - t) / 60000));
+    var label;
+    if (mins < 1) label = "همین الان";
+    else if (mins < 60) label = mins + " دقیقه پیش";
+    else if (mins < 60 * 24) label = Math.round(mins / 60) + " ساعت پیش";
+    else label = Math.round(mins / 1440) + " روز پیش";
+    var pill = $("updated");
+    pill.textContent = "آخرین به‌روزرسانی: " + label;
+    pill.classList.toggle("stale", mins >= 15);
+    pill.title = new Date(meta.updated_at).toLocaleString("fa-AF");
   }
 
   /* ---------- رویدادها ---------- */

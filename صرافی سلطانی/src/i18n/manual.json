@@ -6462,5 +6462,145 @@
 "واحد پول کمیشن پاس": {
 "en": "Passing commission currency",
 "ps": "د پاس کمیشن اسعار"
+},
+"آخرین ارسال": {
+"en": "Last send",
+"ps": "وروستی لېږد"
+},
+"آپلود به هاست با شماست": {
+"en": "Uploading to the host is up to you",
+"ps": "هوسټ ته پورته کول ستاسو په غاړه دي"
+},
+"ارسال بعدی": {
+"en": "Next send",
+"ps": "راتلونکی لېږد"
+},
+"ارسال بیلانس برای ناظران": {
+"en": "Send balances to supervisors",
+"ps": "د ناظرانو لپاره د بیلانس لېږل"
+},
+"ارسال خودکار روشن است": {
+"en": "Automatic sending is on",
+"ps": "خودکار لېږد فعال دی"
+},
+"ارسال خودکار متوقف شد": {
+"en": "Automatic sending stopped",
+"ps": "خودکار لېږد ودرېد"
+},
+"ارسال ناموفق بود": {
+"en": "Sending failed",
+"ps": "لېږد ناکام شو"
+},
+"ارسال همین حالا": {
+"en": "Send now",
+"ps": "همدا اوس لېږل"
+},
+"انتخاب پوشه": {
+"en": "Choose folder",
+"ps": "فولډر وټاکئ"
+},
+"این قابلیت فقط در نسخهٔ دسکتاپ کار می‌کند. در اندروید یا مرورگر در دسترس نیست.": {
+"en": "This feature works only in the desktop version. It is not available on Android or in a browser.",
+"ps": "دا ځانګړتیا یوازې د ډیسکټاپ نسخې کې کار کوي. په Android یا براوزر کې شتون نلري."
+},
+"برنامه فقط فایل‌ها را در پوشهٔ انتخابی می‌نویسد. برای این که ناظران داده‌ی تازه ببینند، همان پوشه را روی هاست آپلود کنید (راهنما: supervisor-site/README.md). هیچ داده‌ای به اینترنت ارسال نمی‌شود.": {
+"en": "The app only writes the files into the chosen folder. To let supervisors see fresh data, upload that same folder to your host (guide: supervisor-site/README.md). No data is sent to the internet.",
+"ps": "اپلیکیشن یوازې فایلونه په غوره شوي فولډر کې لیکي. د ناظرانو لپاره د تازه معلوماتو د لیدو لپاره، همدا فولډر خپل هوسټ ته پورته کړئ (لارښود: supervisor-site/README.md). هیڅ معلومات انټرنیټ ته نه لیږل کیږي."
+},
+"بعد از ارسال": {
+"en": "After sending",
+"ps": "له لېږد وروسته"
+},
+"توقف": {
+"en": "Stop",
+"ps": "ودرول"
+},
+"تکرار رمز": {
+"en": "Repeat password",
+"ps": "پټنوم بیا ولیکئ"
+},
+"خاموش": {
+"en": "Off",
+"ps": "بند"
+},
+"در حال ارسال…": {
+"en": "Sending…",
+"ps": "لېږل کیږي…"
+},
+"دو رمز یکسان نیستند": {
+"en": "The two passwords do not match",
+"ps": "دواړه پټنومونه سره ورته نه دي"
+},
+"رمز در همین نشست وارد شده است.": {
+"en": "The password was entered in this session.",
+"ps": "پټنوم د همدې ناسته کې ولیکل شو."
+},
+"رمز ناظر": {
+"en": "Supervisor password",
+"ps": "د ناظر پټنوم"
+},
+"روشن کردن ارسال خودکار": {
+"en": "Turn on automatic sending",
+"ps": "خودکار لېږد فعال کړئ"
+},
+"سایت ناظران": {
+"en": "Supervisor site",
+"ps": "د ناظرانو وېب‌سایټ"
+},
+"فقط در نسخهٔ دسکتاپ": {
+"en": "Desktop version only",
+"ps": "یوازې د ډیسکټاپ نسخه"
+},
+"مسیر پوشه": {
+"en": "Folder path",
+"ps": "د فولډر لاره"
+},
+"موفق": {
+"en": "Successful",
+"ps": "بریالی"
+},
+"ناموفق": {
+"en": "Failed",
+"ps": "ناکام"
+},
+"نتیجه": {
+"en": "Result",
+"ps": "پایله"
+},
+"هر ۵ دقیقه، تا وقتی برنامه باز است": {
+"en": "Every 5 minutes, while the app is open",
+"ps": "هر ۵ دقیقې، کله چې اپلیکیشن خلاص وي"
+},
+"همان رمزی که به ناظران می‌دهید. در فایل ذخیره نمی‌شود و با بستن برنامه پاک می‌شود.": {
+"en": "The same password you give to supervisors. It is not saved to a file and is cleared when the app closes.",
+"ps": "همغه پټنوم چې ناظرانو ته ورکوئ. په فایل کې نه ساتل کیږي او اپلیکیشن بندولو سره پاکېږي."
+},
+"هنوز ارسال نشده": {
+"en": "Not sent yet",
+"ps": "تر اوسه نه دی لېږل شوی"
+},
+"هنوز انتخاب نشده": {
+"en": "Not selected yet",
+"ps": "تر اوسه نه دی ټاکل شوی"
+},
+"وضعیت ارسال": {
+"en": "Send status",
+"ps": "د لېږد حالت"
+},
+"پوشه ثبت شد": {
+"en": "Folder saved",
+"ps": "فولډر وساتل شو"
+},
+"پوشهٔ سایت": {
+"en": "Site folder",
+"ps": "د سایت فولډر"
+},
+"پوشهٔ سایت ناظران را انتخاب کنید": {
+"en": "Choose the supervisor site folder",
+"ps": "د ناظرانو د سایت فولډر وټاکئ"
+},
+"پوشه‌ای که فایل‌های سایت ناظران در آن است (کنار index.html)": {
+"en": "The folder that contains the supervisor site files (next to index.html)",
+"ps": "هغه فولډر چې د ناظرانو د سایت فایلونه پکې دي (د index.html څنګ ته)"
 }
 }

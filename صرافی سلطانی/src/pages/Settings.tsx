@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import {
-  AlertTriangle, Check, CheckCheck, CheckCircle2, Contrast, Database, FileJson,
+  AlertTriangle, Check, CheckCheck, CheckCircle2, Contrast, Database, Eye, FileJson,
   HardDriveDownload, Info, KeyRound, Loader2, LogOut, Moon, Palette, RefreshCw,
   RotateCcw, SlidersHorizontal, Sparkles, Sun, Upload, UserCog, UserPlus, Users, Wallet,
 } from "lucide-react";
@@ -27,8 +27,9 @@ import { getLetterhead, resetLetterhead, saveLetterhead } from "../lib/letterhea
 import { clearPageMemory, clearScrollMemory } from "../lib/pageMemory";
 import { LetterheadBlock } from "../components/Letterhead";
 import { LicenseInfoCard } from "../components/LicenseGate";
+import { SupervisorTab } from "../components/SupervisorSettings";
 
-type TabId = "general" | "appearance" | "accounting" | "account" | "backup" | "system";
+type TabId = "general" | "appearance" | "accounting" | "account" | "backup" | "supervisor" | "system";
 
 const THEME_ICON: Record<ThemeId, any> = {
   light: Sun,
@@ -65,6 +66,7 @@ function tabs(): Array<{ id: TabId; label: string; icon: any }> {
     { id: "accounting", label: "حسابداری", icon: Wallet },
     { id: "account", label: "حساب و کاربران", icon: UserCog },
     { id: "backup", label: "داده و پشتیبان", icon: Database },
+    ...(isTauri() ? [{ id: "supervisor" as TabId, label: "سایت ناظران", icon: Eye }] : []),
     { id: "system", label: "سیستم", icon: Info },
   ];
 }
@@ -72,7 +74,7 @@ function tabs(): Array<{ id: TabId; label: string; icon: any }> {
 export default function Settings() {
   const [params, setParams] = useSearchParams();
   const raw = params.get("tab") || "general";
-  const tab: TabId = (["general", "appearance", "accounting", "account", "backup", "system"] as string[]).includes(raw)
+  const tab: TabId = (["general", "appearance", "accounting", "account", "backup", "supervisor", "system"] as string[]).includes(raw)
     ? (raw as TabId)
     : raw === "languages" ? "general" : raw === "expense-account" ? "accounting" : "general";
 
@@ -91,6 +93,7 @@ export default function Settings() {
       {tab === "accounting" && <AccountingTab />}
       {tab === "account" && <AccountTab />}
       {tab === "backup" && <BackupTab />}
+      {tab === "supervisor" && isTauri() && <SupervisorTab />}
       {tab === "system" && <SystemTab />}
     </>
   );

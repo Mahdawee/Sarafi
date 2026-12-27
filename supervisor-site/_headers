@@ -1,0 +1,12 @@
+# Netlify / Cloudflare Pages: هدرهای امنیتی و جلوگیری از کش داده
+/*
+  X-Frame-Options: DENY
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: no-referrer
+  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=()
+  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
+  X-Robots-Tag: noindex, nofollow
+/index.html
+  Cache-Control: no-cache
+/data/*
+  Cache-Control: no-store, max-age=0
