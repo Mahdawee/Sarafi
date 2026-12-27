@@ -160,11 +160,20 @@ export function SupervisorTab() {
       </div>
 
       <div className="card">
-        <div className="card-head"><div><h3>انتشار روی اینترنت</h3></div></div>
-        <Notice kind="info" title="آپلود به میزبان">
+        <div className="card-head"><div><h3>انتشار روی اینترنت</h3><div className="sub">سایت: mahdawee.github.io/Sarafi</div></div></div>
+        <label className="check">
+          <input
+            type="checkbox"
+            checked={cfg.github}
+            disabled={status.busy}
+            onChange={(e) => { setCfg(saveSupervisorConfig({ github: e.target.checked })); toast.push(e.target.checked ? "ارسال به GitHub روشن شد" : "ارسال به GitHub خاموش شد"); }}
+          />
+          ارسال خودکار به GitHub Pages (فقط وقتی داده تغییر کرده باشد)
+        </label>
+        <Notice kind="info" title="پیش‌نیاز">
           <div style={{ display: "flex", gap: 6, alignItems: "flex-start" }}>
             <ShieldCheck size={16} style={{ flexShrink: 0, marginTop: 2 }} />
-            <span>برنامه داده را در پوشهٔ انتخابی می‌نویسد. برای این که ناظران داده‌ی تازه ببینند، کل همان پوشهٔ سایت را دوباره روی میزبان آپلود کنید. راهنمای گام‌به‌گام: supervisor-site/README.md.</span>
+            <span>GitHub CLI (gh) باید روی این کامپیوتر نصب و یک‌بار با «gh auth login» وارد شده باشد. توکن در برنامه ذخیره یا وارد نمی‌شود. اگر این گزینه خاموش باشد، داده فقط در پوشهٔ انتخابی نوشته می‌شود.</span>
           </div>
         </Notice>
       </div>

@@ -6690,5 +6690,29 @@
 "برنامه داده را در پوشهٔ انتخابی می‌نویسد. برای این که ناظران داده‌ی تازه ببینند، کل همان پوشهٔ سایت را دوباره روی میزبان آپلود کنید. راهنمای گام‌به‌گام: supervisor-site/README.md.": {
 "en": "The app writes the data into the chosen folder. For supervisors to see fresh data, upload the whole site folder to the host again. Step-by-step guide: supervisor-site/README.md.",
 "ps": "اپلیکیشن معلومات په غوره شوي فولډر کې لیکي. د ناظرانو لپاره د تازه معلوماتو د لیدو لپاره، د سایت ټول فولډر بیا میزبان ته پورته کړئ. ګام په ګام لارښود: supervisor-site/README.md."
+},
+"سایت: mahdawee.github.io/Sarafi": {
+"en": "Site: mahdawee.github.io/Sarafi",
+"ps": "سایت: mahdawee.github.io/Sarafi"
+},
+"پیش‌نیاز": {
+"en": "Requirement",
+"ps": "اړین شرط"
+},
+"ارسال به GitHub روشن شد": {
+"en": "GitHub upload turned on",
+"ps": "GitHub ته لېږل فعال شول"
+},
+"ارسال به GitHub خاموش شد": {
+"en": "GitHub upload turned off",
+"ps": "GitHub ته لېږل بند شول"
+},
+"ارسال خودکار به GitHub Pages (فقط وقتی داده تغییر کرده باشد)": {
+"en": "Automatically upload to GitHub Pages (only when data changed)",
+"ps": "GitHub Pages ته اتومات لېږل (یوازې کله چې ډاټا بدل شي)"
+},
+"GitHub CLI (gh) باید روی این کامپیوتر نصب و یک‌بار با «gh auth login» وارد شده باشد. توکن در برنامه ذخیره یا وارد نمی‌شود. اگر این گزینه خاموش باشد، داده فقط در پوشهٔ انتخابی نوشته می‌شود.": {
+"en": "GitHub CLI (gh) must be installed on this computer and signed in once with \"gh auth login\". The token is never stored or entered in the app. If this option is off, data is only written to the chosen folder.",
+"ps": "GitHub CLI (gh) باید په دې کمپیوټر کې نصب وي او یو ځل د «gh auth login» سره ننوتل شوي وي. ټوکن په اپلیکیشن کې نه ساتل کېږي او نه دننه کېږي. که دا اختیار بند وي، ډاټا یوازې په ټاکل شوي فولډر کې ولیکل کېږي."
 }
 }

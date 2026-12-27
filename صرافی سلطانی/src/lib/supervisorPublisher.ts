@@ -8,7 +8,9 @@
  * - نوشتن فقط در data/balances.enc.js و data/balances.enc.json داخل پوشهٔ انتخابی،
  *   و فقط اگر index.html در همان پوشه باشد.
  * - اجرای هم‌زمان ممنوع است. خطا گزارش می‌شود و فایل قبلی دست‌نخورده می‌ماند.
- * - آپلود به هاست دستی است؛ برنامه به هیچ سرور بیرونی وصل نمی‌شود.
+ * - ارسال به GitHub (اختیاری): با gh روی همین کامپیوتر، فقط اگر داده‌ها تغییر کرده باشند
+ *   (بدون احتساب زمان ساخت و نمک رمزنگاری). توکن در برنامه نیست؛ gh خودش احراز هویت می‌کند.
+ * - اگر ارسال به GitHub فعال نباشد، آپلود به هاست دستی است.
  */
 import { isTauri } from "../db/database";
 import {
@@ -21,11 +23,17 @@ import {
 export const PUBLISH_INTERVAL_MS = 5 * 60 * 1000;
 const CONFIG_KEY = "sarafi.supervisor.config.v1";
 const LAST_KEY = "sarafi.supervisor.last.v1";
+const GH_HASH_KEY = "sarafi.supervisor.githubHash.v1";
+/** مخزن و شاخه‌ای که GitHub Pages از آن منتشر می‌کند. */
+export const GH_REPO = "Mahdawee/Sarafi";
+export const GH_BRANCH = "arena/0ffe69f1-sarafi";
 
 export interface SupervisorConfig {
   folder: string;
   /** آیا ارسال خودکار روشن است (با بستن برنامه خاموش می‌شود تا رمز دوباره وارد شود) */
   autoEnabled: boolean;
+  /** ارسال به GitHub Pages با gh (فقط وقتی داده تغییر کرده باشد) */
+  github: boolean;
 }
 
 export interface SupervisorLast {
@@ -79,11 +87,11 @@ export function isSupervisorSupported(): boolean {
 export function getSupervisorConfig(): SupervisorConfig {
   try {
     const raw = localStorage.getItem(CONFIG_KEY);
-    if (!raw) return { folder: "", autoEnabled: false };
+    if (!raw) return { folder: "", autoEnabled: false, github: false };
     const v = JSON.parse(raw);
-    return { folder: String(v.folder ?? ""), autoEnabled: !!v.autoEnabled };
+    return { folder: String(v.folder ?? ""), autoEnabled: !!v.autoEnabled, github: !!v.github };
   } catch {
-    return { folder: "", autoEnabled: false };
+    return { folder: "", autoEnabled: false, github: false };
   }
 }
 
@@ -129,7 +137,7 @@ function fail(message: string): SupervisorLast {
 }
 
 /** یک دور کامل: ساخت، رمزنگاری و نوشتن. هرگز پرتاب نمی‌کند؛ نتیجه را برمی‌گرداند. */
-export async function publishSupervisorOnce(): Promise<SupervisorLast> {
+export async function publishSupervisorOnce(opts: { force?: boolean } = {}): Promise<SupervisorLast> {
   if (!isSupervisorSupported()) return fail("این قابلیت فقط در نسخهٔ دسکتاپ کار می‌کند.");
   const cfg = getSupervisorConfig();
   if (!cfg.folder) return fail("ابتدا پوشهٔ سایت را انتخاب کنید.");
@@ -156,12 +164,27 @@ export async function publishSupervisorOnce(): Promise<SupervisorLast> {
     await writeFile(siteFilePath(cfg.folder, "balances.enc.js"), enc.encode(files.js));
     await writeFile(siteFilePath(cfg.folder, "balances.enc.json"), enc.encode(files.json));
 
-    result = {
-      at: new Date().toISOString(),
-      ok: true,
-      message: `${snapshot.customers.length} حساب نوشته شد`,
-      customers: snapshot.customers.length,
-    };
+    let message = `${snapshot.customers.length} حساب نوشته شد`;
+    if (cfg.github) {
+      const contentHash = await hashContent(snapshot);
+      if (opts.force || contentHash !== localStorage.getItem(GH_HASH_KEY)) {
+        const { invoke } = await import("@tauri-apps/api/core");
+        const out: string = await invoke("supervisor_github_publish", {
+          files: [
+            { name: "balances.enc.json", content: files.json },
+            { name: "balances.enc.js", content: files.js },
+          ],
+          repo: GH_REPO,
+          branch: GH_BRANCH,
+        });
+        localStorage.setItem(GH_HASH_KEY, contentHash);
+        message += `؛ ${out}`;
+      } else {
+        message += "؛ تغییری برای GitHub نبود";
+      }
+    }
+
+    result = { at: new Date().toISOString(), ok: true, message, customers: snapshot.customers.length };
   } catch (err: any) {
     result = fail(String(err?.message ?? err ?? "خطای ناشناخته"));
   } finally {
@@ -170,6 +193,13 @@ export async function publishSupervisorOnce(): Promise<SupervisorLast> {
   localStorage.setItem(LAST_KEY, JSON.stringify(result));
   emit();
   return result;
+}
+
+/** هش داده‌های واقعی (بدون زمان ساخت). برای تشخیص تغییر، نه برای امنیت. */
+async function hashContent(snapshot: { currencies: unknown; customers: unknown }): Promise<string> {
+  const bytes = new TextEncoder().encode(JSON.stringify({ c: snapshot.currencies, u: snapshot.customers }));
+  const digest = await globalThis.crypto.subtle.digest("SHA-256", bytes);
+  return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, "0")).join("");
 }
 
 function scheduleNext() {
@@ -233,7 +263,7 @@ export function stopAutoSync(): void {
  * تا ارسال پشت سرهم نیاید.
  */
 export async function manualSync(): Promise<SupervisorLast> {
-  const r = await publishSupervisorOnce();
+  const r = await publishSupervisorOnce({ force: true });
   if (timer) {
     startTimer();
     emit();

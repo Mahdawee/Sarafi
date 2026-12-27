@@ -11,6 +11,7 @@ use tauri::State;
 use tauri_plugin_fs::{FsExt, OpenOptions};
 
 mod db_gate;
+mod github_publish;
 
 struct BackupSession {
     path: PathBuf,
@@ -111,7 +112,7 @@ pub fn run() {
     builder
         .manage(BackupSessions::default())
         .manage(db_gate::DbState::default())
-        .invoke_handler(tauri::generate_handler![backup_begin, backup_chunk, backup_finish, backup_abort, save_file_bytes, db_gate::db_init, db_gate::db_select, db_gate::db_execute, db_gate::db_close, db_gate::activation_save, db_gate::activation_clear, db_gate::activation_status])
+        .invoke_handler(tauri::generate_handler![backup_begin, backup_chunk, backup_finish, backup_abort, save_file_bytes, db_gate::db_init, db_gate::db_select, db_gate::db_execute, db_gate::db_close, db_gate::activation_save, db_gate::activation_clear, db_gate::activation_status, github_publish::supervisor_github_publish])
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_fs::init())
         .setup(|_app| {
