@@ -27,6 +27,9 @@ export interface FullBackupConfig {
   folder: string;
   /** بعد از هر بکاپ محلی، یک نسخه در Google Drive مشتری هم ذخیره شود. */
   driveUpload: boolean;
+  /** آخرین آپلود موفق به Drive و آخرین خطای Drive (برای نمایش وضعیت). */
+  driveLastAt: string | null;
+  driveLastError: string | null;
   autoEnabled: boolean;
   lastAt: string | null;
   lastOk: boolean | null;
@@ -43,7 +46,10 @@ export interface FullBackupResult {
 }
 
 function defaultConfig(): FullBackupConfig {
-  return { folder: "", driveUpload: false, autoEnabled: false, lastAt: null, lastOk: null, lastMessage: "" };
+  return {
+    folder: "", driveUpload: false, driveLastAt: null, driveLastError: null,
+    autoEnabled: false, lastAt: null, lastOk: null, lastMessage: "",
+  };
 }
 
 export function getFullBackupConfig(): FullBackupConfig {
@@ -149,6 +155,7 @@ export async function runFullBackup(
     let driveFileId: string | null = null;
     let driveError: string | null = null;
     let driveMsg = "";
+    let driveStatusPatch: Partial<FullBackupConfig> = {};
     if (cfg.driveUpload && (await isDriveConnected())) {
       try {
         onProgress?.("آپلود به Google Drive…", 90);
@@ -180,12 +187,14 @@ export async function runFullBackup(
           const old = remote.slice(BACKUP_RETENTION);
           for (const f of old) await deleteDriveFile(f.id);
           driveMsg = ` — در Drive ذخیره شد${old.length ? `، ${old.length} نسخهٔ قدیمی حذف شد` : ""}`;
+          driveStatusPatch = { driveLastAt: new Date().toISOString(), driveLastError: null };
         } finally {
           await handle.close().catch(() => undefined);
         }
       } catch (e: any) {
         driveError = String(e?.message ?? e);
         driveMsg = ` — آپلود به Drive ناموفق: ${driveError}`;
+        driveStatusPatch = { driveLastError: driveError };
       }
     }
 
@@ -193,7 +202,7 @@ export async function runFullBackup(
     const pruned = await pruneBackups(cfg.folder);
     const msg = `بکاپ رمزشده ذخیره شد (${chunks} تکه)${driveMsg}` +
       (pruned.error ? ` — پاک‌سازی نسخه‌های قدیمی انجام نشد: ${pruned.error}` : pruned.removed ? ` — ${pruned.removed} نسخهٔ قدیمی حذف شد` : "");
-    saveFullBackupConfig({ lastAt: new Date().toISOString(), lastOk: true, lastMessage: msg });
+    saveFullBackupConfig({ lastAt: new Date().toISOString(), lastOk: true, lastMessage: msg, ...driveStatusPatch });
     onProgress?.("بکاپ کامل شد", 100);
     return { path, chunks, pruned: pruned.removed, pruneError: pruned.error, driveFileId, driveError };
   } catch (e: any) {

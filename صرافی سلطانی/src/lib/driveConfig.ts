@@ -47,3 +47,35 @@ export function clearGoogleClientId(): void {
 export function isDriveConfigured(): boolean {
   return getGoogleClientId().length > 0;
 }
+
+/* ---------- وضعیت حساب و اتصال (فقط اطلاعات نمایشی؛ هیچ توکنی اینجا نیست) ---------- */
+
+const ACCOUNT_KEY = "sarafi.drive.account.v1";
+const NEEDS_RECONNECT_KEY = "sarafi.drive.needsReconnect.v1";
+
+export function getSavedDriveAccount(): { email: string; name: string } | null {
+  try {
+    const raw = localStorage.getItem(ACCOUNT_KEY);
+    return raw ? JSON.parse(raw) : null;
+  } catch {
+    return null;
+  }
+}
+
+export function saveDriveAccount(account: { email: string; name: string } | null): void {
+  try {
+    if (account) localStorage.setItem(ACCOUNT_KEY, JSON.stringify(account));
+    else localStorage.removeItem(ACCOUNT_KEY);
+  } catch { /* noop */ }
+}
+
+export function getNeedsReconnect(): boolean {
+  try { return localStorage.getItem(NEEDS_RECONNECT_KEY) === "1"; } catch { return false; }
+}
+
+export function setNeedsReconnect(value: boolean): void {
+  try {
+    if (value) localStorage.setItem(NEEDS_RECONNECT_KEY, "1");
+    else localStorage.removeItem(NEEDS_RECONNECT_KEY);
+  } catch { /* noop */ }
+}

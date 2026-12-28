@@ -12,7 +12,12 @@ use std::time::{Duration, Instant};
 
 const SERVICE: &str = "af.soltani.sarafi";
 const USER: &str = "google-drive-refresh";
-const AUTH_PREFIX: &str = "https://accounts.google.com/";
+/// آدرس‌هایی که برنامه می‌تواند در مرورگر باز کند (ورود Google، کنسول ساخت پروژه، پوشهٔ Drive).
+const ALLOWED_PREFIXES: [&str; 3] = [
+    "https://accounts.google.com/",
+    "https://console.cloud.google.com/",
+    "https://drive.google.com/",
+];
 
 #[cfg(windows)]
 fn no_window(cmd: &mut Command) -> &mut Command {
@@ -20,11 +25,11 @@ fn no_window(cmd: &mut Command) -> &mut Command {
     cmd.creation_flags(0x0800_0000)
 }
 
-/// باز کردن صفحهٔ ورود Google در مرورگر پیش‌فرض (فقط آدرس‌های accounts.google.com).
+/// باز کردن یک صفحهٔ مجاز Google در مرورگر پیش‌فرض (فقط آدرس‌های فهرست ALLOWED_PREFIXES).
 #[tauri::command]
 pub fn drive_open_url(url: String) -> Result<(), String> {
-    if !url.starts_with(AUTH_PREFIX) {
-        return Err("آدرس ورود نامعتبر است.".to_string());
+    if !ALLOWED_PREFIXES.iter().any(|p| url.starts_with(p)) || url.len() > 2000 || url.contains(|c: char| c.is_whitespace()) {
+        return Err("این آدرس مجاز نیست.".to_string());
     }
     #[cfg(windows)]
     let result = no_window(Command::new("rundll32").args(["url.dll,FileProtocolHandler", &url])).spawn();

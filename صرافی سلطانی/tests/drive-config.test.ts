@@ -26,3 +26,21 @@ describe("Google Client ID setup inside the app", () => {
     expect(isDriveConfigured()).toBe(false);
   });
 });
+
+import { saveDriveAccount, getSavedDriveAccount, getNeedsReconnect, setNeedsReconnect } from "../src/lib/driveConfig";
+describe("account and reconnect state (display only)", () => {
+  it("stores only the email and name, and clears on sign-out", () => {
+    saveDriveAccount({ email: "customer@example.com", name: "مشتری" });
+    expect(getSavedDriveAccount()).toEqual({ email: "customer@example.com", name: "مشتری" });
+    expect(localStorage.getItem("sarafi.drive.account.v1")).not.toMatch(/token/i);
+    saveDriveAccount(null);
+    expect(getSavedDriveAccount()).toBeNull();
+  });
+
+  it("tracks the reconnect-needed flag", () => {
+    setNeedsReconnect(true);
+    expect(getNeedsReconnect()).toBe(true);
+    setNeedsReconnect(false);
+    expect(getNeedsReconnect()).toBe(false);
+  });
+});

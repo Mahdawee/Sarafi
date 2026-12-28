@@ -8,7 +8,7 @@
  * - فایل‌های .sbk کاملاً ASCII هستند، پس دانلود هم با همان نوشتن متنی بومی انجام می‌شود.
  */
 import { isTauri } from "../db/database";
-import { getGoogleClientId, DRIVE_FOLDER_NAME } from "./driveConfig";
+import { getGoogleClientId, DRIVE_FOLDER_NAME, setNeedsReconnect, saveDriveAccount } from "./driveConfig";
 
 export const DRIVE_REDIRECT_PORT = 53682;
 export const DRIVE_REDIRECT_URI = `http://127.0.0.1:${DRIVE_REDIRECT_PORT}/callback`;
@@ -65,6 +65,15 @@ interface TokenResponse {
   refresh_token?: string;
 }
 
+export interface DriveError extends Error {
+  needsReconnect?: boolean;
+}
+
+export interface DriveAccount {
+  email: string;
+  name: string;
+}
+
 let accessCache: { token: string; expiresAt: number } | null = null;
 
 async function postToken(body: Record<string, string>): Promise<TokenResponse> {
@@ -75,7 +84,10 @@ async function postToken(body: Record<string, string>): Promise<TokenResponse> {
   });
   const json = await res.json().catch(() => ({}));
   if (!res.ok) {
-    throw new Error(`Google پاسخ خطا داد (${res.status}): ${json.error_description ?? json.error ?? "نامشخص"}`);
+    const err = new Error(`Google پاسخ خطا داد (${res.status}): ${json.error_description ?? json.error ?? "نامشخص"}`) as DriveError;
+    // invalid_grant یعنی توکن تازه‌سازی باطل یا منقضی شده و کاربر باید دوباره وصل شود.
+    err.needsReconnect = json.error === "invalid_grant";
+    throw err;
   }
   return json as TokenResponse;
 }
@@ -111,6 +123,12 @@ export async function connectDrive(): Promise<void> {
   if (!tokens.refresh_token) throw new Error("Google توکن تازه‌سازی نداد. دوباره وصل شوید.");
   await invokeCmd("drive_token_save", { token: tokens.refresh_token });
   accessCache = { token: tokens.access_token, expiresAt: Date.now() + tokens.expires_in * 1000 };
+  setNeedsReconnect(false);
+  try {
+    saveDriveAccount(await fetchDriveAccount());
+  } catch {
+    saveDriveAccount(null);
+  }
 }
 
 export async function isDriveConnected(): Promise<boolean> {
@@ -122,9 +140,28 @@ export async function isDriveConnected(): Promise<boolean> {
   }
 }
 
+/** ایمیل و نام حساب Google متصل (با مجوز drive.file؛ بدون مجوز اضافی). */
+export async function fetchDriveAccount(): Promise<DriveAccount> {
+  const json = await driveJson("https://www.googleapis.com/drive/v3/about?fields=user(emailAddress,displayName)");
+  return {
+    email: String(json.user?.emailAddress ?? ""),
+    name: String(json.user?.displayName ?? ""),
+  };
+}
+
+/** قطع اتصال: اول توکن در Google لغو می‌شود (بهترین تلاش)، بعد از این کامپیوتر پاک می‌شود. */
 export async function disconnectDrive(): Promise<void> {
+  const refresh = await invokeCmd<string | null>("drive_token_load").catch(() => null);
+  if (refresh) {
+    await fetch(`https://oauth2.googleapis.com/revoke?token=${encodeURIComponent(refresh)}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    }).catch(() => undefined);
+  }
   accessCache = null;
   await invokeCmd("drive_token_clear");
+  saveDriveAccount(null);
+  setNeedsReconnect(false);
 }
 
 /** توکن دسترسی معتبر؛ در صورت نیاز با توکن تازه‌سازی تمدید می‌شود. */
@@ -132,11 +169,18 @@ export async function getAccessToken(): Promise<string> {
   if (accessCache && accessCache.expiresAt - Date.now() > 60_000) return accessCache.token;
   const refresh = await invokeCmd<string | null>("drive_token_load");
   if (!refresh) throw new Error("Google Drive وصل نیست. ابتدا اتصال را انجام دهید.");
-  const tokens = await postToken({
-    client_id: getGoogleClientId(),
-    refresh_token: refresh,
-    grant_type: "refresh_token",
-  });
+  let tokens: TokenResponse;
+  try {
+    tokens = await postToken({
+      client_id: getGoogleClientId(),
+      refresh_token: refresh,
+      grant_type: "refresh_token",
+    });
+  } catch (e) {
+    if ((e as DriveError).needsReconnect) setNeedsReconnect(true);
+    throw e;
+  }
+  setNeedsReconnect(false);
   accessCache = { token: tokens.access_token, expiresAt: Date.now() + tokens.expires_in * 1000 };
   return tokens.access_token;
 }

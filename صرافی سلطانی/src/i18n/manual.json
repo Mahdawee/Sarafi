@@ -6954,5 +6954,125 @@
 "وصل است": {
 "en": "Connected",
 "ps": "وصل دی"
+},
+"ورود به حساب Google": {
+"en": "Sign in to Google",
+"ps": "Google ته ننوتل"
+},
+"ورود دوباره به Google": {
+"en": "Sign in to Google again",
+"ps": "بیا Google ته ننوتل"
+},
+"آخرین آپلود موفق:": {
+"en": "Last successful upload:",
+"ps": "وروستی بریالۍ اپلوډ:"
+},
+"آخرین خطای Drive:": {
+"en": "Last Drive error:",
+"ps": "وروستۍ Drive تېروتنه:"
+},
+"اتصال Google Drive قطع شد و توکن در Google لغو شد. فایل‌های داخل Drive حذف نشدند.": {
+"en": "Google Drive disconnected and the token was revoked at Google. Files in Drive were not deleted.",
+"ps": "Google Drive ډیسکنیکت شو او نښه په Google کې لغوه شوه. په Drive کې دوسیې نه دي ړنگ شوې."
+},
+"اتصال سالم است و حساب تأیید شد.": {
+"en": "Connection is healthy and the account is verified.",
+"ps": "اړیکه روغه ده او حساب تایید شو."
+},
+"اجازهٔ Google منقضی یا لغو شده است. دوباره وارد شوید تا بکاپ‌ها ادامه پیدا کنند. داده‌های محلی تغییری نکرده‌اند.": {
+"en": "Google access has expired or been revoked. Sign in again so backups can continue. Local data has not changed.",
+"ps": "د Google اجازه پای ته رسیدلې یا لغوه شوې ده. بیا ننوځئ څو بیک اپونه دوام وکړي. محلي معلومات نه دي بدل شوي."
+},
+"باز کردن پوشهٔ بکاپ در Drive": {
+"en": "Open the backup folder in Drive",
+"ps": "د Drive کې د بیک اپ فولډر خلاص کړئ"
+},
+"بازیابی از نسخه‌های Drive": {
+"en": "Restore from Drive copies",
+"ps": "له Drive نسخو بیرته راوستل"
+},
+"بررسی اتصال": {
+"en": "Check connection",
+"ps": "اړیکه وګورئ"
+},
+"بعد از هر بکاپ، نسخه‌ای هم در Drive ذخیره شود": {
+"en": "Also save a copy in Drive after each backup",
+"ps": "هر بیک اپ وروسته په Drive کې هم یوه نسخه وساتل شي"
+},
+"بکاپ رمزشده در پوشهٔ Sarafi-Backups داخل Drive خود شما": {
+"en": "Encrypted backups in the Sarafi-Backups folder in your own Drive",
+"ps": "ينکريپټ شوي بیک اپونه ستاسو په خپل Drive کې د Sarafi-Backups فولډر کې"
+},
+"تغییر شناسهٔ کلاینت": {
+"en": "Change client ID",
+"ps": "د کلاینت ID بدل کړئ"
+},
+"حساب متصل:": {
+"en": "Connected account:",
+"ps": "وصل شوی حساب:"
+},
+"راهنمای کامل: deploy/drive/SETUP-GOOGLE.md": {
+"en": "Full guide: deploy/drive/SETUP-GOOGLE.md",
+"ps": "بشپړ لارښود: deploy/drive/SETUP-GOOGLE.md"
+},
+"شناسه حذف شد. شناسهٔ جدید را وارد کنید.": {
+"en": "ID removed. Enter the new ID.",
+"ps": "ID لرې شو. نوی ID ولیکئ."
+},
+"شناسهٔ کلاینت (پایان‌یافته به apps.googleusercontent.com)": {
+"en": "Client ID (ending in apps.googleusercontent.com)",
+"ps": "کلاینت ID (apps.googleusercontent.com سره پای ته رسیږي)"
+},
+"قطع اتصال": {
+"en": "Disconnect",
+"ps": "ډیسکنیکت"
+},
+"متصل": {
+"en": "Connected",
+"ps": "وصل"
+},
+"مرحلهٔ ۳: دکمهٔ «بکاپ الان» را بزنید. اگر همه‌چیز درست باشد، فایل در Drive ظاهر می‌شود.": {
+"en": "Step 3: press “Back up now”. If everything is set up, the file appears in Drive.",
+"ps": "ګام ۳: «اوس بیک اپ» وټکاوئ. که ټول سم وي، دوسیه په Drive کې ښکاره کیږي."
+},
+"نیاز به تنظیم": {
+"en": "Setup needed",
+"ps": "تنظیمات ته اړتیا ده"
+},
+"نیاز به ورود دوباره": {
+"en": "Sign in again needed",
+"ps": "بیا ننوتل ته اړتیا ده"
+},
+"ورود به Google Drive انجام شد. از این به بعد بکاپ‌ها در Drive هم ذخیره می‌شوند.": {
+"en": "Signed in to Google Drive. Backups will also be saved to Drive from now on.",
+"ps": "Google Drive ته ننوتل شوي. له دې وروسته بیک اپونه په Drive کې هم ساتل کیږي."
+},
+"وصل نشده": {
+"en": "Not connected",
+"ps": "نه دی وصل شوی"
+},
+"یک بار در Google Cloud پروژه بسازید و شناسهٔ کلاینت نوع «Desktop app» بگیرید. کلید مخفی را هرگز وارد نکنید.": {
+"en": "Create a project in Google Cloud once and get a “Desktop app” client ID. Never enter the client secret.",
+"ps": "یو ځل په Google Cloud کې پروژه جوړه کړئ او د «Desktop app» کلاینت ID ترلاسه کړئ. هیڅکله Client secret مه ولیکئ."
+},
+"۱) ساخت پروژه در Google Cloud": {
+"en": "1) Create a project in Google Cloud",
+"ps": "۱) په Google Cloud کې پروژه جوړه کړئ"
+},
+"۱. شناسهٔ کلاینت Google ثبت شده": {
+"en": "1. Google client ID saved",
+"ps": "۱. د Google کلاینت ID ثبت شو"
+},
+"۲) ساخت شناسهٔ کلاینت": {
+"en": "2) Create a client ID",
+"ps": "۲) کلاینت ID جوړ کړئ"
+},
+"۲. ورود به حساب Google انجام شده": {
+"en": "2. Signed in to Google",
+"ps": "۲. Google ته ننوتل شوي"
+},
+"۳. اولین بکاپ در Drive ذخیره شده": {
+"en": "3. First backup saved in Drive",
+"ps": "۳. لومړی بیک اپ په Drive کې ساتل شو"
 }
 }
