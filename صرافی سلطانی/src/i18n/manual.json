@@ -6906,5 +6906,53 @@
 "هنوز بکاپی در Drive نیست.": {
 "en": "No backups in Drive yet.",
 "ps": "تر اوسه په Drive کې بیک اپ نشته."
+},
+"«بکاپ الان» را بزنید؛ اگر همه‌چیز درست باشد، فایل در Drive ظاهر می‌شود.": {
+"en": "Press “Back up now”; if everything is set up, the file appears in Drive.",
+"ps": "«اوس بیک اپ» وټکاوئ؛ که ټول سم وي، دوسیه په Drive کې ښکاره کیږي."
+},
+"حذف شناسه (برای تغییر)": {
+"en": "Remove ID (to change)",
+"ps": "ID لرې کړئ (د بدلولو لپاره)"
+},
+"ذخیرهٔ شناسه": {
+"en": "Save ID",
+"ps": "ID وساتئ"
+},
+"راهنمای ساخت این شناسه در فایل deploy/drive/SETUP-GOOGLE.md داخل پوشهٔ برنامه است. فقط شناسهٔ کلاینت را وارد کنید؛ کلید مخفی (Client secret) را هرگز وارد نکنید.": {
+"en": "The setup guide is in deploy/drive/SETUP-GOOGLE.md in the app folder. Enter only the client ID; never enter the client secret.",
+"ps": "د ترتیب لارښود په برنامې په فولډر کې deploy/drive/SETUP-GOOGLE.md دی. یوازې کلاینت ID ولیکئ؛ هیڅکله Client secret مه ولیکئ."
+},
+"شناسهٔ کلاینت Google (پایان‌یافته به apps.googleusercontent.com)": {
+"en": "Google client ID (ending in apps.googleusercontent.com)",
+"ps": "د Google کلاینت ID (apps.googleusercontent.com سره پای ته رسیږي)"
+},
+"شناسهٔ کلاینت حذف شد.": {
+"en": "Client ID removed.",
+"ps": "کلاینت ID لرې شو."
+},
+"مرحلهٔ ۱ — شناسهٔ کلاینت:": {
+"en": "Step 1 — client ID:",
+"ps": "ګام ۱ — کلاینت ID:"
+},
+"مرحلهٔ ۲ — ورود به حساب Google مشتری:": {
+"en": "Step 2 — sign in to the customer's Google account:",
+"ps": "ګام ۲ — د پیرېدونکي Google حساب ته ننوتل:"
+},
+"مرحلهٔ ۳ — تست:": {
+"en": "Step 3 — test:",
+"ps": "ګام ۳ — ازموینه:"
+},
+"هنوز ثبت نشده": {
+"en": "Not saved yet",
+"ps": "تر اوسه نه دی ثبت شوی"
+},
+"هنوز وصل نشده": {
+"en": "Not connected yet",
+"ps": "تر اوسه نه دی وصل شوی"
+},
+"وصل است": {
+"en": "Connected",
+"ps": "وصل دی"
 }
 }

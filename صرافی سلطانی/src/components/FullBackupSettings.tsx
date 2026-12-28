@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { FolderOpen, ShieldCheck, Loader2, RotateCcw, Cloud, CloudOff, Download } from "lucide-react";
-import { isDriveConfigured } from "../lib/driveConfig";
+import { isDriveConfigured, getGoogleClientId, saveGoogleClientId, clearGoogleClientId } from "../lib/driveConfig";
 import { connectDrive, disconnectDrive, isDriveConnected, ensureBackupFolder, listDriveBackups, type DriveBackupFile } from "../lib/driveSync";
 import { BACKUP_MIN_PASSPHRASE } from "../lib/backupCrypto";
 import {
@@ -35,6 +35,8 @@ export function FullBackupSettings() {
   const [restorePass, setRestorePass] = useState("");
   const [driveOn, setDriveOn] = useState(false);
   const [driveFiles, setDriveFiles] = useState<DriveBackupFile[] | null>(null);
+  const [clientInput, setClientInput] = useState("");
+  const [clientSaved, setClientSaved] = useState(isDriveConfigured());
 
   useEffect(() => {
     setCfg(getFullBackupConfig());
@@ -119,6 +121,19 @@ export function FullBackupSettings() {
     } finally {
       setBusy(null);
     }
+  }
+
+  function saveClientId() {
+    const r = saveGoogleClientId(clientInput);
+    setNotice({ ok: r.ok, text: r.message });
+    if (r.ok) { setClientSaved(true); setClientInput(""); }
+  }
+
+  function removeClientId() {
+    clearGoogleClientId();
+    setClientSaved(false);
+    setDriveOn(false);
+    setNotice({ ok: true, text: "شناسهٔ کلاینت حذف شد." });
   }
 
   async function doConnectDrive() {
@@ -227,7 +242,7 @@ export function FullBackupSettings() {
 
         <hr style={{ margin: "16px 0", opacity: 0.3 }} />
 
-        {isDriveConfigured() && (
+        {(
           <>
             <hr style={{ margin: "16px 0", opacity: 0.3 }} />
             <h4 style={{ margin: "0 0 8px" }}>Google Drive</h4>
@@ -235,8 +250,25 @@ export function FullBackupSettings() {
               بکاپ رمزشده در پوشهٔ Sarafi-Backups داخل Drive خودتان ذخیره می‌شود. برنامه فقط به فایل‌های خودش دسترسی دارد.
             </p>
             <div className="grid" style={{ gap: 8 }}>
+              <div className="muted-note">
+                <strong>مرحلهٔ ۱ — شناسهٔ کلاینت:</strong> {clientSaved ? `ثبت شده (${getGoogleClientId().slice(0, 12)}…)` : "هنوز ثبت نشده"}
+              </div>
+              {!clientSaved ? (
+                <>
+                  <label>شناسهٔ کلاینت Google (پایان‌یافته به apps.googleusercontent.com)
+                    <input type="text" dir="ltr" value={clientInput} onChange={(e) => setClientInput(e.target.value)} placeholder="123456789-abc.apps.googleusercontent.com" />
+                  </label>
+                  <button className="btn" disabled={!!busy || !clientInput.trim()} onClick={saveClientId}>ذخیرهٔ شناسه</button>
+                  <p className="muted-note" style={{ margin: 0 }}>
+                    راهنمای ساخت این شناسه در فایل deploy/drive/SETUP-GOOGLE.md داخل پوشهٔ برنامه است. فقط شناسهٔ کلاینت را وارد کنید؛ کلید مخفی (Client secret) را هرگز وارد نکنید.
+                  </p>
+                </>
+              ) : (
+                <button className="btn" disabled={!!busy || driveOn} onClick={removeClientId}>حذف شناسه (برای تغییر)</button>
+              )}
+              <div className="muted-note"><strong>مرحلهٔ ۲ — ورود به حساب Google مشتری:</strong> {driveOn ? "وصل است" : "هنوز وصل نشده"}</div>
               {!driveOn ? (
-                <button className="btn btn-primary" disabled={!!busy} onClick={doConnectDrive}>
+                <button className="btn btn-primary" disabled={!!busy || !clientSaved} onClick={doConnectDrive}>
                   {busy === "backup" ? <Loader2 className="spin" size={16} /> : <Cloud size={16} />} اتصال به Google Drive
                 </button>
               ) : (
@@ -249,6 +281,7 @@ export function FullBackupSettings() {
                     <button className="btn" disabled={!!busy} onClick={loadDriveList}><Download size={16} /> فهرست بکاپ‌های Drive</button>
                     <button className="btn" disabled={!!busy} onClick={doDisconnectDrive}><CloudOff size={16} /> قطع اتصال از این کامپیوتر</button>
                   </div>
+                  <div className="muted-note"><strong>مرحلهٔ ۳ — تست:</strong> «بکاپ الان» را بزنید؛ اگر همه‌چیز درست باشد، فایل در Drive ظاهر می‌شود.</div>
                 </>
               )}
               {driveFiles && driveFiles.length === 0 && <div className="muted-note">هنوز بکاپی در Drive نیست.</div>}

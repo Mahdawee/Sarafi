@@ -1,8 +1,10 @@
 /**
  * تنظیمات Google Drive برای برنامه.
  *
- * GOOGLE_CLIENT_ID: شناسهٔ کلاینت نوع «Desktop app» از Google Cloud (مخفی نیست و در برنامه قرار می‌گیرد).
- * کلید مخفی (Client secret) هرگز در برنامه یا مخزن نگذارید؛ این برنامه با PKCE بدون آن کار می‌کند.
+ * Client ID (نوع Desktop app) مخفی نیست. دو راه برای تعیینش وجود دارد:
+ * ۱) داخل برنامه: Settings → بکاپ → Google Drive → فیلد «شناسهٔ کلاینت» (ذخیره روی همین کامپیوتر).
+ * ۲) در کد: مقدار GOOGLE_CLIENT_ID پایین فایل (برای نسخه‌ای که از قبل آماده است).
+ * کلید مخفی (Client secret) هرگز در برنامه یا مخزن نیست؛ برنامه با PKCE بدون آن کار می‌کند.
  * راهنمای ساخت: deploy/drive/SETUP-GOOGLE.md
  */
 export const GOOGLE_CLIENT_ID = "";
@@ -10,6 +12,38 @@ export const GOOGLE_CLIENT_ID = "";
 /** نام پوشه‌ای که بکاپ‌ها داخل Drive مشتری در آن ذخیره می‌شوند. */
 export const DRIVE_FOLDER_NAME = "Sarafi-Backups";
 
+const CLIENT_ID_KEY = "sarafi.drive.clientId.v1";
+const CLIENT_ID_RE = /^[0-9A-Za-z-]+\.apps\.googleusercontent\.com$/;
+
+/** شناسهٔ معتبر Google (پایان‌یافته به apps.googleusercontent.com) یا null. */
+export function validateClientId(value: string): string | null {
+  const v = value.trim();
+  return CLIENT_ID_RE.test(v) && v.length <= 200 ? v : null;
+}
+
+/** شناسهٔ ذخیره‌شده در همین کامپیوتر، وگرنه مقدار ثابت در کد. */
+export function getGoogleClientId(): string {
+  try {
+    const saved = localStorage.getItem(CLIENT_ID_KEY);
+    if (saved && validateClientId(saved)) return validateClientId(saved)!;
+  } catch {
+    /* بدون localStorage همان مقدار کد استفاده می‌شود */
+  }
+  return validateClientId(GOOGLE_CLIENT_ID) ?? "";
+}
+
+/** ذخیرهٔ Client ID وارد شده در برنامه. مقدار نامعتبر رد می‌شود. */
+export function saveGoogleClientId(value: string): { ok: boolean; message: string } {
+  const v = validateClientId(value);
+  if (!v) return { ok: false, message: "شناسهٔ کلاینت باید به «.apps.googleusercontent.com» ختم شود." };
+  localStorage.setItem(CLIENT_ID_KEY, v);
+  return { ok: true, message: "شناسهٔ کلاینت ذخیره شد." };
+}
+
+export function clearGoogleClientId(): void {
+  try { localStorage.removeItem(CLIENT_ID_KEY); } catch { /* noop */ }
+}
+
 export function isDriveConfigured(): boolean {
-  return GOOGLE_CLIENT_ID.length > 0;
+  return getGoogleClientId().length > 0;
 }

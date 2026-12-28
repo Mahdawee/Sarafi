@@ -8,7 +8,7 @@
  * - فایل‌های .sbk کاملاً ASCII هستند، پس دانلود هم با همان نوشتن متنی بومی انجام می‌شود.
  */
 import { isTauri } from "../db/database";
-import { GOOGLE_CLIENT_ID, DRIVE_FOLDER_NAME } from "./driveConfig";
+import { getGoogleClientId, DRIVE_FOLDER_NAME } from "./driveConfig";
 
 export const DRIVE_REDIRECT_PORT = 53682;
 export const DRIVE_REDIRECT_URI = `http://127.0.0.1:${DRIVE_REDIRECT_PORT}/callback`;
@@ -88,12 +88,13 @@ async function invokeCmd<T = unknown>(cmd: string, args?: Record<string, unknown
 /** ورود کامل: مرورگر باز می‌شود، کد برمی‌گردد، و توکن تازه‌سازی ذخیره می‌شود. */
 export async function connectDrive(): Promise<void> {
   if (!isTauri()) throw new Error("اتصال Google Drive فقط در نسخهٔ نصبی دسکتاپ است.");
-  if (!GOOGLE_CLIENT_ID) throw new Error("شناسهٔ کلاینت Google در برنامه تنظیم نشده است (driveConfig.ts).");
+  const clientId = getGoogleClientId();
+  if (!clientId) throw new Error("شناسهٔ کلاینت Google وارد نشده است. آن را در بخش Google Drive تنظیمات وارد کنید.");
 
   const verifier = makeCodeVerifier();
   const challenge = await codeChallengeOf(verifier);
   const state = makeState();
-  const url = buildAuthUrl({ clientId: GOOGLE_CLIENT_ID, challenge, state });
+  const url = buildAuthUrl({ clientId, challenge, state });
 
   // اول شنونده را فعال می‌کنیم، بعد مرورگر را باز می‌کنیم.
   const waiting = invokeCmd<string>("drive_oauth_wait", { port: DRIVE_REDIRECT_PORT, state });
@@ -101,7 +102,7 @@ export async function connectDrive(): Promise<void> {
   const code = await waiting;
 
   const tokens = await postToken({
-    client_id: GOOGLE_CLIENT_ID,
+    client_id: clientId,
     code,
     code_verifier: verifier,
     grant_type: "authorization_code",
@@ -132,7 +133,7 @@ export async function getAccessToken(): Promise<string> {
   const refresh = await invokeCmd<string | null>("drive_token_load");
   if (!refresh) throw new Error("Google Drive وصل نیست. ابتدا اتصال را انجام دهید.");
   const tokens = await postToken({
-    client_id: GOOGLE_CLIENT_ID,
+    client_id: getGoogleClientId(),
     refresh_token: refresh,
     grant_type: "refresh_token",
   });
