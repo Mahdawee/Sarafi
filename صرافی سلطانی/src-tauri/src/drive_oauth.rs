@@ -7,6 +7,7 @@
 
 use std::io::{Read, Write};
 use std::net::TcpListener;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::process::Command;
 use std::time::{Duration, Instant};
 
@@ -43,7 +44,9 @@ pub fn drive_open_url(url: String) -> Result<(), String> {
 /// منتظر پاسخ Google روی 127.0.0.1:port می‌ماند و کد اجازه را برمی‌گرداند.
 #[tauri::command]
 pub async fn drive_oauth_wait(port: u16, state: String) -> Result<String, String> {
-    tauri::async_runtime::spawn_blocking(move || wait_for_code(port, &state))
+    // هر ورود تازه، شنونده‌های قدیمی را لغو می‌کند تا پورت آزاد شود.
+    let generation = WAIT_GENERATION.fetch_add(1, Ordering::SeqCst) + 1;
+    tauri::async_runtime::spawn_blocking(move || wait_for_code(port, &state, generation))
         .await
         .map_err(|e| format!("خطای داخلی ورود: {e}"))?
 }
@@ -82,12 +85,27 @@ fn respond(stream: &mut std::net::TcpStream, status: &str, body: &str) {
     let _ = stream.flush();
 }
 
-fn wait_for_code(port: u16, expected_state: &str) -> Result<String, String> {
+/// شمارندهٔ نسل شنونده: فقط آخرین درخواست ورود فعال می‌ماند.
+static WAIT_GENERATION: AtomicU64 = AtomicU64::new(0);
+
+fn wait_for_code(port: u16, expected_state: &str, generation: u64) -> Result<String, String> {
     if expected_state.len() < 16 || expected_state.len() > 200 {
         return Err("حالت ورود نامعتبر است.".to_string());
     }
-    let listener = TcpListener::bind(("127.0.0.1", port))
-        .map_err(|e| format!("پورت ورود باز نشد (شاید برنامهٔ دیگری آن را گرفته): {e}"))?;
+    // اگر تلاش قبلی هنوز پورت را نگه داشته، کمی صبر می‌کنیم تا آزاد شود.
+    let mut attempts = 0;
+    let listener = loop {
+        match TcpListener::bind(("127.0.0.1", port)) {
+            Ok(l) => break l,
+            Err(e) => {
+                attempts += 1;
+                if attempts >= 30 {
+                    return Err(format!("پورت ورود باز نشد (شاید برنامهٔ دیگری آن را گرفته): {e}"));
+                }
+                std::thread::sleep(Duration::from_millis(200));
+            }
+        }
+    };
     listener
         .set_nonblocking(true)
         .map_err(|e| format!("آمادهٔ شنیدن پاسخ ناموفق بود: {e}"))?;
@@ -96,6 +114,9 @@ fn wait_for_code(port: u16, expected_state: &str) -> Result<String, String> {
     loop {
         if Instant::now() > deadline {
             return Err("مهلت ورود به Google تمام شد. دوباره تلاش کنید.".to_string());
+        }
+        if WAIT_GENERATION.load(Ordering::SeqCst) != generation {
+            return Err("این تلاش ورود با تلاش جدیدتری جایگزین شد.".to_string());
         }
         match listener.accept() {
             Ok((mut stream, _)) => {
@@ -124,8 +145,9 @@ fn wait_for_code(port: u16, expected_state: &str) -> Result<String, String> {
                     }
                 }
                 if got_state.as_deref() != Some(expected_state) {
+                    // پاسخ قدیمی یا جعلی: فقط همین درخواست رد می‌شود و شنونده برای پاسخ درست می‌ماند.
                     respond(&mut stream, "400 Bad Request", "ورود تأیید نشد");
-                    return Err("پاسخ ورود با درخواست برنامه تطبیق نداشت. دوباره تلاش کنید.".to_string());
+                    continue;
                 }
                 if let Some(e) = error {
                     respond(&mut stream, "200 OK", "ورود لغو شد");
