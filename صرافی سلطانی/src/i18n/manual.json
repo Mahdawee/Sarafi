@@ -7098,5 +7098,17 @@
 "کلید مخفی کلاینت روی این کامپیوتر ذخیره شده است.": {
 "en": "Client secret is saved on this computer.",
 "ps": "د کلاینت کلیدي مخفي پدې کمپیوټر کې ساتل شوی دی."
+},
+"شناسهٔ قبلی حذف شد. شناسهٔ جدید را وارد کنید. اگر کلاینت جدید است، کلید مخفی قبلی را هم عوض کنید.": {
+"en": "The previous ID was removed. Enter the new ID. If it is a new client, change the old secret too.",
+"ps": "پخوانی ID لرې شو. نوی ID ولیکئ. که کلاینت نوی وي، پخوانی کلیدي مخفي هم بدل کړئ."
+},
+"تغییر کلید مخفی": {
+"en": "Change client secret",
+"ps": "د کلیدي مخفي بدلون"
+},
+"ورود دوباره (تغییر حساب)": {
+"en": "Sign in again (change account)",
+"ps": "بیا ننوتل (حساب بدلول)"
 }
 }

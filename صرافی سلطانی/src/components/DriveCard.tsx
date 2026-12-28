@@ -33,6 +33,7 @@ export function DriveCard({ onConnectionChange }: { onConnectionChange: (connect
   const [clientInput, setClientInput] = useState("");
   const [secretInput, setSecretInput] = useState("");
   const [secretSaved, setSecretSaved] = useState(false);
+  const [editingSecret, setEditingSecret] = useState(false);
   const [busy, setBusy] = useState<null | "connect" | "check" | "disconnect">(null);
   const [notice, setNotice] = useState<{ ok: boolean; text: string } | null>(null);
 
@@ -88,12 +89,28 @@ export function DriveCard({ onConnectionChange }: { onConnectionChange: (connect
     }
   }
 
-  function changeClient() {
-    clearGoogleClientId();
-    setConnected(false);
-    onConnectionChange(false);
-    sync();
-    setNotice({ ok: true, text: "شناسه حذف شد. شناسهٔ جدید را وارد کنید." });
+  async function changeClient() {
+    setBusy("disconnect"); setNotice(null);
+    try {
+      // توکن قبلی متعلق به کلاینت قبلی است؛ اگر وصل بود، ابتدا قطعش می‌کنیم.
+      if (connected) {
+        try { await disconnectDrive(); } catch { /* اگر Google در دسترس نبود، توکن محلی هم پاک می‌شود */ }
+      }
+      clearGoogleClientId();
+      setConnected(false);
+      onConnectionChange(false);
+      saveFullBackupConfig({ driveUpload: false });
+      setEditingSecret(false);
+      sync();
+      setNotice({ ok: true, text: "شناسهٔ قبلی حذف شد. شناسهٔ جدید را وارد کنید. اگر کلاینت جدید است، کلید مخفی قبلی را هم عوض کنید." });
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function saveSecretAndClose() {
+    await saveSecret();
+    setEditingSecret(false);
   }
 
   async function signIn() {
@@ -214,21 +231,25 @@ export function DriveCard({ onConnectionChange }: { onConnectionChange: (connect
           </div>
         )}
 
-        {configured && !ready && (
+        {configured && (
           <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
             <p className="muted-note" style={{ margin: 0 }}>
               {secretSaved
                 ? "کلید مخفی کلاینت روی این کامپیوتر ذخیره شده است."
                 : "اگر Google هنگام ورود خطای «client_secret is missing» داد، کلید مخفی کلاینت را اینجا وارد کنید. فقط روی همین کامپیوتر ذخیره می‌شود و هرگز در چت یا فایل‌ها نوشته نمی‌شود."}
             </p>
-            {!secretSaved && (
+            {(!secretSaved || editingSecret) && (
               <div className="row" style={{ gap: 8, flexWrap: "wrap" }}>
                 <input type="password" dir="ltr" value={secretInput} onChange={(e) => setSecretInput(e.target.value)} placeholder="Client secret" />
-                <button className="btn" disabled={!!busy || !secretInput.trim()} onClick={saveSecret}><KeyRound size={16} /> ذخیرهٔ کلید مخفی</button>
+                <button className="btn" disabled={!!busy || !secretInput.trim()} onClick={saveSecretAndClose}><KeyRound size={16} /> ذخیرهٔ کلید مخفی</button>
+                {editingSecret && <button className="btn" onClick={() => { setEditingSecret(false); setSecretInput(""); }}>انصراف</button>}
               </div>
             )}
-            {secretSaved && (
-              <div><button className="btn" disabled={!!busy} onClick={removeSecret}>حذف کلید مخفی</button></div>
+            {secretSaved && !editingSecret && (
+              <div className="row" style={{ gap: 8, flexWrap: "wrap" }}>
+                <button className="btn" disabled={!!busy} onClick={() => setEditingSecret(true)}><KeyRound size={16} /> تغییر کلید مخفی</button>
+                <button className="btn" disabled={!!busy} onClick={removeSecret}>حذف کلید مخفی</button>
+              </div>
             )}
           </div>
         )}
@@ -245,6 +266,10 @@ export function DriveCard({ onConnectionChange }: { onConnectionChange: (connect
 
         {ready && (
           <div className="row" style={{ gap: 8, flexWrap: "wrap" }}>
+            <button className="btn" disabled={!!busy} onClick={signIn}>
+              {busy === "connect" ? <Loader2 className="spin" size={16} /> : <LogIn size={16} />} ورود دوباره (تغییر حساب)
+            </button>
+            <button className="btn" disabled={!!busy} onClick={changeClient}>تغییر شناسهٔ کلاینت</button>
             <button className="btn" disabled={!!busy} onClick={checkConnection}>
               {busy === "check" ? <Loader2 className="spin" size={16} /> : <RefreshCw size={16} />} بررسی اتصال
             </button>
