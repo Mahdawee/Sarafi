@@ -178,7 +178,7 @@ export async function restoreFullBackupToSql(
         yield buf.slice(0, n);
       }
     } finally {
-      await handle.close();
+      try { await handle.close(); } catch { /* بستن فایل خطای اصلی را پنهان نکند */ }
     }
   }
   const id = await invoke<string>("backup_begin", { path: outSqlPath });
