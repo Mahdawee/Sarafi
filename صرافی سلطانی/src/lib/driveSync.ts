@@ -76,11 +76,35 @@ export interface DriveAccount {
 
 let accessCache: { token: string; expiresAt: number } | null = null;
 
+/** کلید مخفی کلاینت Desktop را فقط اگر ذخیره شده باشد به درخواست اضافه می‌کند. */
+async function withClientSecret(body: Record<string, string>): Promise<Record<string, string>> {
+  if (!isTauri()) return body;
+  try {
+    const secret = await invokeCmd<string | null>("drive_secret_load");
+    if (secret) return { ...body, client_secret: secret };
+  } catch { /* بدون کلید، Google خطای مشخص می‌دهد */ }
+  return body;
+}
+
+/** آیا کلید مخفی کلاینت روی این کامپیوتر ذخیره شده است؟ */
+export async function hasClientSecret(): Promise<boolean> {
+  if (!isTauri()) return false;
+  try { return !!(await invokeCmd<string | null>("drive_secret_load")); } catch { return false; }
+}
+
+export async function saveClientSecret(secret: string): Promise<void> {
+  await invokeCmd("drive_secret_save", { secret: secret.trim() });
+}
+
+export async function clearClientSecret(): Promise<void> {
+  await invokeCmd("drive_secret_clear");
+}
+
 async function postToken(body: Record<string, string>): Promise<TokenResponse> {
   const res = await fetch("https://oauth2.googleapis.com/token", {
     method: "POST",
     headers: { "Content-Type": "application/x-www-form-urlencoded" },
-    body: new URLSearchParams(body).toString(),
+    body: new URLSearchParams(await withClientSecret(body)).toString(),
   });
   const json = await res.json().catch(() => ({}));
   if (!res.ok) {

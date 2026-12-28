@@ -217,3 +217,58 @@ pub fn drive_token_load() -> Result<Option<String>, String> {
 pub fn drive_token_clear() -> Result<(), String> {
     Ok(())
 }
+
+/// کلید مخفی کلاینت Desktop (Google آن را برای تبادل کد لازم دارد). فقط در Credential Manager ذخیره می‌شود.
+#[cfg(not(any(target_os = "android", target_os = "ios")))]
+const SECRET_USER: &str = "google-drive-client-secret";
+
+#[cfg(not(any(target_os = "android", target_os = "ios")))]
+#[tauri::command]
+pub fn drive_secret_save(secret: String) -> Result<(), String> {
+    let v = secret.trim();
+    if v.is_empty() || v.len() > 512 {
+        return Err("کلید مخفی نامعتبر است.".to_string());
+    }
+    keyring::Entry::new(SERVICE, SECRET_USER)
+        .and_then(|e| e.set_password(v))
+        .map_err(|e| format!("ذخیرهٔ کلید مخفی ناموفق بود: {e}"))
+}
+
+#[cfg(not(any(target_os = "android", target_os = "ios")))]
+#[tauri::command]
+pub fn drive_secret_load() -> Result<Option<String>, String> {
+    let entry = keyring::Entry::new(SERVICE, SECRET_USER).map_err(|e| format!("دسترسی به Credential Manager ناموفق بود: {e}"))?;
+    match entry.get_password() {
+        Ok(t) => Ok(Some(t)),
+        Err(keyring::Error::NoEntry) => Ok(None),
+        Err(e) => Err(format!("خواندن کلید مخفی ناموفق بود: {e}")),
+    }
+}
+
+#[cfg(not(any(target_os = "android", target_os = "ios")))]
+#[tauri::command]
+pub fn drive_secret_clear() -> Result<(), String> {
+    let entry = keyring::Entry::new(SERVICE, SECRET_USER).map_err(|e| format!("دسترسی به Credential Manager ناموفق بود: {e}"))?;
+    match entry.delete_credential() {
+        Ok(()) | Err(keyring::Error::NoEntry) => Ok(()),
+        Err(e) => Err(format!("حذف کلید مخفی ناموفق بود: {e}")),
+    }
+}
+
+#[cfg(any(target_os = "android", target_os = "ios"))]
+#[tauri::command]
+pub fn drive_secret_save(_secret: String) -> Result<(), String> {
+    Err("اتصال Google Drive فقط در نسخهٔ دسکتاپ پشتیبانی می‌شود.".to_string())
+}
+
+#[cfg(any(target_os = "android", target_os = "ios"))]
+#[tauri::command]
+pub fn drive_secret_load() -> Result<Option<String>, String> {
+    Ok(None)
+}
+
+#[cfg(any(target_os = "android", target_os = "ios"))]
+#[tauri::command]
+pub fn drive_secret_clear() -> Result<(), String> {
+    Ok(())
+}

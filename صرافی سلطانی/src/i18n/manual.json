@@ -7074,5 +7074,29 @@
 "۳. اولین بکاپ در Drive ذخیره شده": {
 "en": "3. First backup saved in Drive",
 "ps": "۳. لومړی بیک اپ په Drive کې ساتل شو"
+},
+"اگر Google هنگام ورود خطای «client_secret is missing» داد، کلید مخفی کلاینت را اینجا وارد کنید. فقط روی همین کامپیوتر ذخیره می‌شود و هرگز در چت یا فایل‌ها نوشته نمی‌شود.": {
+"en": "If Google shows the error “client_secret is missing” during sign-in, enter the client secret here. It is saved only on this computer and is never written to chat or files.",
+"ps": "که Google د ننوتلو پر مهال «client_secret is missing» تېروتنه وښیي، د کلاینت کلیدي مخفي دلته ولیکئ. یوازې پدې کمپیوټر کې ساتل کیږي او هېڅکله په چت یا دوسیو کې نه لیکل کیږي."
+},
+"حذف کلید مخفی": {
+"en": "Remove client secret",
+"ps": "کلیدي مخفي لرې کړئ"
+},
+"ذخیرهٔ کلید مخفی": {
+"en": "Save client secret",
+"ps": "کلیدي مخفي وساتئ"
+},
+"کلید مخفی حذف شد.": {
+"en": "Client secret removed.",
+"ps": "کلیدي مخفي لرې شو."
+},
+"کلید مخفی روی این کامپیوتر ذخیره شد. حالا دوباره وارد شوید.": {
+"en": "Client secret saved on this computer. Now sign in again.",
+"ps": "کلید مخفي پدې کمپیوټر کې وساتل شو. اوس بیا ننوځئ."
+},
+"کلید مخفی کلاینت روی این کامپیوتر ذخیره شده است.": {
+"en": "Client secret is saved on this computer.",
+"ps": "د کلاینت کلیدي مخفي پدې کمپیوټر کې ساتل شوی دی."
 }
 }

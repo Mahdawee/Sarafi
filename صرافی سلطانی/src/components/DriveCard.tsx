@@ -7,6 +7,7 @@ import {
 import { saveFullBackupConfig, getFullBackupConfig } from "../lib/fullBackup";
 import {
   connectDrive, disconnectDrive, isDriveConnected, fetchDriveAccount,
+  hasClientSecret, saveClientSecret, clearClientSecret,
 } from "../lib/driveSync";
 import { isTauri } from "../db/database";
 
@@ -30,6 +31,8 @@ export function DriveCard({ onConnectionChange }: { onConnectionChange: (connect
   const [account, setAccount] = useState(getSavedDriveAccount());
   const [cfg, setCfg] = useState(getFullBackupConfig());
   const [clientInput, setClientInput] = useState("");
+  const [secretInput, setSecretInput] = useState("");
+  const [secretSaved, setSecretSaved] = useState(false);
   const [busy, setBusy] = useState<null | "connect" | "check" | "disconnect">(null);
   const [notice, setNotice] = useState<{ ok: boolean; text: string } | null>(null);
 
@@ -47,6 +50,7 @@ export function DriveCard({ onConnectionChange }: { onConnectionChange: (connect
       setConnected(c);
       onConnectionChange(c);
     });
+    void hasClientSecret().then((h) => { if (alive) setSecretSaved(h); });
     sync();
     return () => { alive = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -61,6 +65,27 @@ export function DriveCard({ onConnectionChange }: { onConnectionChange: (connect
     const r = saveGoogleClientId(clientInput);
     setNotice({ ok: r.ok, text: r.message });
     if (r.ok) { setClientInput(""); sync(); }
+  }
+
+  async function saveSecret() {
+    try {
+      await saveClientSecret(secretInput);
+      setSecretInput("");
+      setSecretSaved(true);
+      setNotice({ ok: true, text: "کلید مخفی روی این کامپیوتر ذخیره شد. حالا دوباره وارد شوید." });
+    } catch (e) {
+      setNotice({ ok: false, text: e instanceof Error ? e.message : String(e) });
+    }
+  }
+
+  async function removeSecret() {
+    try {
+      await clearClientSecret();
+      setSecretSaved(false);
+      setNotice({ ok: true, text: "کلید مخفی حذف شد." });
+    } catch (e) {
+      setNotice({ ok: false, text: e instanceof Error ? e.message : String(e) });
+    }
   }
 
   function changeClient() {
@@ -186,6 +211,25 @@ export function DriveCard({ onConnectionChange }: { onConnectionChange: (connect
             </label>
             <div><button className="btn btn-primary" disabled={!!busy || !clientInput.trim()} onClick={saveClient}><KeyRound size={16} /> ذخیرهٔ شناسه</button></div>
             <p className="muted-note" style={{ margin: 0 }}>راهنمای کامل: deploy/drive/SETUP-GOOGLE.md</p>
+          </div>
+        )}
+
+        {configured && !ready && (
+          <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+            <p className="muted-note" style={{ margin: 0 }}>
+              {secretSaved
+                ? "کلید مخفی کلاینت روی این کامپیوتر ذخیره شده است."
+                : "اگر Google هنگام ورود خطای «client_secret is missing» داد، کلید مخفی کلاینت را اینجا وارد کنید. فقط روی همین کامپیوتر ذخیره می‌شود و هرگز در چت یا فایل‌ها نوشته نمی‌شود."}
+            </p>
+            {!secretSaved && (
+              <div className="row" style={{ gap: 8, flexWrap: "wrap" }}>
+                <input type="password" dir="ltr" value={secretInput} onChange={(e) => setSecretInput(e.target.value)} placeholder="Client secret" />
+                <button className="btn" disabled={!!busy || !secretInput.trim()} onClick={saveSecret}><KeyRound size={16} /> ذخیرهٔ کلید مخفی</button>
+              </div>
+            )}
+            {secretSaved && (
+              <div><button className="btn" disabled={!!busy} onClick={removeSecret}>حذف کلید مخفی</button></div>
+            )}
           </div>
         )}
 
