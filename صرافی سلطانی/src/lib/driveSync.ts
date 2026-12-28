@@ -218,7 +218,8 @@ async function driveJson(url: string, init: RequestInit = {}): Promise<any> {
     headers: { Authorization: `Bearer ${token}`, ...(init.headers ?? {}) },
   });
   const text = await res.text();
-  const json = text ? JSON.parse(text) : {};
+  let json: any = {};
+  try { json = text ? JSON.parse(text) : {}; } catch { json = {}; }
   if (!res.ok) throw new Error(`Google Drive خطا داد (${res.status}): ${json?.error?.message ?? "نامشخص"}`);
   return json;
 }
@@ -262,7 +263,10 @@ export async function uploadResumable(args: {
   folderId: string;
   readRange: (start: number, length: number) => Promise<Uint8Array>;
   onProgress?: (percent: number) => void;
+  /** فقط برای آزمون؛ در برنامه همیشه UPLOAD_CHUNK_BYTES است. */
+  chunkBytes?: number;
 }): Promise<string> {
+  const chunkBytes = args.chunkBytes ?? UPLOAD_CHUNK_BYTES;
   const token = await getAccessToken();
   const init = await fetch("https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable&fields=id", {
     method: "POST",
@@ -278,32 +282,50 @@ export async function uploadResumable(args: {
   const location = init.headers.get("Location");
   if (!location) throw new Error("Drive آدرس آپلود نداد (تنظیمات CORS یا پاسخ Google).");
 
-  const ranges = planChunks(args.size);
-  for (let i = 0; i < ranges.length; i++) {
-    const { start, end } = ranges[i];
-    // هر تکه یک بار خوانده می‌شود و در تلاش‌های مجدد همان بایت‌ها دوباره فرستاده می‌شوند.
-    const body = await args.readRange(start, end - start + 1);
+  const total = args.size;
+  let offset = 0;
+  while (offset < total) {
+    const chunkEnd = Math.min(total, offset + chunkBytes) - 1;
+    // هر تکه یک بار خوانده می‌شود؛ تلاش‌های مجدد فقط بایت‌های تأییدنشده را دوباره می‌فرستند.
+    const body = await args.readRange(offset, chunkEnd - offset + 1);
+    let accepted = 0; // بایت‌های تأییدشدهٔ همین تکه
     let attempt = 0;
-    while (true) {
+    while (accepted < body.length) {
+      const from = offset + accepted;
       const res = await fetch(location, {
         method: "PUT",
-        headers: { "Content-Range": contentRange(start, end, args.size) },
-        body: body as BodyInit,
+        headers: { "Content-Range": contentRange(from, chunkEnd, total) },
+        body: body.subarray(accepted) as BodyInit,
       });
       if (res.status === 200 || res.status === 201) {
         args.onProgress?.(100);
         const json = await res.json();
         return json.id as string;
       }
-      if (res.status === 308) break;
-      if (res.status >= 500 && attempt < MAX_CHUNK_RETRIES) {
+      if (res.status === 308) {
+        // Range: bytes=0-N یعنی Google تا بایت N را دریافت کرده. اگر هیچ Range نباشد، چیزی دریافت نشده.
+        const m = res.headers.get("Range")?.match(/bytes=0-(\d+)/);
+        const confirmed = m ? Number(m[1]) + 1 - offset : 0;
+        if (confirmed > accepted && confirmed <= body.length) {
+          accepted = confirmed;
+          attempt = 0;
+          continue;
+        }
+        // پیشرفتی نبود: مثل خطای موقت حساب می‌شود.
+        attempt++;
+        if (attempt > MAX_CHUNK_RETRIES) throw new Error("Drive بخشی از فایل را تأیید نکرد. دوباره تلاش کنید.");
+        await new Promise((r) => setTimeout(r, 1000 * 2 ** attempt));
+        continue;
+      }
+      if ((res.status >= 500 || res.status === 429) && attempt < MAX_CHUNK_RETRIES) {
         attempt++;
         await new Promise((r) => setTimeout(r, 1000 * 2 ** attempt));
         continue;
       }
-      throw new Error(`آپلود تکهٔ ${i + 1} از ${ranges.length} ناموفق بود (${res.status}).`);
+      throw new Error(`آپلود تکهٔ ${Math.floor(offset / chunkBytes) + 1} از ${planChunks(total, chunkBytes).length} ناموفق بود (${res.status}).`);
     }
-    args.onProgress?.(Math.round(((i + 1) / ranges.length) * 100));
+    offset = chunkEnd + 1;
+    args.onProgress?.(Math.round((offset / total) * 100));
   }
   throw new Error("آپلود کامل نشد.");
 }

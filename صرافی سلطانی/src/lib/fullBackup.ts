@@ -133,7 +133,8 @@ export async function runFullBackup(
 
   running = true;
   const { invoke } = await import("@tauri-apps/api/core");
-  const path = joinFolder(cfg.folder, backupFileName());
+  const fileName = backupFileName();
+  const path = joinFolder(cfg.folder, fileName);
   let id: string | null = null;
   try {
     onProgress?.("آماده‌سازی رمزنگاری…", 1);
@@ -166,7 +167,8 @@ export async function runFullBackup(
           // خواندن ترتیبی (بدون seek، چون مجوز seek در برنامه تعریف نشده است).
           let position = 0;
           driveFileId = await uploadResumable({
-            name: backupFileName(),
+            // همان نام فایل محلی؛ اگر دوباره نام ساخته شود، ممکن است با نسخهٔ محلی فرق کند.
+            name: fileName,
             size,
             folderId,
             readRange: async (start, length) => {
