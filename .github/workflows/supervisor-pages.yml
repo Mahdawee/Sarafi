@@ -2,6 +2,10 @@ name: Supervisor site (GitHub Pages)
 
 # سایت ناظران را فقط از فایل‌های عمومی supervisor-site منتشر می‌کند.
 # پوشهٔ tools و README منتشر نمی‌شوند.
+# بعد از انتشار GitHub Pages، همان فایل‌ها به Cloudflare Worker (soltani) هم فرستاده می‌شوند.
+# توکن کلودفلر فقط در GitHub Secrets ذخیره می‌شود:
+#   CLOUDFLARE_API_TOKEN (دسترسی Workers Scripts: Edit) و CLOUDFLARE_ACCOUNT_ID
+# اگر این دو secret تنظیم نشده باشند، مرحلهٔ کلودفلر بدون خطا رد می‌شود.
 # این workflow فقط وقتی اجرا می‌شود که داده‌های رمزشدهٔ بیلانس تغییر کنند،
 # یا به‌صورت دستی (workflow_dispatch). (اجرای دوم: فعال‌سازی Pages با Source = GitHub Actions)
 
@@ -56,3 +60,23 @@ jobs:
       - name: انتشار
         id: deployment
         uses: actions/deploy-pages@v4
+
+      - name: انتشار روی Cloudflare Worker
+        id: cloudflare
+        # اگر خطا بدهد، GitHub Pages بالا دست دست‌نخورده می‌ماند.
+        continue-on-error: true
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
+            echo "::notice::Cloudflare secrets تنظیم نشده؛ این مرحله رد شد."
+            exit 0
+          fi
+          npx --yes wrangler@4.177.0 deploy --assets _site --name soltani --compatibility-date 2026-01-01
+
+      - name: خلاصهٔ انتشار
+        if: always()
+        run: |
+          echo "GitHub Pages: ${{ steps.deployment.outcome }}"
+          echo "Cloudflare Worker: ${{ steps.cloudflare.outcome }}"
