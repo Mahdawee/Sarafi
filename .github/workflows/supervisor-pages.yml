@@ -5,7 +5,7 @@ name: Supervisor site (GitHub Pages)
 # بعد از انتشار GitHub Pages، همان فایل‌ها به Cloudflare Worker (soltani) هم فرستاده می‌شوند.
 # توکن کلودفلر فقط در GitHub Secrets ذخیره می‌شود:
 #   CLOUDFLARE_API_TOKEN (دسترسی Workers Scripts: Edit) و CLOUDFLARE_ACCOUNT_ID
-# اگر این دو secret تنظیم نشده باشند، مرحلهٔ کلودفلر بدون خطا رد می‌شود (اجرای تأیید ۲: توکن به‌روز شد).
+# اگر این دو secret تنظیم نشده باشند، مرحلهٔ کلودفلر بدون خطا رد می‌شود (اجرای تأیید ۳: توکن و Account ID به‌روز شد).
 # این workflow فقط وقتی اجرا می‌شود که داده‌های رمزشدهٔ بیلانس تغییر کنند،
 # یا به‌صورت دستی (workflow_dispatch). (اجرای دوم: فعال‌سازی Pages با Source = GitHub Actions)
 
