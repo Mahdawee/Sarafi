@@ -6762,5 +6762,105 @@
 "باز کردن سایت ناظران": {
 "en": "Open supervisor site",
 "ps": "د ناظرانو سایټ خلاص کړئ"
+},
+"آخرین بکاپ:": {
+"en": "Last backup:",
+"ps": "وروستی بیک اپ:"
+},
+"ابتدا پوشهٔ بکاپ را انتخاب کنید.": {
+"en": "Choose the backup folder first.",
+"ps": "لومړی د بیک اپ فولډر وټاکئ."
+},
+"انتخاب فایل .sbk": {
+"en": "Choose .sbk file",
+"ps": ".sbk دوسیه وټاکئ"
+},
+"بازیابی از بکاپ رمزشده": {
+"en": "Restore from encrypted backup",
+"ps": "له ينکريپټ شوي بیک اپ بیرته راوستل"
+},
+"بازیابی به فایل SQL": {
+"en": "Restore to SQL file",
+"ps": "SQL دوسیې ته بیرته راوستل"
+},
+"بکاپ الان": {
+"en": "Back up now",
+"ps": "اوس بیک اپ"
+},
+"بکاپ بعدی خودکار (تقریبی):": {
+"en": "Next automatic backup (approx.):",
+"ps": "راتلونکی خودکار بیک اپ (شاوخوا):"
+},
+"بکاپ خودکار (هر ۲۴ ساعت،": {
+"en": "Automatic backup (every 24 h,",
+"ps": "خودکار بیک اپ (هر ۲۴ ساعته،"
+},
+"بکاپ خودکار خاموش شد.": {
+"en": "Automatic backup turned off.",
+"ps": "خودکار بیک اپ بند شو."
+},
+"بکاپ خودکار روشن شد (هر ۲۴ ساعت، {{0}} نسخهٔ آخر نگه داشته می‌شود).": {
+"en": "Automatic backup turned on (every 24 h, last {{0}} copies kept).",
+"ps": "خودکار بیک اپ فعال شو (هر ۲۴ ساعته، وروستي {{0}} نسخې ساتل کیږي)."
+},
+"بکاپ رمزشده (دستی و خودکار)": {
+"en": "Encrypted backup (manual and automatic)",
+"ps": "ينکريپټ شوی بیک اپ (لاسي او خودکار)"
+},
+"بکاپ رمزشده ذخیره شد: {{0}}": {
+"en": "Encrypted backup saved: {{0}}",
+"ps": "ينکريپټ شوی بیک اپ وساتل شو: {{0}}"
+},
+"رمز بکاپ (حداقل": {
+"en": "Backup password (at least",
+"ps": "د بیک اپ پټنوم (لږ تر لږه"
+},
+"رمز بکاپ را وارد و ثبت کنید.": {
+"en": "Enter and register the backup password.",
+"ps": "د بیک اپ پټنوم ولیکئ او ثبت یې کړئ."
+},
+"رمز بکاپ را وارد کنید.": {
+"en": "Enter the backup password.",
+"ps": "د بیک اپ پټنوم ولیکئ."
+},
+"رمز همین بکاپ": {
+"en": "Password for this backup",
+"ps": "د همدې بیک اپ پټنوم"
+},
+"فایل SQL بازیابی شد ({{0}} تکه): {{1}}. این فایل داده‌های مشتری را به‌صورت ساده دارد؛ بعد از وارد کردنش در بخش بازیابی برنامه، آن را حذف کنید.": {
+"en": "SQL file restored ({{0}} parts): {{1}}. This file holds customer data in plain text; delete it after importing it in the app's restore section.",
+"ps": "SQL دوسیه بیرته راوستل شوه ({{0}} برخې): {{1}}. دا دوسیه د پیرېدونکو معلومات ساده متن کې لري؛ له هغه وروسته چې د برنامې په بیرته راوستلو برخه کې یې وارد کړئ، ړنگ یې کړئ."
+},
+"فایل بکاپ را انتخاب کنید.": {
+"en": "Choose the backup file.",
+"ps": "د بیک اپ دوسیه وټاکئ."
+},
+"فایل رمزشده با رمز شما؛ بدون رمز قابل خواندن نیست": {
+"en": "Encrypted with your password; unreadable without it",
+"ps": "ستاسو پټنوم سره ينکريپټ شوی؛ پرته له پټنوم نه لوستل کیږي"
+},
+"نسخهٔ آخر)": {
+"en": "last copies)",
+"ps": "وروستي نسخې)"
+},
+"نویسه)": {
+"en": "characters)",
+"ps": "نښې)"
+},
+"هر بکاپ کل دیتابیس را رمزنگاری می‌کند (AES-GCM با کلید PBKDF2) و در پوشهٔ انتخابی می‌گذارد. رمز در فایل ذخیره نمی‌شود. اگر رمز را گم کنید، بکاپ قابل بازیابی نیست.": {
+"en": "Each backup encrypts the whole database (AES-GCM with a PBKDF2 key) and saves it in the chosen folder. The password is not stored in the file. If you lose the password, the backup cannot be restored.",
+"ps": "هر بیک اپ ټول ډیټابیس ينکريپټ کوي (AES-GCM د PBKDF2 کیلي سره) او په ټاکل شوي فولډر کې یې ساتي. پټنوم په دوسیه کې نه ساتل کیږي. که پټنوم وركړئ، بیک اپ بیرته نه راځي."
+},
+"هنوز نه": {
+"en": "Not yet",
+"ps": "تر اوسه نه"
+},
+"پوشهٔ بکاپ رمزشده": {
+"en": "Encrypted backup folder",
+"ps": "د ينکريپټ شوي بیک اپ فولډر"
+},
+"پوشهٔ بکاپ:": {
+"en": "Backup folder:",
+"ps": "د بیک اپ فولډر:"
 }
 }

@@ -1,0 +1,249 @@
+/**
+ * بکاپ کامل رمزشده از داخل برنامه (فقط نسخهٔ نصبی دسکتاپ).
+ *
+ * - گرفتن بکاپ: دامپ SQL تکه‌تکه → رمزنگاری هر تکه (backupCrypto) → نوشتن در پوشهٔ انتخابی.
+ *   نوشتن با همان دستورهای بومی backup_begin/chunk/finish انجام می‌شود (بدون تغییر Rust).
+ * - نگهداری: فقط ۷ نسخهٔ آخر در پوشه می‌ماند. حذف قدیمی‌ترها بهترین تلاش است.
+ * - خودکار: هر ۶۰ ثانیه بررسی می‌شود؛ اگر از آخرین بکاپ ۲۴ ساعت گذشته باشد، بکاپ جدید گرفته می‌شود.
+ *   رمز فقط در حافظهٔ همین اجرای برنامه است؛ بعد از بستن برنامه باید دوباره وارد شود.
+ * - بازیابی: فایل رمزشده به‌صورت جریانی خوانده و به یک فایل SQL ساده در مسیر انتخابی نوشته می‌شود.
+ *   آن فایل SQL ساده داده‌های مشتری را دارد؛ بعد از بازیابی باید حذف شود.
+ */
+import { isTauri } from "../db/database";
+import { sqlDumpChunks } from "../db/export";
+import {
+  createBackupEncoder,
+  decryptBackupStream,
+  BACKUP_MIN_PASSPHRASE,
+} from "./backupCrypto";
+
+export const BACKUP_RETENTION = 7;
+export const BACKUP_AUTO_INTERVAL_MS = 24 * 60 * 60 * 1000;
+const CONFIG_KEY = "sarafi.fullbackup.config.v1";
+const FILE_RE = /^sarafi-backup-\d{8}-\d{6}\.sbk$/;
+
+export interface FullBackupConfig {
+  folder: string;
+  autoEnabled: boolean;
+  lastAt: string | null;
+  lastOk: boolean | null;
+  lastMessage: string;
+}
+
+export interface FullBackupResult {
+  path: string;
+  chunks: number;
+  pruned: number;
+  pruneError: string | null;
+}
+
+function defaultConfig(): FullBackupConfig {
+  return { folder: "", autoEnabled: false, lastAt: null, lastOk: null, lastMessage: "" };
+}
+
+export function getFullBackupConfig(): FullBackupConfig {
+  try {
+    const raw = localStorage.getItem(CONFIG_KEY);
+    return raw ? { ...defaultConfig(), ...JSON.parse(raw) } : defaultConfig();
+  } catch {
+    return defaultConfig();
+  }
+}
+
+export function saveFullBackupConfig(patch: Partial<FullBackupConfig>): FullBackupConfig {
+  const next = { ...getFullBackupConfig(), ...patch };
+  localStorage.setItem(CONFIG_KEY, JSON.stringify(next));
+  return next;
+}
+
+export function isFullBackupSupported(): boolean {
+  if (!isTauri()) return false;
+  if (typeof navigator !== "undefined" && /Android/i.test(navigator.userAgent)) return false;
+  return true;
+}
+
+/** نام فایل بکاپ بر اساس زمان محلی؛ به‌صورت رشتهٔ مرتب‌شدنی است. */
+export function backupFileName(now: Date = new Date()): string {
+  const p = (n: number) => String(n).padStart(2, "0");
+  return `sarafi-backup-${now.getFullYear()}${p(now.getMonth() + 1)}${p(now.getDate())}-${p(now.getHours())}${p(now.getMinutes())}${p(now.getSeconds())}.sbk`;
+}
+
+function joinFolder(folder: string, name: string): string {
+  const sep = folder.includes("\\") ? "\\" : "/";
+  return folder.endsWith(sep) ? folder + name : folder + sep + name;
+}
+
+/** فقط فایل‌های همین برنامه را به ترتیب زمان (جدید به قدیم) برمی‌گرداند. */
+export async function listBackupFiles(folder: string): Promise<string[]> {
+  const { readDir } = await import("@tauri-apps/plugin-fs");
+  const entries = await readDir(folder);
+  return entries
+    .filter((e) => e.isFile && FILE_RE.test(e.name))
+    .map((e) => e.name)
+    .sort()
+    .reverse();
+}
+
+/** حذف نسخه‌های قدیمی‌تر از BACKUP_RETENTION. خطاها برنمی‌گردد، فقط گزارش می‌شود. */
+export async function pruneBackups(folder: string, keep = BACKUP_RETENTION): Promise<{ removed: number; error: string | null }> {
+  try {
+    const names = await listBackupFiles(folder);
+    const old = names.slice(keep);
+    if (!old.length) return { removed: 0, error: null };
+    const { remove } = await import("@tauri-apps/plugin-fs");
+    let removed = 0;
+    for (const name of old) {
+      await remove(joinFolder(folder, name));
+      removed++;
+    }
+    return { removed, error: null };
+  } catch (e: any) {
+    return { removed: 0, error: String(e?.message ?? e) };
+  }
+}
+
+let running = false;
+export function isFullBackupRunning(): boolean {
+  return running;
+}
+
+/** گرفتن بکاپ کامل رمزشده در پوشهٔ تنظیمات. */
+export async function runFullBackup(
+  passphrase: string,
+  onProgress?: (message: string, percent: number) => void
+): Promise<FullBackupResult> {
+  if (!isFullBackupSupported()) throw new Error("بکاپ کامل فقط در نسخهٔ نصبی دسکتاپ در دسترس است.");
+  if (running) throw new Error("یک بکاپ دیگر در حال اجراست.");
+  const cfg = getFullBackupConfig();
+  if (!cfg.folder) throw new Error("ابتدا پوشهٔ بکاپ را انتخاب کنید.");
+  if (passphrase.length < BACKUP_MIN_PASSPHRASE) {
+    throw new Error(`رمز بکاپ باید حداقل ${BACKUP_MIN_PASSPHRASE} نویسه باشد.`);
+  }
+
+  running = true;
+  const { invoke } = await import("@tauri-apps/api/core");
+  const path = joinFolder(cfg.folder, backupFileName());
+  let id: string | null = null;
+  try {
+    onProgress?.("آماده‌سازی رمزنگاری…", 1);
+    const enc = await createBackupEncoder(passphrase);
+    id = await invoke<string>("backup_begin", { path });
+    await invoke("backup_chunk", { id, text: enc.headerLine });
+
+    let chunks = 0;
+    for await (const sqlPart of sqlDumpChunks()) {
+      await invoke("backup_chunk", { id, text: await enc.encodeChunk(sqlPart) });
+      chunks++;
+      if (chunks % 50 === 0) onProgress?.(`رمزنگاری و نوشتن… ${chunks} تکه`, 50);
+    }
+    await invoke("backup_chunk", { id, text: await enc.finish() });
+    await invoke("backup_finish", { id });
+    id = null;
+
+    onProgress?.("پاک‌سازی نسخه‌های قدیمی…", 98);
+    const pruned = await pruneBackups(cfg.folder);
+    const msg = `بکاپ رمزشده ذخیره شد (${chunks} تکه)` +
+      (pruned.error ? ` — پاک‌سازی نسخه‌های قدیمی انجام نشد: ${pruned.error}` : pruned.removed ? ` — ${pruned.removed} نسخهٔ قدیمی حذف شد` : "");
+    saveFullBackupConfig({ lastAt: new Date().toISOString(), lastOk: true, lastMessage: msg });
+    onProgress?.("بکاپ کامل شد", 100);
+    return { path, chunks, pruned: pruned.removed, pruneError: pruned.error };
+  } catch (e: any) {
+    if (id) {
+      try { await invoke("backup_abort", { id }); } catch { /* noop */ }
+    }
+    const msg = `بکاپ ناموفق: ${e?.message ?? e}`;
+    saveFullBackupConfig({ lastAt: new Date().toISOString(), lastOk: false, lastMessage: msg });
+    throw e;
+  } finally {
+    running = false;
+  }
+}
+
+/** بازیابی: فایل رمزشده → فایل SQL ساده در مسیر خروجی (جریانی). */
+export async function restoreFullBackupToSql(
+  backupPath: string,
+  passphrase: string,
+  outSqlPath: string
+): Promise<{ chunks: number }> {
+  if (!isFullBackupSupported()) throw new Error("بازیابی بکاپ کامل فقط در نسخهٔ نصبی دسکتاپ در دسترس است.");
+  const { open } = await import("@tauri-apps/plugin-fs");
+  const { invoke } = await import("@tauri-apps/api/core");
+  const handle = await open(backupPath, { read: true });
+  async function* readBytes(): AsyncGenerator<Uint8Array> {
+    const buf = new Uint8Array(new ArrayBuffer(1024 * 1024));
+    try {
+      while (true) {
+        const n = await handle.read(buf);
+        if (n === null || n === 0) break;
+        yield buf.slice(0, n);
+      }
+    } finally {
+      await handle.close();
+    }
+  }
+  const id = await invoke<string>("backup_begin", { path: outSqlPath });
+  try {
+    const res = await decryptBackupStream(readBytes(), passphrase, async (sql) => {
+      await invoke("backup_chunk", { id, text: sql });
+    });
+    await invoke("backup_finish", { id });
+    return res;
+  } catch (e) {
+    try { await invoke("backup_abort", { id }); } catch { /* noop */ }
+    throw e;
+  }
+}
+
+/* ---------- زمان‌بندی خودکار (فقط وقتی رمز در همین نشست ثبت شده) ---------- */
+
+let sessionPassphrase: string | null = null;
+let timer: ReturnType<typeof setInterval> | null = null;
+
+export function setFullBackupSessionPassphrase(pass: string): { ok: boolean; message: string } {
+  if (pass.length < BACKUP_MIN_PASSPHRASE) {
+    return { ok: false, message: `رمز بکاپ باید حداقل ${BACKUP_MIN_PASSPHRASE} نویسه باشد.` };
+  }
+  sessionPassphrase = pass;
+  return { ok: true, message: "رمز برای این نشست ثبت شد." };
+}
+
+export function clearFullBackupSessionPassphrase(): void {
+  sessionPassphrase = null;
+}
+
+export function getFullBackupSessionPassphrase(): string | null {
+  return sessionPassphrase;
+}
+
+export function hasFullBackupSessionPassphrase(): boolean {
+  return sessionPassphrase !== null;
+}
+
+/** آیا بکاپ خودکار الان سررسید است؟ (تابع خالص برای آزمون) */
+export function isBackupDue(lastAt: string | null, now: number): boolean {
+  if (!lastAt) return true;
+  const t = Date.parse(lastAt);
+  if (!Number.isFinite(t)) return true;
+  return now - t >= BACKUP_AUTO_INTERVAL_MS;
+}
+
+async function tick(): Promise<void> {
+  const cfg = getFullBackupConfig();
+  if (!cfg.autoEnabled || !cfg.folder || !sessionPassphrase || running) return;
+  if (!isBackupDue(cfg.lastAt, Date.now())) return;
+  try {
+    await runFullBackup(sessionPassphrase);
+  } catch {
+    // خطا در تنظیمات ثبت می‌شود. بعد از خطا تا ۲۴ ساعت دیگر خودکار تلاش نمی‌شود؛ دکمهٔ «بکاپ الان» همیشه فعال است.
+  }
+}
+
+export function startFullAutoBackup(): void {
+  if (timer || !isFullBackupSupported()) return;
+  timer = setInterval(() => { void tick(); }, 60_000);
+}
+
+export function stopFullAutoBackup(): void {
+  if (timer) clearInterval(timer);
+  timer = null;
+}

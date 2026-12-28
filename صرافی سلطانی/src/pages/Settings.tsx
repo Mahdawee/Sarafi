@@ -28,6 +28,7 @@ import { clearPageMemory, clearScrollMemory } from "../lib/pageMemory";
 import { LetterheadBlock } from "../components/Letterhead";
 import { LicenseInfoCard } from "../components/LicenseGate";
 import { SupervisorTab } from "../components/SupervisorSettings";
+import { FullBackupSettings } from "../components/FullBackupSettings";
 
 type TabId = "general" | "appearance" | "accounting" | "account" | "backup" | "supervisor" | "system";
 
@@ -847,6 +848,7 @@ function BackupTab() {
           </div>
         </div>
 
+        <FullBackupSettings />
         <div className="card">
           <div className="card-head"><div><h3>گرفتن بکاپ</h3><div className="sub">خروجی کامل و قابل بازیابی</div></div></div>
           <div className="card-body">
