@@ -1,6 +1,8 @@
 /**
  * رمزنگاری بکاپ کامل (فرمت sarafi-backup-v1).
  *
+ * هر تکهٔ SQL ابتدا فشرده (zlib) و سپس رمزنگاری می‌شود.
+ *
  * ساختار فایل (متنی، هر خط یک واحد):
  *   خط ۱: هدر JSON شامل فرمت و پارامترهای KDF (PBKDF2-SHA256، نمک تصادفی).
  *   خط‌های بعد: هر خط = base64(iv) + ":" + base64(ciphertext) برای یک تکهٔ SQL.
@@ -22,6 +24,8 @@ export interface BackupHeader {
   format: typeof BACKUP_FORMAT;
   kdf: { name: "PBKDF2"; hash: "SHA-256"; iterations: number; salt: string };
   cipher: { name: "AES-GCM"; ivBytes: 12; tagBits: 128 };
+  /** فشرده‌سازی هر تکه قبل از رمزنگاری (zlib). */
+  compression: "deflate";
   created: string;
 }
 
@@ -29,6 +33,17 @@ function subtleOrThrow(): SubtleCrypto {
   const s = globalThis.crypto?.subtle;
   if (!s) throw new Error("رمزنگاری در این محیط در دسترس نیست.");
   return s;
+}
+
+/** فشرده‌سازی zlib با API مرورگر/WebView (CompressionStream). */
+async function deflateBytes(data: Uint8Array<ArrayBuffer>): Promise<Uint8Array<ArrayBuffer>> {
+  const stream = new Blob([data]).stream().pipeThrough(new CompressionStream("deflate"));
+  return new Uint8Array(await new Response(stream).arrayBuffer());
+}
+
+async function inflateBytes(data: Uint8Array<ArrayBuffer>): Promise<Uint8Array<ArrayBuffer>> {
+  const stream = new Blob([data]).stream().pipeThrough(new DecompressionStream("deflate"));
+  return new Uint8Array(await new Response(stream).arrayBuffer());
 }
 
 function toB64(bytes: Uint8Array): string {
@@ -88,15 +103,17 @@ export async function createBackupEncoder(passphrase: string, now: Date = new Da
     format: BACKUP_FORMAT,
     kdf: { name: "PBKDF2", hash: "SHA-256", iterations: BACKUP_ITERATIONS, salt: toB64(salt) },
     cipher: { name: "AES-GCM", ivBytes: 12, tagBits: 128 },
+    compression: "deflate",
     created: now.toISOString(),
   };
   let count = 0;
   const encryptText = async (text: string): Promise<string> => {
     const iv = globalThis.crypto.getRandomValues(new Uint8Array(new ArrayBuffer(12)));
+    const packed = await deflateBytes(new Uint8Array(new TextEncoder().encode(text)));
     const ct = await subtle.encrypt(
       { name: "AES-GCM", iv, additionalData: indexAad(count), tagLength: 128 },
       key,
-      new Uint8Array(new TextEncoder().encode(text))
+      packed
     );
     const line = toB64(iv) + ":" + toB64(new Uint8Array(ct)) + "\n";
     count++;
@@ -141,6 +158,7 @@ export async function decryptBackupStream(
       }
       if (header.format !== BACKUP_FORMAT) throw new Error("این فایل بکاپ صرافی سلطانی نیست یا نسخه‌اش ناشناخته است.");
       if (header.kdf?.name !== "PBKDF2" || header.kdf.hash !== "SHA-256") throw new Error("روش رمزنگاری فایل پشتیبانی نمی‌شود.");
+      if (header.compression !== "deflate") throw new Error("فشرده‌سازی این فایل پشتیبانی نمی‌شود.");
       key = await deriveKey(passphrase, fromB64(header.kdf.salt), header.kdf.iterations);
       headerDone = true;
       return;
@@ -157,7 +175,7 @@ export async function decryptBackupStream(
     } catch {
       throw new Error("رمز بکاپ اشتباه است یا فایل دستکاری/خراب شده است.");
     }
-    const text = dec.decode(plain);
+    const text = dec.decode(await inflateBytes(new Uint8Array(plain)));
     if (text.startsWith(END_PREFIX)) {
       if (Number(text.slice(END_PREFIX.length)) !== index) throw new Error("تعداد تکه‌ها با پایان فایل مطابقت ندارد؛ فایل ناقص است.");
       sawEnd = true;

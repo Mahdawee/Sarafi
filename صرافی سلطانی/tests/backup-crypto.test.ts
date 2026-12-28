@@ -103,3 +103,14 @@ describe("streaming decrypt", () => {
     expect(res.chunks).toBe(SQL_CHUNKS.length);
   }, 30000);
 });
+
+describe("compression", () => {
+  it("shrinks repetitive SQL well below plaintext size", async () => {
+    const row = "INSERT INTO balances VALUES (123456, 'USD', 'علی سلطانی', 'افغانستان', 987.65);\n";
+    const chunks = Array.from({ length: 200 }, () => row.repeat(2000));
+    const file = await encodeAll(chunks);
+    const plainBytes = chunks.join("").length;
+    expect(file.length).toBeLessThan(plainBytes * 0.2);
+    expect(await decryptBackupText(file, PASS)).toBe(chunks.join(""));
+  }, 60000);
+});
