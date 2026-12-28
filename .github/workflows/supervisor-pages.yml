@@ -73,7 +73,17 @@ jobs:
             echo "::notice::Cloudflare secrets تنظیم نشده؛ این مرحله رد شد."
             exit 0
           fi
-          npx --yes wrangler@4.177.0 deploy --assets _site --name soltani --compatibility-date 2026-01-01
+          set +e
+          npx --yes wrangler@4.177.0 deploy --assets _site --name soltani --compatibility-date 2026-01-01 > cf-deploy.log 2>&1
+          rc=$?
+          set -e
+          if [ "$rc" -ne 0 ]; then
+            # خطای کوتاه و بدون اطلاعات حساس، برای بررسی از بخش annotations
+            msg=$(tail -n 25 cf-deploy.log | sed -E 's/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+/<email>/g; s/cfat_[A-Za-z0-9_-]+/<token>/g' | tr '\n' ' ' | tr -d '\r' | cut -c1-1800)
+            echo "::error title=Cloudflare deploy failed (exit $rc)::$msg"
+            exit "$rc"
+          fi
+          echo "Cloudflare Worker deployed."
 
       - name: خلاصهٔ انتشار
         if: always()
