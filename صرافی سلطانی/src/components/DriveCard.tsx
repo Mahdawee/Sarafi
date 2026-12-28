@@ -11,7 +11,7 @@ import {
 } from "../lib/driveSync";
 import { isTauri } from "../db/database";
 
-const CONSOLE_URL = "https://console.cloud.google.com/projectcreate";
+const CONSOLE_URL = "https://console.cloud.google.com/cloud-resource-manager";
 const CREDENTIALS_URL = "https://console.cloud.google.com/apis/credentials";
 const DRIVE_SEARCH_URL = "https://drive.google.com/drive/search?q=Sarafi-Backups";
 
@@ -217,11 +217,11 @@ export function DriveCard({ onConnectionChange }: { onConnectionChange: (connect
         {!configured && (
           <div className="grid" style={{ gap: 8 }}>
             <p className="muted-note" style={{ margin: 0 }}>
-              یک بار در Google Cloud پروژه بسازید و شناسهٔ کلاینت نوع «Desktop app» بگیرید. کلید مخفی را هرگز وارد نکنید.
+              اگر قبلاً پروژه یا کلاینت ساخته‌اید، همان‌ها را انتخاب کنید و دوباره نسازید. فقط اگر چیزی وجود ندارد، یک پروژه و یک کلاینت از نوع «Desktop app» بسازید. کلید مخفی را هرگز در چت وارد نکنید.
             </p>
             <div className="row" style={{ gap: 8, flexWrap: "wrap" }}>
-              <button className="btn" disabled={!!busy} onClick={() => openExternal(CONSOLE_URL)}><ExternalLink size={16} /> ۱) ساخت پروژه در Google Cloud</button>
-              <button className="btn" disabled={!!busy} onClick={() => openExternal(CREDENTIALS_URL)}><ExternalLink size={16} /> ۲) ساخت شناسهٔ کلاینت</button>
+              <button className="btn" disabled={!!busy} onClick={() => openExternal(CONSOLE_URL)}><ExternalLink size={16} /> ۱) انتخاب پروژهٔ موجود (یا ساخت در صورت نبودن)</button>
+              <button className="btn" disabled={!!busy} onClick={() => openExternal(CREDENTIALS_URL)}><ExternalLink size={16} /> ۲) انتخاب کلاینت Desktop موجود (یا ساخت در صورت نبودن)</button>
             </div>
             <label>شناسهٔ کلاینت (پایان‌یافته به apps.googleusercontent.com)
               <input type="text" dir="ltr" value={clientInput} onChange={(e) => setClientInput(e.target.value)} placeholder="123456789-abc.apps.googleusercontent.com" />

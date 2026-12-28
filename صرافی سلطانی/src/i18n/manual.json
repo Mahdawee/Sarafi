@@ -7110,5 +7110,17 @@
 "ورود دوباره (تغییر حساب)": {
 "en": "Sign in again (change account)",
 "ps": "بیا ننوتل (حساب بدلول)"
+},
+"اگر قبلاً پروژه یا کلاینت ساخته‌اید، همان‌ها را انتخاب کنید و دوباره نسازید. فقط اگر چیزی وجود ندارد، یک پروژه و یک کلاینت از نوع «Desktop app» بسازید. کلید مخفی را هرگز در چت وارد نکنید.": {
+"en": "If you already have a project or client, select it and do not create a new one. Only if nothing exists, create one project and one “Desktop app” client. Never enter the client secret in chat.",
+"ps": "که مخکې پروژه یا کلاینت جوړ کړی وي، هماغه وټاکئ او بیا مه جوړوئ. یوازې که هېڅ نه وي، یو پروژه او یو «Desktop app» کلاینت جوړ کړئ. کلیدي مخفي هېڅکله په چت کې مه لیکئ."
+},
+"۱) انتخاب پروژهٔ موجود (یا ساخت در صورت نبودن)": {
+"en": "1) Select an existing project (or create one if none)",
+"ps": "۱) موجوده پروژه وټاکئ (که نه وي جوړه کړئ)"
+},
+"۲) انتخاب کلاینت Desktop موجود (یا ساخت در صورت نبودن)": {
+"en": "2) Select an existing Desktop client (or create one if none)",
+"ps": "۲) موجود Desktop کلاینت وټاکئ (که نه وي جوړ کړئ)"
 }
 }
