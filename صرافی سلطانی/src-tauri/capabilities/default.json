@@ -24,6 +24,8 @@
     "fs:allow-read-dir",
     "fs:allow-remove",
     "fs:allow-open",
+    "fs:allow-read",
+    "fs:allow-close",
     {
       "identifier": "fs:scope",
       "allow": [
