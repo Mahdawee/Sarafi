@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
-import { FolderOpen, ShieldCheck, Loader2, RotateCcw } from "lucide-react";
+import { FolderOpen, ShieldCheck, Loader2, RotateCcw, Cloud, CloudOff, Download } from "lucide-react";
+import { isDriveConfigured } from "../lib/driveConfig";
+import { connectDrive, disconnectDrive, isDriveConnected, ensureBackupFolder, listDriveBackups, type DriveBackupFile } from "../lib/driveSync";
 import { BACKUP_MIN_PASSPHRASE } from "../lib/backupCrypto";
 import {
   getFullBackupConfig,
@@ -7,6 +9,7 @@ import {
   isFullBackupSupported,
   runFullBackup,
   restoreFullBackupToSql,
+  downloadDriveBackupToLocal,
   setFullBackupSessionPassphrase,
   clearFullBackupSessionPassphrase,
   hasFullBackupSessionPassphrase,
@@ -30,8 +33,13 @@ export function FullBackupSettings() {
   const [notice, setNotice] = useState<{ ok: boolean; text: string } | null>(null);
   const [restoreFile, setRestoreFile] = useState("");
   const [restorePass, setRestorePass] = useState("");
+  const [driveOn, setDriveOn] = useState(false);
+  const [driveFiles, setDriveFiles] = useState<DriveBackupFile[] | null>(null);
 
-  useEffect(() => { setCfg(getFullBackupConfig()); }, []);
+  useEffect(() => {
+    setCfg(getFullBackupConfig());
+    void isDriveConnected().then(setDriveOn);
+  }, []);
 
   if (!isFullBackupSupported()) return null;
 
@@ -113,6 +121,65 @@ export function FullBackupSettings() {
     }
   }
 
+  async function doConnectDrive() {
+    setBusy("backup"); setNotice(null);
+    try {
+      await connectDrive();
+      setDriveOn(true);
+      saveFullBackupConfig({ driveUpload: true });
+      refresh();
+      setNotice({ ok: true, text: "Google Drive وصل شد. بکاپ‌ها از این به بعد در Drive هم ذخیره می‌شوند." });
+    } catch (e: any) {
+      setNotice({ ok: false, text: e?.message ?? String(e) });
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function doDisconnectDrive() {
+    try {
+      await disconnectDrive();
+      setDriveOn(false);
+      setDriveFiles(null);
+      saveFullBackupConfig({ driveUpload: false });
+      refresh();
+      setNotice({ ok: true, text: "اتصال Google Drive از این کامپیوتر حذف شد. فایل‌های داخل Drive دست‌نخورده ماندند." });
+    } catch (e: any) {
+      setNotice({ ok: false, text: e?.message ?? String(e) });
+    }
+  }
+
+  async function loadDriveList() {
+    setBusy("backup"); setNotice(null);
+    try {
+      const folder = await ensureBackupFolder();
+      setDriveFiles(await listDriveBackups(folder));
+    } catch (e: any) {
+      setNotice({ ok: false, text: e?.message ?? String(e) });
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function restoreFromDrive(f: DriveBackupFile) {
+    if (restorePass.length < BACKUP_MIN_PASSPHRASE) { setNotice({ ok: false, text: "رمز همین بکاپ را در کادر بازیابی وارد کنید." }); return; }
+    const { save } = await import("@tauri-apps/plugin-dialog");
+    const localBk = await save({ defaultPath: f.name, filters: [{ name: "بکاپ رمزشده", extensions: ["sbk"] }] });
+    if (!localBk) return;
+    const outSql = await save({ defaultPath: "sarafi-restored.sql", filters: [{ name: "SQL", extensions: ["sql"] }] });
+    if (!outSql) return;
+    setBusy("restore"); setNotice(null);
+    try {
+      await downloadDriveBackupToLocal(f.id, localBk);
+      const r = await restoreFullBackupToSql(localBk, restorePass, outSql);
+      setNotice({ ok: true, text: `از Drive دانلود و به SQL بازیابی شد (${r.chunks} تکه): ${outSql}. فایل SQL ساده است؛ بعد از وارد کردن حذفش کنید.` });
+    } catch (e: any) {
+      setNotice({ ok: false, text: e?.message ?? String(e) });
+    } finally {
+      setBusy(null);
+    }
+  }
+
   const due = cfg.lastAt ? new Date(Date.parse(cfg.lastAt) + BACKUP_AUTO_INTERVAL_MS).toLocaleString("fa-IR") : "—";
 
   return (
@@ -157,6 +224,43 @@ export function FullBackupSettings() {
             </div>
           )}
         </div>
+
+        <hr style={{ margin: "16px 0", opacity: 0.3 }} />
+
+        {isDriveConfigured() && (
+          <>
+            <hr style={{ margin: "16px 0", opacity: 0.3 }} />
+            <h4 style={{ margin: "0 0 8px" }}>Google Drive</h4>
+            <p className="muted-note" style={{ marginTop: 0 }}>
+              بکاپ رمزشده در پوشهٔ Sarafi-Backups داخل Drive خودتان ذخیره می‌شود. برنامه فقط به فایل‌های خودش دسترسی دارد.
+            </p>
+            <div className="grid" style={{ gap: 8 }}>
+              {!driveOn ? (
+                <button className="btn btn-primary" disabled={!!busy} onClick={doConnectDrive}>
+                  {busy === "backup" ? <Loader2 className="spin" size={16} /> : <Cloud size={16} />} اتصال به Google Drive
+                </button>
+              ) : (
+                <>
+                  <label className="row" style={{ gap: 8 }}>
+                    <input type="checkbox" checked={cfg.driveUpload} disabled={!!busy} onChange={(e) => { saveFullBackupConfig({ driveUpload: e.target.checked }); refresh(); }} />
+                    بعد از هر بکاپ، نسخه‌ای در Drive هم ذخیره شود
+                  </label>
+                  <div className="row" style={{ gap: 8, flexWrap: "wrap" }}>
+                    <button className="btn" disabled={!!busy} onClick={loadDriveList}><Download size={16} /> فهرست بکاپ‌های Drive</button>
+                    <button className="btn" disabled={!!busy} onClick={doDisconnectDrive}><CloudOff size={16} /> قطع اتصال از این کامپیوتر</button>
+                  </div>
+                </>
+              )}
+              {driveFiles && driveFiles.length === 0 && <div className="muted-note">هنوز بکاپی در Drive نیست.</div>}
+              {driveFiles?.map((f) => (
+                <div key={f.id} className="row" style={{ gap: 8, justifyContent: "space-between" }}>
+                  <span className="muted-note">{f.name} — {(f.size / 1048576).toFixed(1)} MB</span>
+                  <button className="btn" disabled={!!busy} onClick={() => restoreFromDrive(f)}>بازیابی از این نسخه</button>
+                </div>
+              ))}
+            </div>
+          </>
+        )}
 
         <hr style={{ margin: "16px 0", opacity: 0.3 }} />
 

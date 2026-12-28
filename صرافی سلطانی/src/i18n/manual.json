@@ -6862,5 +6862,49 @@
 "پوشهٔ بکاپ:": {
 "en": "Backup folder:",
 "ps": "د بیک اپ فولډر:"
+},
+"Google Drive وصل شد. بکاپ‌ها از این به بعد در Drive هم ذخیره می‌شوند.": {
+"en": "Google Drive connected. Backups will also be saved to Drive from now on.",
+"ps": "Google Drive وصل شو. بیک اپونه اوس په Drive کې هم ساتل کیږي."
+},
+"اتصال Google Drive از این کامپیوتر حذف شد. فایل‌های داخل Drive دست‌نخورده ماندند.": {
+"en": "Google Drive disconnected from this computer. Files in Drive were not touched.",
+"ps": "Google Drive له دې کمپیوټر نه ډیسکنیکت شو. په Drive کې دوسیې نه دي بدلې شوې."
+},
+"اتصال به Google Drive": {
+"en": "Connect to Google Drive",
+"ps": "Google Drive ته وصل شئ"
+},
+"از Drive دانلود و به SQL بازیابی شد ({{0}} تکه): {{1}}. فایل SQL ساده است؛ بعد از وارد کردن حذفش کنید.": {
+"en": "Downloaded from Drive and restored to SQL ({{0}} parts): {{1}}. The SQL file is plain text; delete it after importing.",
+"ps": "له Drive نه ډاونلوډ او SQL ته بیرته راوستل شو ({{0}} برخې): {{1}}. د SQL دوسیه ساده ده؛ وارد کولو وروسته ړنگه یې کړئ."
+},
+"بازیابی از این نسخه": {
+"en": "Restore this copy",
+"ps": "دا نسخه بیرته راوستل"
+},
+"بعد از هر بکاپ، نسخه‌ای در Drive هم ذخیره شود": {
+"en": "Also save a copy to Drive after each backup",
+"ps": "هر بیک اپ وروسته په Drive کې هم یوه نسخه وساتل شي"
+},
+"بکاپ رمزشده در پوشهٔ Sarafi-Backups داخل Drive خودتان ذخیره می‌شود. برنامه فقط به فایل‌های خودش دسترسی دارد.": {
+"en": "Encrypted backups are saved in the Sarafi-Backups folder in your Drive. The app only accesses its own files.",
+"ps": "ينکريپټ شوي بیک اپونه ستاسو Drive کې د Sarafi-Backups فولډر کې ساتل کیږي. برنامه یوازې خپلې دوسیې ګوري."
+},
+"رمز همین بکاپ را در کادر بازیابی وارد کنید.": {
+"en": "Enter this backup's password in the restore box.",
+"ps": "د همدې بیک اپ پټنوم د بیرته راوستلو کټه کې ولیکئ."
+},
+"فهرست بکاپ‌های Drive": {
+"en": "List Drive backups",
+"ps": "د Drive بیک اپونه وښایاست"
+},
+"قطع اتصال از این کامپیوتر": {
+"en": "Disconnect from this computer",
+"ps": "له دې کمپیوټر نه ډیسکنیکت"
+},
+"هنوز بکاپی در Drive نیست.": {
+"en": "No backups in Drive yet.",
+"ps": "تر اوسه په Drive کې بیک اپ نشته."
 }
 }

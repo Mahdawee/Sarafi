@@ -27,6 +27,8 @@ serde_json = { version = "1", features = ["preserve_order"] }
 
 # این افزونه فقط برای دسکتاپ است و در بیلد اندروید/iOS کامپایل نمی‌شود.
 [target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]
+# توکن Google Drive در Windows Credential Manager (فقط دسکتاپ)
+keyring = { version = "3", features = ["windows-native"] }
 tauri-plugin-single-instance = "2"
 
 [profile.release]

@@ -12,6 +12,7 @@ use tauri_plugin_fs::{FsExt, OpenOptions};
 
 mod db_gate;
 mod github_publish;
+mod drive_oauth;
 
 struct BackupSession {
     path: PathBuf,
@@ -112,7 +113,7 @@ pub fn run() {
     builder
         .manage(BackupSessions::default())
         .manage(db_gate::DbState::default())
-        .invoke_handler(tauri::generate_handler![backup_begin, backup_chunk, backup_finish, backup_abort, save_file_bytes, db_gate::db_init, db_gate::db_select, db_gate::db_execute, db_gate::db_close, db_gate::activation_save, db_gate::activation_clear, db_gate::activation_status, github_publish::supervisor_github_publish, github_publish::supervisor_gh_diagnose, github_publish::open_supervisor_site])
+        .invoke_handler(tauri::generate_handler![backup_begin, backup_chunk, backup_finish, backup_abort, save_file_bytes, db_gate::db_init, db_gate::db_select, db_gate::db_execute, db_gate::db_close, db_gate::activation_save, db_gate::activation_clear, db_gate::activation_status, github_publish::supervisor_github_publish, github_publish::supervisor_gh_diagnose, github_publish::open_supervisor_site, drive_oauth::drive_open_url, drive_oauth::drive_oauth_wait, drive_oauth::drive_token_save, drive_oauth::drive_token_load, drive_oauth::drive_token_clear])
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_fs::init())
         .setup(|_app| {

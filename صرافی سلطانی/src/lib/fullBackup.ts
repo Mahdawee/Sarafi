@@ -10,6 +10,7 @@
  *   آن فایل SQL ساده داده‌های مشتری را دارد؛ بعد از بازیابی باید حذف شود.
  */
 import { isTauri } from "../db/database";
+import { isDriveConnected, ensureBackupFolder, uploadResumable, listDriveBackups, deleteDriveFile } from "./driveSync";
 import { sqlDumpChunks } from "../db/export";
 import {
   createBackupEncoder,
@@ -24,6 +25,8 @@ const FILE_RE = /^sarafi-backup-\d{8}-\d{6}\.sbk$/;
 
 export interface FullBackupConfig {
   folder: string;
+  /** بعد از هر بکاپ محلی، یک نسخه در Google Drive مشتری هم ذخیره شود. */
+  driveUpload: boolean;
   autoEnabled: boolean;
   lastAt: string | null;
   lastOk: boolean | null;
@@ -35,10 +38,12 @@ export interface FullBackupResult {
   chunks: number;
   pruned: number;
   pruneError: string | null;
+  driveFileId: string | null;
+  driveError: string | null;
 }
 
 function defaultConfig(): FullBackupConfig {
-  return { folder: "", autoEnabled: false, lastAt: null, lastOk: null, lastMessage: "" };
+  return { folder: "", driveUpload: false, autoEnabled: false, lastAt: null, lastOk: null, lastMessage: "" };
 }
 
 export function getFullBackupConfig(): FullBackupConfig {
@@ -137,16 +142,60 @@ export async function runFullBackup(
       if (chunks % 50 === 0) onProgress?.(`رمزنگاری و نوشتن… ${chunks} تکه`, 50);
     }
     await invoke("backup_chunk", { id, text: await enc.finish() });
-    await invoke("backup_finish", { id });
+    const size = Number(await invoke<number>("backup_finish", { id }));
     id = null;
+
+    // ۲) نسخهٔ Drive (اختیاری): خطای Drive بکاپ محلی را خراب نمی‌کند.
+    let driveFileId: string | null = null;
+    let driveError: string | null = null;
+    let driveMsg = "";
+    if (cfg.driveUpload && (await isDriveConnected())) {
+      try {
+        onProgress?.("آپلود به Google Drive…", 90);
+        const folderId = await ensureBackupFolder();
+        const { open } = await import("@tauri-apps/plugin-fs");
+        const handle = await open(path, { read: true });
+        try {
+          // خواندن ترتیبی (بدون seek، چون مجوز seek در برنامه تعریف نشده است).
+          let position = 0;
+          driveFileId = await uploadResumable({
+            name: backupFileName(),
+            size,
+            folderId,
+            readRange: async (start, length) => {
+              if (start !== position) throw new Error("ترتیب خواندن فایل بکاپ درست نیست.");
+              const buf = new Uint8Array(new ArrayBuffer(length));
+              let got = 0;
+              while (got < length) {
+                const n = await handle.read(buf.subarray(got));
+                if (n === null || n === 0) break;
+                got += n;
+              }
+              if (got !== length) throw new Error("فایل بکاپ کوتاه‌تر از حجم ثبت‌شده است.");
+              position += length;
+              return buf;
+            },
+          });
+          const remote = await listDriveBackups(folderId);
+          const old = remote.slice(BACKUP_RETENTION);
+          for (const f of old) await deleteDriveFile(f.id);
+          driveMsg = ` — در Drive ذخیره شد${old.length ? `، ${old.length} نسخهٔ قدیمی حذف شد` : ""}`;
+        } finally {
+          await handle.close().catch(() => undefined);
+        }
+      } catch (e: any) {
+        driveError = String(e?.message ?? e);
+        driveMsg = ` — آپلود به Drive ناموفق: ${driveError}`;
+      }
+    }
 
     onProgress?.("پاک‌سازی نسخه‌های قدیمی…", 98);
     const pruned = await pruneBackups(cfg.folder);
-    const msg = `بکاپ رمزشده ذخیره شد (${chunks} تکه)` +
+    const msg = `بکاپ رمزشده ذخیره شد (${chunks} تکه)${driveMsg}` +
       (pruned.error ? ` — پاک‌سازی نسخه‌های قدیمی انجام نشد: ${pruned.error}` : pruned.removed ? ` — ${pruned.removed} نسخهٔ قدیمی حذف شد` : "");
     saveFullBackupConfig({ lastAt: new Date().toISOString(), lastOk: true, lastMessage: msg });
     onProgress?.("بکاپ کامل شد", 100);
-    return { path, chunks, pruned: pruned.removed, pruneError: pruned.error };
+    return { path, chunks, pruned: pruned.removed, pruneError: pruned.error, driveFileId, driveError };
   } catch (e: any) {
     if (id) {
       try { await invoke("backup_abort", { id }); } catch { /* noop */ }
@@ -246,4 +295,21 @@ export function startFullAutoBackup(): void {
 export function stopFullAutoBackup(): void {
   if (timer) clearInterval(timer);
   timer = null;
+}
+
+/** دانلود یک بکاپ از Drive به مسیر محلی (برای بازیابی). */
+export async function downloadDriveBackupToLocal(fileId: string, localPath: string): Promise<number> {
+  const { invoke } = await import("@tauri-apps/api/core");
+  const { downloadDriveFile } = await import("./driveSync");
+  const id = await invoke<string>("backup_begin", { path: localPath });
+  try {
+    const bytes = await downloadDriveFile(fileId, async (text) => {
+      await invoke("backup_chunk", { id, text });
+    });
+    await invoke("backup_finish", { id });
+    return bytes;
+  } catch (e) {
+    try { await invoke("backup_abort", { id }); } catch { /* noop */ }
+    throw e;
+  }
 }

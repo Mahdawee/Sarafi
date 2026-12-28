@@ -1,0 +1,294 @@
+/**
+ * همگام‌سازی بکاپ‌های رمزشده با Google Drive مشتری (فقط دسکتاپ).
+ *
+ * - ورود با OAuth و PKCE؛ کلید مخفی لازم نیست. شناسهٔ کلاینت در driveConfig.ts است.
+ * - مجوز drive.file: برنامه فقط فایل‌های خودش را می‌بیند.
+ * - توکن تازه‌سازی فقط در Windows Credential Manager ذخیره می‌شود؛ توکن دسترسی فقط در حافظه.
+ * - آپلود فایل‌های بزرگ با «آپلود قابل‌ادامه» و تکه‌های ۶۴ مگابایتی انجام می‌شود.
+ * - فایل‌های .sbk کاملاً ASCII هستند، پس دانلود هم با همان نوشتن متنی بومی انجام می‌شود.
+ */
+import { isTauri } from "../db/database";
+import { GOOGLE_CLIENT_ID, DRIVE_FOLDER_NAME } from "./driveConfig";
+
+export const DRIVE_REDIRECT_PORT = 53682;
+export const DRIVE_REDIRECT_URI = `http://127.0.0.1:${DRIVE_REDIRECT_PORT}/callback`;
+export const DRIVE_SCOPE = "https://www.googleapis.com/auth/drive.file";
+/** باید مضرب ۲۵۶ کیلوبایت باشد (الزام Google). */
+export const UPLOAD_CHUNK_BYTES = 64 * 1024 * 1024;
+const MAX_CHUNK_RETRIES = 3;
+const FILE_PREFIX = "sarafi-backup-";
+
+/* ---------------- PKCE ---------------- */
+
+function base64Url(bytes: Uint8Array): string {
+  let bin = "";
+  for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+  return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+
+/** verifier تصادفی ۴۳ نویسه‌ای (RFC 7636). */
+export function makeCodeVerifier(): string {
+  const bytes = globalThis.crypto.getRandomValues(new Uint8Array(new ArrayBuffer(32)));
+  return base64Url(bytes);
+}
+
+export async function codeChallengeOf(verifier: string): Promise<string> {
+  const digest = await globalThis.crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier));
+  return base64Url(new Uint8Array(digest));
+}
+
+export function makeState(): string {
+  const bytes = globalThis.crypto.getRandomValues(new Uint8Array(new ArrayBuffer(24)));
+  return base64Url(bytes);
+}
+
+export function buildAuthUrl(args: { clientId: string; challenge: string; state: string }): string {
+  const p = new URLSearchParams({
+    client_id: args.clientId,
+    redirect_uri: DRIVE_REDIRECT_URI,
+    response_type: "code",
+    scope: DRIVE_SCOPE,
+    code_challenge: args.challenge,
+    code_challenge_method: "S256",
+    access_type: "offline",
+    prompt: "consent",
+    state: args.state,
+  });
+  return `https://accounts.google.com/o/oauth2/v2/auth?${p.toString()}`;
+}
+
+/* ---------------- توکن ---------------- */
+
+interface TokenResponse {
+  access_token: string;
+  expires_in: number;
+  refresh_token?: string;
+}
+
+let accessCache: { token: string; expiresAt: number } | null = null;
+
+async function postToken(body: Record<string, string>): Promise<TokenResponse> {
+  const res = await fetch("https://oauth2.googleapis.com/token", {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams(body).toString(),
+  });
+  const json = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    throw new Error(`Google پاسخ خطا داد (${res.status}): ${json.error_description ?? json.error ?? "نامشخص"}`);
+  }
+  return json as TokenResponse;
+}
+
+async function invokeCmd<T = unknown>(cmd: string, args?: Record<string, unknown>): Promise<T> {
+  const { invoke } = await import("@tauri-apps/api/core");
+  return invoke<T>(cmd, args);
+}
+
+/** ورود کامل: مرورگر باز می‌شود، کد برمی‌گردد، و توکن تازه‌سازی ذخیره می‌شود. */
+export async function connectDrive(): Promise<void> {
+  if (!isTauri()) throw new Error("اتصال Google Drive فقط در نسخهٔ نصبی دسکتاپ است.");
+  if (!GOOGLE_CLIENT_ID) throw new Error("شناسهٔ کلاینت Google در برنامه تنظیم نشده است (driveConfig.ts).");
+
+  const verifier = makeCodeVerifier();
+  const challenge = await codeChallengeOf(verifier);
+  const state = makeState();
+  const url = buildAuthUrl({ clientId: GOOGLE_CLIENT_ID, challenge, state });
+
+  // اول شنونده را فعال می‌کنیم، بعد مرورگر را باز می‌کنیم.
+  const waiting = invokeCmd<string>("drive_oauth_wait", { port: DRIVE_REDIRECT_PORT, state });
+  await invokeCmd("drive_open_url", { url });
+  const code = await waiting;
+
+  const tokens = await postToken({
+    client_id: GOOGLE_CLIENT_ID,
+    code,
+    code_verifier: verifier,
+    grant_type: "authorization_code",
+    redirect_uri: DRIVE_REDIRECT_URI,
+  });
+  if (!tokens.refresh_token) throw new Error("Google توکن تازه‌سازی نداد. دوباره وصل شوید.");
+  await invokeCmd("drive_token_save", { token: tokens.refresh_token });
+  accessCache = { token: tokens.access_token, expiresAt: Date.now() + tokens.expires_in * 1000 };
+}
+
+export async function isDriveConnected(): Promise<boolean> {
+  if (!isTauri()) return false;
+  try {
+    return !!(await invokeCmd<string | null>("drive_token_load"));
+  } catch {
+    return false;
+  }
+}
+
+export async function disconnectDrive(): Promise<void> {
+  accessCache = null;
+  await invokeCmd("drive_token_clear");
+}
+
+/** توکن دسترسی معتبر؛ در صورت نیاز با توکن تازه‌سازی تمدید می‌شود. */
+export async function getAccessToken(): Promise<string> {
+  if (accessCache && accessCache.expiresAt - Date.now() > 60_000) return accessCache.token;
+  const refresh = await invokeCmd<string | null>("drive_token_load");
+  if (!refresh) throw new Error("Google Drive وصل نیست. ابتدا اتصال را انجام دهید.");
+  const tokens = await postToken({
+    client_id: GOOGLE_CLIENT_ID,
+    refresh_token: refresh,
+    grant_type: "refresh_token",
+  });
+  accessCache = { token: tokens.access_token, expiresAt: Date.now() + tokens.expires_in * 1000 };
+  return tokens.access_token;
+}
+
+/* ---------------- Drive API ---------------- */
+
+async function driveJson(url: string, init: RequestInit = {}): Promise<any> {
+  const token = await getAccessToken();
+  const res = await fetch(url, {
+    ...init,
+    headers: { Authorization: `Bearer ${token}`, ...(init.headers ?? {}) },
+  });
+  const text = await res.text();
+  const json = text ? JSON.parse(text) : {};
+  if (!res.ok) throw new Error(`Google Drive خطا داد (${res.status}): ${json?.error?.message ?? "نامشخص"}`);
+  return json;
+}
+
+/** شناسهٔ پوشهٔ بکاپ در Drive (در صورت نبودن ساخته می‌شود). */
+export async function ensureBackupFolder(): Promise<string> {
+  const q = `name = '${DRIVE_FOLDER_NAME}' and mimeType = 'application/vnd.google-apps.folder' and trashed = false`;
+  const found = await driveJson(
+    `https://www.googleapis.com/drive/v3/files?q=${encodeURIComponent(q)}&fields=files(id,name)&spaces=drive`
+  );
+  if (found.files?.length) return found.files[0].id as string;
+  const created = await driveJson("https://www.googleapis.com/drive/v3/files?fields=id", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ name: DRIVE_FOLDER_NAME, mimeType: "application/vnd.google-apps.folder" }),
+  });
+  return created.id as string;
+}
+
+/** بازه‌های تکه‌ها برای آپلود قابل‌ادامه. */
+export function planChunks(size: number, chunk: number = UPLOAD_CHUNK_BYTES): Array<{ start: number; end: number }> {
+  if (size <= 0) return [];
+  const out: Array<{ start: number; end: number }> = [];
+  for (let start = 0; start < size; start += chunk) {
+    out.push({ start, end: Math.min(size, start + chunk) - 1 });
+  }
+  return out;
+}
+
+export function contentRange(start: number, end: number, total: number): string {
+  return `bytes ${start}-${end}/${total}`;
+}
+
+/**
+ * آپلود فایل محلی به Drive با آپلود قابل‌ادامه.
+ * readRange(start, length) باید بایت‌های همان بازه را برگرداند.
+ */
+export async function uploadResumable(args: {
+  name: string;
+  size: number;
+  folderId: string;
+  readRange: (start: number, length: number) => Promise<Uint8Array>;
+  onProgress?: (percent: number) => void;
+}): Promise<string> {
+  const token = await getAccessToken();
+  const init = await fetch("https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable&fields=id", {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${token}`,
+      "Content-Type": "application/json; charset=UTF-8",
+      "X-Upload-Content-Type": "application/octet-stream",
+      "X-Upload-Content-Length": String(args.size),
+    },
+    body: JSON.stringify({ name: args.name, parents: [args.folderId] }),
+  });
+  if (!init.ok) throw new Error(`شروع آپلود در Drive ناموفق بود (${init.status}).`);
+  const location = init.headers.get("Location");
+  if (!location) throw new Error("Drive آدرس آپلود نداد (تنظیمات CORS یا پاسخ Google).");
+
+  const ranges = planChunks(args.size);
+  for (let i = 0; i < ranges.length; i++) {
+    const { start, end } = ranges[i];
+    // هر تکه یک بار خوانده می‌شود و در تلاش‌های مجدد همان بایت‌ها دوباره فرستاده می‌شوند.
+    const body = await args.readRange(start, end - start + 1);
+    let attempt = 0;
+    while (true) {
+      const res = await fetch(location, {
+        method: "PUT",
+        headers: { "Content-Range": contentRange(start, end, args.size) },
+        body: body as BodyInit,
+      });
+      if (res.status === 200 || res.status === 201) {
+        args.onProgress?.(100);
+        const json = await res.json();
+        return json.id as string;
+      }
+      if (res.status === 308) break;
+      if (res.status >= 500 && attempt < MAX_CHUNK_RETRIES) {
+        attempt++;
+        await new Promise((r) => setTimeout(r, 1000 * 2 ** attempt));
+        continue;
+      }
+      throw new Error(`آپلود تکهٔ ${i + 1} از ${ranges.length} ناموفق بود (${res.status}).`);
+    }
+    args.onProgress?.(Math.round(((i + 1) / ranges.length) * 100));
+  }
+  throw new Error("آپلود کامل نشد.");
+}
+
+export interface DriveBackupFile {
+  id: string;
+  name: string;
+  size: number;
+  createdTime: string;
+}
+
+/** فهرست بکاپ‌های برنامه در Drive، جدید به قدیم. */
+export async function listDriveBackups(folderId: string): Promise<DriveBackupFile[]> {
+  const q = `'${folderId}' in parents and trashed = false and name contains '${FILE_PREFIX}'`;
+  const json = await driveJson(
+    `https://www.googleapis.com/drive/v3/files?q=${encodeURIComponent(q)}&fields=files(id,name,size,createdTime)&orderBy=name%20desc&pageSize=200&spaces=drive`
+  );
+  return (json.files ?? []).map((f: any) => ({
+    id: f.id,
+    name: f.name,
+    size: Number(f.size ?? 0),
+    createdTime: f.createdTime,
+  }));
+}
+
+export async function deleteDriveFile(id: string): Promise<void> {
+  const token = await getAccessToken();
+  const res = await fetch(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(id)}`, {
+    method: "DELETE",
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  if (!res.ok && res.status !== 404) throw new Error(`حذف فایل در Drive ناموفق بود (${res.status}).`);
+}
+
+/**
+ * دانلود فایل Drive و نوشتن آن در مسیر محلی با نوشتن متنی بومی (فقط برای فایل‌های ASCII).
+ * writeText(text) هر تکه را می‌نویسد.
+ */
+export async function downloadDriveFile(id: string, writeText: (text: string) => Promise<void>): Promise<number> {
+  const token = await getAccessToken();
+  const res = await fetch(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(id)}?alt=media`, {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  if (!res.ok || !res.body) throw new Error(`دانلود از Drive ناموفق بود (${res.status}).`);
+  const reader = res.body.getReader();
+  const decoder = new TextDecoder("utf-8", { fatal: true });
+  let total = 0;
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    total += value.byteLength;
+    await writeText(decoder.decode(value, { stream: true }));
+  }
+  const tail = decoder.decode();
+  if (tail) await writeText(tail);
+  return total;
+}
