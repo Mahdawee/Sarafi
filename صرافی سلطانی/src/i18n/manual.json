@@ -7122,5 +7122,129 @@
 "۲) انتخاب کلاینت Desktop موجود (یا ساخت در صورت نبودن)": {
 "en": "2) Select an existing Desktop client (or create one if none)",
 "ps": "۲) موجود Desktop کلاینت وټاکئ (که نه وي جوړ کړئ)"
+},
+"Google Drive هنوز وصل نشده است. ابتدا از کارت Google Drive بالای همین بخش وصل شوید.": {
+"en": "Google Drive is not connected yet. First connect it from the Google Drive card above in this section.",
+"ps": "Google Drive لا نه دی وصل شوی. لومړی د همدې برخې په پورتني Google Drive کارت کې وصل شئ."
+},
+"» را تایپ کنید": {
+"en": "» to confirm",
+"ps": "» ولیکئ"
+},
+"ابزار پیشرفته: فقط تولید فایل SQL از بکاپ": {
+"en": "Advanced tool: only create a SQL file from the backup",
+"ps": "پرمختللې وسیله: یوازې د بیک اپ څخه SQL دوسیه جوړول"
+},
+"ادغام (پیشنهادی)": {
+"en": "Merge (recommended)",
+"ps": "ادغام (وړاندیز)"
+},
+"از Google Drive یا فایل محلی. قبل از هر بازیابی، بکاپ امنیتی از داده‌های فعلی گرفته می‌شود.": {
+"en": "From Google Drive or a local file. Before every restore, a safety backup of the current data is taken.",
+"ps": "د Google Drive یا محلي دوسیې څخه. هر بیرته راوستل دمخه د اوسنیو معلوماتو امنیتي بیک اپ اخیستل کیږي."
+},
+"این عمل داده‌های فعلی را جایگزین می‌کند.": {
+"en": "This replaces the current data.",
+"ps": "دا عمل اوسني معلومات بدلوي."
+},
+"بارگذاری فهرست بکاپ‌ها": {
+"en": "Load backup list",
+"ps": "د بیک اپونو لیست پورته کول"
+},
+"بازیابی انجام شد": {
+"en": "Restore completed",
+"ps": "بیرته راوستل پای ته ورسید"
+},
+"بازیابی تمام شد": {
+"en": "Restore finished",
+"ps": "بیرته راوستل پای ته ورسید"
+},
+"بازیابی یک‌کلیکی": {
+"en": "One-click restore",
+"ps": "یو کلیک بیرته راوستل"
+},
+"برای تأیید، کلمهٔ «": {
+"en": "To confirm, type the word «",
+"ps": "د تأیید لپاره، کلمه «"
+},
+"بررسی رمز و فایل": {
+"en": "Check passphrase and file",
+"ps": "رمز او دوسیه وګورئ"
+},
+"بکاپ امنیتی": {
+"en": "Safety backup",
+"ps": "امنیتي بیک اپ"
+},
+"بکاپ امنیتی داده‌های قبلی:": {
+"en": "Safety backup of previous data:",
+"ps": "د پخوانیو معلوماتو امنیتي بیک اپ:"
+},
+"حداقل {{0}} نویسه": {
+"en": "At least {{0}} characters",
+"ps": "لږ تر لږه {{0}} توري"
+},
+"ردیف‌های بکاپ به داده‌های فعلی اضافه یا به‌روزرسانی می‌شوند. چیزی پاک نمی‌شود.": {
+"en": "Backup rows are added to or updated in the current data. Nothing is deleted.",
+"ps": "د بیک اپ قطارونه اوسنیو معلوماتو ته اضافه یا تازه کیږي. هیڅ شی نه ړنگیږي."
+},
+"ردیف‌های واردشده": {
+"en": "Rows imported",
+"ps": "وارد شوي قطارونه"
+},
+"رمز ذخیره نمی‌شود. اگر رمز را گم کرده‌اید، این بکاپ قابل بازیابی نیست.": {
+"en": "The passphrase is not saved. If you lose it, this backup cannot be restored.",
+"ps": "رمز ندی ساتل کیږي. که رمز ورک شو، دا بیک اپ بیرته نه راوستل کیږي."
+},
+"شروع بازیابی امن": {
+"en": "Start safe restore",
+"ps": "خوندي بیرته راوستل پیل کړئ"
+},
+"شروع…": {
+"en": "Starting…",
+"ps": "پیلیږي…"
+},
+"فایل محلی": {
+"en": "Local file",
+"ps": "محلي دوسیه"
+},
+"لطفاً برنامه را نبندید. اگر خطایی رخ دهد، داده‌های فعلی دست‌نخورده می‌مانند.": {
+"en": "Please do not close the app. If an error occurs, the current data stays untouched.",
+"ps": "مهرباني وکړئ اپلیکیشن مه بندوئ. که تېروتنه وشي، اوسني معلومات نه بدلیږي."
+},
+"منبع بکاپ را انتخاب کنید.": {
+"en": "Choose a backup source.",
+"ps": "د بیک اپ سرچینه وټاکئ."
+},
+"هشدارها:": {
+"en": "Warnings:",
+"ps": "خبرداری:"
+},
+"همهٔ داده‌های فعلی پاک می‌شوند و فقط محتوای بکاپ می‌ماند. بکاپ امنیتی قبل از آن گرفته می‌شود.": {
+"en": "All current data is deleted and only the backup content remains. A safety backup is taken first.",
+"ps": "ټول اوسني معلومات ړنگیږي او یوازې د بیک اپ منځپانګه پاتې کیږي. دمخه امنیتي بیک اپ اخیستل کیږي."
+},
+"وارد کردن داده‌ها": {
+"en": "Import data",
+"ps": "معلومات وارد کول"
+},
+"ورود دوباره به برنامه": {
+"en": "Sign in again",
+"ps": "بیا برنامې ته ننوتل"
+},
+"پایان": {
+"en": "Done",
+"ps": "پای"
+},
+"۱) منبع بکاپ": {
+"en": "1) Backup source",
+"ps": "۱) د بیک اپ سرچینه"
+},
+"۲) رمز همین بکاپ": {
+"en": "2) Passphrase for this backup",
+"ps": "۲) د همدې بیک اپ رمز"
+},
+"۳) نوع بازیابی": {
+"en": "3) Restore type",
+"ps": "۳) د بیرته راوستل ډول"
 }
 }

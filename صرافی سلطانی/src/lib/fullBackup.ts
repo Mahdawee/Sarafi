@@ -287,9 +287,15 @@ export function isBackupDue(lastAt: string | null, now: number): boolean {
   return now - t >= BACKUP_AUTO_INTERVAL_MS;
 }
 
+let restoring = false;
+/** وقتی بازیابی در جریان است، بکاپ خودکار شروع نمی‌شود. */
+export function setFullRestoreActive(active: boolean): void {
+  restoring = active;
+}
+
 async function tick(): Promise<void> {
   const cfg = getFullBackupConfig();
-  if (!cfg.autoEnabled || !cfg.folder || !sessionPassphrase || running) return;
+  if (!cfg.autoEnabled || !cfg.folder || !sessionPassphrase || running || restoring) return;
   if (!isBackupDue(cfg.lastAt, Date.now())) return;
   try {
     await runFullBackup(sessionPassphrase);
@@ -306,6 +312,51 @@ export function startFullAutoBackup(): void {
 export function stopFullAutoBackup(): void {
   if (timer) clearInterval(timer);
   timer = null;
+}
+
+/** نام موقت برای دانلود نسخهٔ Drive (رمزشده) داخل پوشهٔ بکاپ؛ در پایان حذف می‌شود. */
+export function restoreTempPath(): string | null {
+  const cfg = getFullBackupConfig();
+  return cfg.folder ? joinFolder(cfg.folder, "sarafi-restore-download.sbk") : null;
+}
+
+/**
+ * رمزگشایی جریانی بایت‌های یک بکاپ به یک File در حافظه.
+ * SQL ساده هرگز روی دیسک نوشته نمی‌شود. اگر رمز اشتباه باشد یا فایل ناقص باشد، خطا می‌دهد
+ * و هیچ داده‌ای تغییر نمی‌کند (چون هنوز چیزی وارد دیتابیس نشده است).
+ */
+export async function decryptBackupBytesToFile(
+  source: AsyncIterable<Uint8Array>,
+  passphrase: string
+): Promise<{ file: File; chunks: number }> {
+  const parts: string[] = [];
+  const res = await decryptBackupStream(source, passphrase, (sql) => {
+    parts.push(sql);
+  });
+  return { file: new File(parts, "sarafi-restore.sql", { type: "application/sql" }), chunks: res.chunks };
+}
+
+/** خواندن یک فایل .sbk محلی و تبدیل آن به File SQL در حافظه. */
+export async function decryptBackupToFile(
+  backupPath: string,
+  passphrase: string
+): Promise<{ file: File; chunks: number }> {
+  if (!isFullBackupSupported()) throw new Error("بازیابی بکاپ کامل فقط در نسخهٔ نصبی دسکتاپ در دسترس است.");
+  const { open } = await import("@tauri-apps/plugin-fs");
+  const handle = await open(backupPath, { read: true });
+  async function* readBytes(): AsyncGenerator<Uint8Array> {
+    const buf = new Uint8Array(new ArrayBuffer(1024 * 1024));
+    try {
+      while (true) {
+        const n = await handle.read(buf);
+        if (n === null || n === 0) break;
+        yield buf.slice(0, n);
+      }
+    } finally {
+      try { await handle.close(); } catch { /* بستن فایل خطای اصلی را پنهان نکند */ }
+    }
+  }
+  return decryptBackupBytesToFile(readBytes(), passphrase);
 }
 
 /** دانلود یک بکاپ از Drive به مسیر محلی (برای بازیابی). */
