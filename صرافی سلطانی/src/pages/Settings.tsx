@@ -796,6 +796,34 @@ function BackupTab() {
 
       <div className="grid grid-2">
         <div className="card">
+          <div className="card-head"><div><h3>گرفتن بکاپ</h3><div className="sub">خروجی کامل و قابل بازیابی</div></div></div>
+          <div className="card-body">
+            <p className="muted-note" style={{ marginTop: 0 }}>
+              بکاپ SQL همهٔ جدول‌ها را با ساختار اصلی Mastersoft تولید می‌کند و در همین برنامه یا نسخهٔ قدیمی قابل بازیابی است.
+            </p>
+            <div className="grid" style={{ gap: 8 }}>
+              <button className="btn btn-primary" disabled={!!exporting || busy} onClick={exportSql}>
+                {exporting === "sql" ? <Loader2 className="spin" size={16} /> : <HardDriveDownload size={16} />} خروجی کامل SQL
+              </button>
+              <button className="btn" disabled={!!exporting || busy} onClick={exportJson}>
+                {exporting === "json" ? <Loader2 className="spin" size={16} /> : <FileJson size={16} />} خروجی JSON
+              </button>
+            </div>
+            {!!exporting && xprogress && (
+              <div style={{ marginTop: 12 }}>
+                <div className="progress-meta"><span>{xprogress.message}</span><span>{xprogress.percent}٪</span></div>
+                <div className="progress"><i style={{ width: `${Math.max(2, xprogress.percent)}%` }} /></div>
+              </div>
+            )}
+            <p className="muted-note">
+              فایل‌های چندگیگابایتی به‌صورت جریانی روی دیسک نوشته می‌شوند و هرگز کل بکاپ در حافظهٔ برنامه ساخته نمی‌شود.
+            </p>
+            <Notice kind="info" title="نگهداری ایمن">
+              بکاپ شامل معلومات هویتی مشتریان است؛ آن را در جای امن نگه دارید و در کانال عمومی منتشر نکنید.
+            </Notice>
+          </div>
+        </div>
+        <div className="card">
           <div className="card-head"><div><h3>بازیابی بکاپ</h3><div className="sub">دامپ SQL مای‌اس‌کیوال / Mastersoft</div></div></div>
           <div className="card-body">
             <Notice kind="warn" title="قبل از بازیابی">
@@ -850,45 +878,13 @@ function BackupTab() {
           </div>
         </div>
 
-        <FullBackupSettings />
-        <div className="card">
-          <div className="card-head"><div><h3>گرفتن بکاپ</h3><div className="sub">خروجی کامل و قابل بازیابی</div></div></div>
-          <div className="card-body">
-            <p className="muted-note" style={{ marginTop: 0 }}>
-              بکاپ SQL همهٔ جدول‌ها را با ساختار اصلی Mastersoft تولید می‌کند و در همین برنامه یا نسخهٔ قدیمی قابل بازیابی است.
-            </p>
-            <div className="grid" style={{ gap: 8 }}>
-              <button className="btn btn-primary" disabled={!!exporting || busy} onClick={exportSql}>
-                {exporting === "sql" ? <Loader2 className="spin" size={16} /> : <HardDriveDownload size={16} />} خروجی کامل SQL
-              </button>
-              <button className="btn" disabled={!!exporting || busy} onClick={exportJson}>
-                {exporting === "json" ? <Loader2 className="spin" size={16} /> : <FileJson size={16} />} خروجی JSON
-              </button>
-            </div>
-            {!!exporting && xprogress && (
-              <div style={{ marginTop: 12 }}>
-                <div className="progress-meta"><span>{xprogress.message}</span><span>{xprogress.percent}٪</span></div>
-                <div className="progress"><i style={{ width: `${Math.max(2, xprogress.percent)}%` }} /></div>
-              </div>
-            )}
-            <p className="muted-note">
-              فایل‌های چندگیگابایتی به‌صورت جریانی روی دیسک نوشته می‌شوند و هرگز کل بکاپ در حافظهٔ برنامه ساخته نمی‌شود.
-            </p>
-            <Notice kind="info" title="نگهداری ایمن">
-              بکاپ شامل معلومات هویتی مشتریان است؛ آن را در جای امن نگه دارید و در کانال عمومی منتشر نکنید.
-            </Notice>
-            <div className="section-title" style={{ marginTop: 18 }}>آخرین وضعیت</div>
-            <div className="kv">
-              <dt>جدول‌های دارای داده</dt><dd>{data?.stats.length || 0}</dd>
-              <dt>کل ردیف‌ها</dt><dd>{fmt(totalRows)}</dd>
-              <dt>موتور</dt><dd>{isTauri() ? "SQLite محلی" : "IndexedDB مرورگر"}</dd>
-            </div>
-          </div>
+        <div className="span-full">
+          <FullBackupSettings />
         </div>
       </div>
 
-      <div className="grid grid-2" style={{ marginTop: 16 }}>
-        <div className="card" style={{ gridColumn: "1 / -1" }}>
+      <div className="grid grid-2">
+        <div className="card">
           <div className="card-head"><h3>جدول‌های پایگاه‌داده</h3><div className="spacer" /><span className="chip gray">{data?.stats.length || 0} دارای داده</span></div>
           <div className="table-wrap" style={{ maxHeight: 340, overflow: "auto" }}>
             <table className="tbl">
@@ -900,7 +896,22 @@ function BackupTab() {
           </div>
         </div>
 
-        <div className="card" style={{ gridColumn: "1 / -1" }}>
+        <div className="settings-stack">
+        <div className="card">
+          <div className="card-head"><h3>وضعیت داده‌ها</h3></div>
+          <div className="card-body">
+            <div className="kv">
+              <dt>جدول‌های دارای داده</dt><dd>{data?.stats.length || 0}</dd>
+              <dt>کل ردیف‌ها</dt><dd>{fmt(totalRows)}</dd>
+              <dt>حجم پایگاه‌داده</dt><dd dir="ltr">{((data?.size || 0) / 1024 / 1024).toFixed(1)} MB</dd>
+              <dt>موتور</dt><dd>{isTauri() ? "SQLite محلی" : "IndexedDB مرورگر"}</dd>
+            </div>
+            <Notice kind="info" title="نگهداری ایمن">
+              بکاپ شامل معلومات هویتی مشتریان است؛ آن را در جای امن نگه دارید و در کانال عمومی منتشر نکنید.
+            </Notice>
+          </div>
+        </div>
+        <div className="card">
           <div className="card-head"><h3>منطقهٔ خطر</h3></div>
           <div className="card-body">
             <p className="muted-note" style={{ marginTop: 0 }}>پاک‌سازی کامل، همهٔ اسناد، مشتریان و کاربران را حذف می‌کند و فقط حساب‌های سیستمی و کاربر پیش‌فرض باقی می‌مانند. این عمل برگشت‌پذیر نیست.</p>
@@ -918,6 +929,7 @@ function BackupTab() {
               </div>
             )}
           </div>
+        </div>
         </div>
       </div>
     </>

@@ -96,18 +96,27 @@
 /* شبکهٔ کارت‌ها: بدون جای خالی؛ کارت تنها یا کارت‌های پهن تمام عرض می‌شوند */
 .settings-page { display: grid; gap: 16px; align-items: start; }
 .settings-page > * { min-width: 0; }
-.settings-page .grid { gap: 16px; align-items: start; }
+.settings-page .grid { gap: 16px; align-items: stretch; }
 .settings-page .grid.grid-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .settings-page .grid.grid-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-.settings-page .card { margin: 0 !important; min-width: 0; }
+.settings-page .card { margin: 0 !important; min-width: 0; display: flex; flex-direction: column; }
+.settings-page .card > .card-body { flex: 1 1 auto; }
+/* کارت تنها در ردیف، یا کارت‌های با عرض کامل */
 .settings-page .grid-2 > .card:last-child:nth-child(odd),
-.settings-page .grid-2 > .card:has(table),
-.settings-page .grid-2 > .card:has(.lang-cards) { grid-column: 1 / -1; }
-.settings-page .grid-3 > .card:has(table) { grid-column: 1 / -1; }
+.settings-page .grid-2 > .card:has(.lang-cards),
+.settings-page .grid-2 > .span-full { grid-column: 1 / -1; }
+.span-full { min-width: 0; }
 .settings-page hr { display: none; }
-.settings-page .section-title { margin-top: 14px !important; }
-.settings-page .card-head + .card-body,
-.settings-page .card-head + div { margin-top: 0; }
+/* ستون کناری: چند کارت که ارتفاع ستون را پر می‌کنند */
+.settings-stack { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.settings-stack > .card { flex: 0 0 auto; }
+.settings-stack > .card:first-child { flex: 1 1 auto; }
+/* فاصلهٔ یکنواخت داخل همهٔ بدنهٔ کارت‌های تنظیمات (به‌جای margin های پراکنده) */
+.settings-page .card-body { display: flex; flex-direction: column; gap: 14px; }
+.settings-page .card-body > * { margin: 0 !important; }
+.settings-page .card-body > .section-title { margin-top: 6px !important; }
+.settings-page .muted-note { margin: 0; line-height: 1.9; }
+.settings-page .card-head { min-height: 56px; }
 
 @media (max-width: 1000px) {
   .settings-page .grid.grid-2,
@@ -117,4 +126,26 @@
 @media (max-width: 680px) {
   .settings-tabs { width: 100%; }
   .settings-tabs button { padding: 7px 11px; font-size: 11.5px; }
+}
+
+/* ---------- فیلدها و دکمه‌ها در صفحات تنظیمات ---------- */
+/* برچسب بالای فیلد متنی؛ فیلد تمام عرض همان برچسب */
+.settings-page .card-body label:has(> input:not([type="checkbox"]):not([type="radio"])),
+.settings-page .card-body label:has(> select),
+.settings-page .card-body label:has(> textarea) {
+  display: flex; flex-direction: column; gap: 6px;
+  font-size: 12px; font-weight: 600; color: var(--ink-2);
+}
+.settings-page .card-body label > input:not([type="checkbox"]):not([type="radio"]),
+.settings-page .card-body label > select,
+.settings-page .card-body label > textarea { width: 100%; min-width: 0; }
+/* ردیف دکمه‌ها: فاصلهٔ یکسان و شکستن خط در صفحه‌های باریک */
+.settings-page .row { gap: 8px; flex-wrap: wrap; align-items: center; }
+.settings-page .btn { min-height: 36px; }
+.settings-page .btn-sm { min-height: 30px; }
+.settings-page .btn-block { width: 100%; }
+/* کنترل‌های seg در کارت‌ها اندازهٔ طبیعی دارند و تمام عرض نمی‌شوند */
+.settings-page .seg { max-width: 100%; flex-wrap: wrap; }
+@media (max-width: 1000px) {
+  .settings-page .card-body { gap: 12px; }
 }
