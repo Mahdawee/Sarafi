@@ -3,6 +3,7 @@ import { FolderOpen, ShieldCheck, Loader2, RotateCcw } from "lucide-react";
 import { DriveCard } from "./DriveCard";
 import { OneClickRestore } from "./OneClickRestore";
 import { BACKUP_MIN_PASSPHRASE } from "../lib/backupCrypto";
+import { useBackgroundTasks } from "../state/tasks";
 import {
   getFullBackupConfig,
   saveFullBackupConfig,
@@ -24,6 +25,7 @@ import {
  * رمز فقط در حافظهٔ همین نشست است؛ با بستن برنامه باید دوباره وارد شود.
  */
 export function FullBackupSettings() {
+  const { startTask } = useBackgroundTasks();
   const [cfg, setCfg] = useState(getFullBackupConfig);
   const [pass, setPass] = useState("");
   const [sessionOk, setSessionOk] = useState(hasFullBackupSessionPassphrase());
@@ -79,11 +81,27 @@ export function FullBackupSettings() {
     const passToUse = pass || getFullBackupSessionPassphrase() || "";
     if (!passToUse) { setNotice({ ok: false, text: "رمز بکاپ را وارد و ثبت کنید." }); return; }
     setBusy("backup"); setNotice(null);
+    // بکاپ در نوار کارهای پس‌زمینه اجرا می‌شود: با رفتن به صفحهٔ دیگر متوقف نمی‌شود و قابل لغو است.
+    let failure = "";
     try {
-      const r = await runFullBackup(passToUse, (message, percent) => setProgress({ message, percent }));
-      setNotice({ ok: true, text: `بکاپ رمزشده ذخیره شد: ${r.path}` });
-    } catch (e: any) {
-      setNotice({ ok: false, text: e?.message ?? String(e) });
+      const r = await startTask({
+        id: "full-backup-now",
+        title: "بکاپ رمزشده",
+        cancellable: true,
+        run: async (report, signal) => {
+          try {
+            return await runFullBackup(passToUse, (message, percent) => {
+              setProgress({ message, percent });
+              report({ percent, message });
+            }, signal);
+          } catch (e: any) {
+            failure = e?.name === "AbortError" ? "بکاپ توسط کاربر لغو شد" : (e?.message ?? String(e));
+            throw e;
+          }
+        },
+      });
+      if (r) setNotice({ ok: true, text: `بکاپ رمزشده ذخیره شد: ${r.path}` });
+      else setNotice({ ok: false, text: failure || "بکاپ انجام نشد" });
     } finally {
       setBusy(null); setProgress(null); refresh();
     }

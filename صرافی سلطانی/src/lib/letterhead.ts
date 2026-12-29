@@ -18,7 +18,7 @@ export const DEFAULT_LETTERHEAD: Letterhead = {
   address: "",
   phone: "",
   email: "",
-  footer: "این سند توسط سامانهٔ مدیریت صرافی سلطانی تولید شده است.",
+  footer: "این سند توسط سیستم مدیریت صرافی سلطانی تولید شده است.",
   logo: "",
 };
 

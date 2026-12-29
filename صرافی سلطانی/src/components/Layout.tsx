@@ -4,7 +4,7 @@ import {
   ArrowLeftRight, BadgeDollarSign, BarChart3, BookOpen,
   ChevronDown, CreditCard, FileSpreadsheet, LayoutDashboard, LogOut, Menu,
   ReceiptText, Search, Settings, UserCog, Users, Wallet, X,
-  CircleDollarSign, ArrowDownUp, Clock3, Plus, Minus, ExternalLink, Eye,
+  CircleDollarSign, ArrowDownUp, Clock3, Plus, Minus, ExternalLink, Eye, Sparkles,
 } from "lucide-react";
 import { useApp, loadCustomersForPicker } from "../state/app";
 import { logout } from "../db/auth";
@@ -24,6 +24,7 @@ import { cleanupPrint, preparePrint } from "../lib/print";
 import { QUICK_ACTIONS, QuickActionModal, type QuickKind } from "./QuickAction";
 import { HistoryControls } from "./HistoryControls";
 import { openSectionInNewTab } from "../lib/newTab";
+import { isUnlimited } from "../license/quota";
 
 function navItems(): any[] {
   return [
@@ -152,6 +153,15 @@ export function Layout({ children }: { children: React.ReactNode }) {
   const [quickPos, setQuickPos] = useState<{ top: number; left: number } | null>(null);
   const quickBtnRef = useRef<HTMLButtonElement>(null);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
+  // null = هنوز بررسی نشده؛ false = نسخهٔ آزمایشی (بدون لایسنس)؛ true = نسخهٔ کامل
+  const [licensed, setLicensed] = useState<boolean | null>(null);
+  useEffect(() => {
+    let alive = true;
+    isUnlimited()
+      .then((value) => { if (alive) setLicensed(value); })
+      .catch(() => { if (alive) setLicensed(false); });
+    return () => { alive = false; };
+  }, [location.pathname, revision]);
   const [userMenuPos, setUserMenuPos] = useState<{ top: number; left: number } | null>(null);
   const userBtnRef = useRef<HTMLButtonElement>(null);
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>(() => {
@@ -290,13 +300,9 @@ export function Layout({ children }: { children: React.ReactNode }) {
           <img src={`${import.meta.env.BASE_URL}logo-mark.svg`} alt="صرافی سلطانی" className="logo-img" />
           <div className="brand-copy">
             <b>صرافی سلطانی</b>
-            <span>سامانه مدیریت صرافی</span>
+            <span>سیستم مدیریت صرافی</span>
           </div>
           <button className="icon-btn sidebar-close" onClick={() => setOpen(false)} aria-label="بستن منو"><X size={16} /></button>
-        </div>
-        <div className="sidebar-branch" title={branchName}>
-          <span className="sidebar-branch-label">{t("شعبه")}</span>
-          <span className="sidebar-branch-name">{branchName}</span>
         </div>
         <nav className="sidebar-nav">
           {NAV.map((entry) => {
@@ -419,8 +425,6 @@ export function Layout({ children }: { children: React.ReactNode }) {
         <div className="topbar-spacer" />
         <div className="tb-tools" role="toolbar">
           <ZoomControl />
-          <LanguageSwitch />
-          <ThemeSwitch />
           <button type="button" className="topbar-newtab"
             title={`${t("باز کردن در تب جدید")} — ${info.title}`}
             aria-label={`${t("باز کردن در تب جدید")} — ${info.title}`}
@@ -434,7 +438,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
           <span className="avatar">{initials(user?.name || "م")}</span>
           <span className="topbar-user-meta">
             <b>{user?.name || "کاربر"}</b>
-            <span>{user?.role === "viewer" ? "ناظر" : "مدیر"}</span>
+            <span>{user?.role === "viewer" ? "ناظر" : "مدیر"}{licensed === false && <em className="trial-pill">{t("نسخهٔ آزمایشی")}</em>}</span>
           </span>
           <ChevronDown size={13} style={{ opacity: .55, marginInlineStart: 2, transform: userMenuOpen ? "rotate(180deg)" : undefined, transition: "transform .15s" }} />
         </button>
@@ -470,6 +474,21 @@ export function Layout({ children }: { children: React.ReactNode }) {
             onClick={() => { setUserMenuOpen(false); navigate("/settings"); }}>
             <Settings size={15} /> {t("تنظیات")}
           </button>
+          <div className="user-menu-sep" />
+          <div className="user-menu-group">
+            <span className="user-menu-caption">{t("مظهر و زبان")}</span>
+            <ThemeSwitch variant="inline" />
+            <LanguageSwitch variant="inline" />
+          </div>
+          {licensed === false && (
+            <>
+              <div className="user-menu-sep" />
+              <button className="user-menu-item" role="menuitem"
+                onClick={() => { setUserMenuOpen(false); navigate("/settings?tab=system"); }}>
+                <Sparkles size={15} /> {t("فعال‌سازی یا خرید نسخهٔ کامل")}
+              </button>
+            </>
+          )}
           <div className="user-menu-sep" />
           <button className="user-menu-item danger" role="menuitem"
             onClick={() => { setUserMenuOpen(false); logout(); setUser(null); }}>

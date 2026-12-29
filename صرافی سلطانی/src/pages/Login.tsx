@@ -26,7 +26,11 @@ export default function Login() {
   const navigate = useNavigate();
   useI18n();
 
-  useEffect(() => { getMeta("demo_seeded").then((v) => setDemo(v === "1")); }, []);
+  useEffect(() => {
+    // حساب‌های نمونه فقط تا وقتی نصب تازه است؛ بعد از راه‌اندازی، کاربر خودش حساب دارد.
+    void Promise.all([getMeta("demo_seeded"), getMeta("setup_done")])
+      .then(([seeded, done]) => setDemo(seeded === "1" && done !== "1"));
+  }, []);
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();

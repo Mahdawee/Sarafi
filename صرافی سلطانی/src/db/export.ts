@@ -144,7 +144,8 @@ async function writeChunks(
   chunks: AsyncGenerator<string>,
   filename: string,
   kind: "sql" | "json",
-  onProgress?: (p: BackupProgress) => void
+  onProgress?: (p: BackupProgress) => void,
+  signal?: AbortSignal
 ): Promise<string | null> {
   let chars = 0;
   const tick = (phase: BackupProgress["phase"], message: string, percent: number) => {
@@ -164,6 +165,7 @@ async function writeChunks(
     const id = await invoke<string>("backup_begin", { path });
     try {
       for await (const chunk of chunks) {
+        signal?.throwIfAborted();
         await invoke("backup_chunk", { id, text: chunk });
         chars += chunk.length;
         if (chars % 1_048_576 < chunk.length) tick("writing", `نوشتن بکاپ… ${(chars / 1_048_576).toFixed(1)} میلیون حرف`, 96);
@@ -192,6 +194,7 @@ async function writeChunks(
     const writable = await handle.createWritable();
     try {
       for await (const chunk of chunks) {
+        signal?.throwIfAborted();
         await writable.write(chunk);
         chars += chunk.length;
         if (chars % 1_048_576 < chunk.length) tick("writing", `نوشتن بکاپ… ${(chars / 1_048_576).toFixed(1)} میلیون حرف`, 96);
@@ -200,7 +203,8 @@ async function writeChunks(
       tick("done", `بکاپ کامل ذخیره شد — ${(chars / 1_048_576).toFixed(1)} میلیون حرف`, 100);
       return handle.name;
     } catch (e) {
-      try { await writable.close(); } catch { /* noop */ }
+      // لغو یا خطا: نوشته‌های ناقص نباید به‌عنوان فایل بکاپ ذخیره شوند.
+      try { await writable.abort(); } catch { /* noop */ }
       throw e;
     }
   }
@@ -208,6 +212,7 @@ async function writeChunks(
   // مرورگرهای بدون File System Access: فقط بکاپ کوچک را در حافظه می‌سازیم
   const parts: BlobPart[] = [];
   for await (const chunk of chunks) {
+    signal?.throwIfAborted();
     chars += chunk.length;
     if (chars > 80 * 1024 * 1024) {
       throw new Error("این مرورگر ذخیرهٔ مستقیم فایل بزرگ را پشتیبانی نمی‌کند. برای بکاپ‌های بزرگ از نسخهٔ ویندوز یا Chrome/Edge استفاده کنید.");
@@ -218,24 +223,24 @@ async function writeChunks(
   return saveBlob(blob, filename);
 }
 
-export async function exportSqlBackup(filename: string, onProgress?: (p: BackupProgress) => void): Promise<string | null> {
+export async function exportSqlBackup(filename: string, onProgress?: (p: BackupProgress) => void, signal?: AbortSignal): Promise<string | null> {
   const chunks = sqlDumpChunks((done, total, table) => {
     onProgress?.({
       phase: "tables", percent: 96,
       table, bytes: 0, message: `پردازش ${table}…`,
     });
   });
-  return writeChunks(chunks, filename, "sql", onProgress);
+  return writeChunks(chunks, filename, "sql", onProgress, signal);
 }
 
-export async function exportJsonBackup(filename: string, onProgress?: (p: BackupProgress) => void): Promise<string | null> {
+export async function exportJsonBackup(filename: string, onProgress?: (p: BackupProgress) => void, signal?: AbortSignal): Promise<string | null> {
   const chunks = jsonDumpChunks((done, total, table) => {
     onProgress?.({
       phase: "tables", percent: 96,
       table, bytes: 0, message: `پردازش ${table}…`,
     });
   });
-  return writeChunks(chunks, filename, "json", onProgress);
+  return writeChunks(chunks, filename, "json", onProgress, signal);
 }
 
 export async function saveBlob(blob: Blob, filename: string): Promise<string | null> {

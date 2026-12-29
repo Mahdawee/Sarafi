@@ -12,7 +12,7 @@ const THEME_ICON: Record<ThemeId, typeof Sun> = {
 };
 
 /** انتخاب سریع طرح ظاهری از نوار بالای صفحه — در همهٔ صفحه‌ها در دسترس است. */
-export function ThemeSwitch() {
+export function ThemeSwitch({ variant = "topbar" }: { variant?: "topbar" | "inline" } = {}) {
   const { t } = useI18n();
   const [theme, setTheme] = useState<Theme>(() => getPrefs().theme);
   const [open, setOpen] = useState(false);
@@ -48,6 +48,27 @@ export function ThemeSwitch() {
     const next = savePrefs({ theme: id });
     setTheme(next.theme);
     setOpen(false);
+  }
+
+  if (variant === "inline") {
+    return (
+      <div className="theme-inline" role="radiogroup" aria-label={t("طرح ظاهری برنامه")}>
+        {THEME_META.map((item) => {
+          const Icon = THEME_ICON[item.id];
+          const active = theme === item.id;
+          return (
+            <button key={item.id} type="button" role="radio" aria-checked={active}
+              className={active ? "active" : ""} title={`${t(item.label)} — ${t(item.hint)}`}
+              onClick={() => pick(item.id)}>
+              <span className={`theme-swatch mini ${item.id}`}><i /><em /></span>
+              <span>{t(item.label)}</span>
+              {active && <Check size={12} />}
+              {!active && <Icon size={12} className="theme-inline-icon" />}
+            </button>
+          );
+        })}
+      </div>
+    );
   }
 
   return (

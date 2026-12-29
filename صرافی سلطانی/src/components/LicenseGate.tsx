@@ -16,7 +16,7 @@ import {
 import { quotaStatus, type QuotaStatus } from "../license/quota";
 import { invoke } from "@tauri-apps/api/core";
 import { isTauri } from "../db/database";
-import { deviceSeedId } from "../license/license";
+import { activateLicenseText } from "../license/activate";
 
 /**
  * دروازهٔ لایسنس — نسخهٔ رایگان:
@@ -82,40 +82,19 @@ export function LicenseInfoCard() {
     if (!raw || busy) return;
     setBusy(true);
     setError("");
-    try {
-      if (await ownerCodeMatches(raw)) {
-        if (isTauri()) {
-          // در دسکتاپ، فعال‌سازی باید در لایهٔ Rust ذخیره و راستی‌آزمایی شود.
-          await invoke("activation_save", { deviceId: deviceSeedId(), ownerInput: raw });
-        }
-        saveOwnerActivation(makeOwnerActivation());
-        setText("");
-        setChanging(false);
-        await load();
-        return;
-      }
-      const code = device || await currentDeviceCode();
-      const res = await verifyLicense(raw, code);
-      if (!res.ok || !res.payload) { setError(res.error || "لایسنس معتبر نیست"); return; }
-      if (isTauri()) {
-        await invoke("activation_save", { deviceId: deviceSeedId(), token: raw });
-      }
-      saveLicenseText(raw);
-      setText("");
-      setChanging(false);
-      await load();
-    } catch (e: any) {
-      setError(String(e?.message || e));
-    } finally {
-      setBusy(false);
-    }
+    const res = await activateLicenseText(raw);
+    setBusy(false);
+    if (!res.ok) { setError(res.error); return; }
+    setText("");
+    setChanging(false);
+    await load();
   }
 
   const licensed = !!payload;
 
   return (
     <div className="card">
-      <div className="card-head"><h3>لایسنس برنامه</h3><div className="spacer" /><span className={`chip ${licensed ? "green" : "gray"}`}>{licensed ? "فعال" : "نسخهٔ رایگان"}</span></div>
+      <div className="card-head"><h3>لایسنس برنامه</h3><div className="spacer" /><span className={`chip ${licensed ? "green" : "gray"}`}>{licensed ? "فعال" : "نسخهٔ آزمایشی"}</span></div>
       <div className="card-body">
         <div className="kv">
           <dt>دارنده</dt><dd>{payload?.licensee || "—"}</dd>
@@ -154,7 +133,7 @@ export function LicenseInfoCard() {
               {licensed && <button className="btn" onClick={() => { setChanging(false); setError(""); }}>انصراف</button>}
             </div>
             <div className="muted-note" style={{ marginTop: 8 }}>
-              لایسنس با امضای دیجیتال محافظت می‌شود. بدون لایسنس، سقف‌های نسخهٔ رایگان اعمال می‌شود.
+              لایسنس با امضای دیجیتال محافظت می‌شود. بدون لایسنس، سقف‌های نسخهٔ آزمایشی اعمال می‌شود.
             </div>
           </div>
         ) : (

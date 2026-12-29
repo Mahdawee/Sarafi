@@ -109,3 +109,39 @@ it("پاک‌کردن تمام‌شده‌ها کار در حال اجرا را 
   act(() => { api.current!.dismiss("running-task"); });
   expect(api.current!.tasks).toHaveLength(0);
 });
+
+it("لغو کاربر کار لغوپذیر را با وضعیت «لغو شده» تمام می‌کند و خطا نیست", async () => {
+  const api = mountTasks();
+  let result: any = "not-set";
+  const pending = api.current!.startTask({
+    id: "backup-cancel-me",
+    title: "خروجی JSON",
+    cancellable: true,
+    run: (_report, signal) => new Promise((_resolve, reject) => {
+      signal.addEventListener("abort", () => {
+        const err = new Error("aborted"); err.name = "AbortError"; reject(err);
+      });
+    }),
+  }).then((value) => { result = value; });
+  await act(async () => { await Promise.resolve(); });
+  expect(api.current!.tasks.find((item) => item.id === "backup-cancel-me")!.cancellable).toBe(true);
+  await act(async () => { api.current!.cancel("backup-cancel-me"); await pending; });
+  expect(result).toBeUndefined();
+  const task = api.current!.tasks.find((item) => item.id === "backup-cancel-me")!;
+  expect(task.status).toBe("cancelled");
+  expect(task.error).toBeUndefined();
+});
+
+it("کار غیرقابل‌لغو با cancel بسته نمی‌شود", async () => {
+  const api = mountTasks();
+  let finish!: (v: string) => void;
+  const pending = api.current!.startTask({
+    id: "backup-import-locked",
+    title: "بازیابی بکاپ",
+    run: () => new Promise<string>((resolve) => { finish = resolve; }),
+  });
+  await act(async () => { api.current!.cancel("backup-import-locked"); await Promise.resolve(); });
+  expect(api.current!.tasks.find((item) => item.id === "backup-import-locked")!.status).toBe("running");
+  await act(async () => { finish("ok"); await pending; });
+  expect(api.current!.tasks.find((item) => item.id === "backup-import-locked")!.status).toBe("done");
+});

@@ -224,11 +224,12 @@ it("مودال ثبت مشتری همان جزئیات کامل صفحه را د
 
 it("زبان رابط کاربری از نوار بالا به انگلیسی و پشتو عوض می‌شود", async () => {
   await go("#/");
-  const btn = container.querySelector(".lang-switch-btn") as HTMLElement;
-  expect(btn).toBeTruthy();
-  await act(async () => { btn.click(); });
+  // زبان از منوی کاربر (بالا-چپ) انتخاب می‌شود.
+  const userBtn = document.querySelector<HTMLElement>(".topbar-user");
+  expect(userBtn).toBeTruthy();
+  await act(async () => { userBtn!.click(); });
   await settle(60);
-  const en = [...container.querySelectorAll(".lang-menu button")].find((b) => (b.textContent || "").includes("EN")) as HTMLElement;
+  const en = [...document.querySelectorAll(".lang-inline button")].find((b) => (b.textContent || "").includes("English")) as HTMLElement;
   expect(en).toBeTruthy();
   await act(async () => { en.click(); });
   await settle(500);
@@ -572,11 +573,14 @@ it("طرح ظاهری از نوار بالا در همهٔ صفحه‌ها قا�
   await go("#/customers");
   await settle(220);
   const openMenu = async () => {
-    const button = document.querySelector<HTMLButtonElement>(".theme-switch-btn");
-    expect(button).toBeTruthy();
-    await act(async () => { button!.click(); });
-    await settle(30);
-    return document.querySelector<HTMLElement>(".theme-menu");
+    // طرح ظاهری داخل منوی کاربر است؛ اگر منو بسته است، باز می‌شود.
+    if (!document.querySelector(".user-menu")) {
+      const userBtn = document.querySelector<HTMLButtonElement>(".topbar-user");
+      expect(userBtn).toBeTruthy();
+      await act(async () => { userBtn!.click(); });
+      await settle(30);
+    }
+    return document.querySelector<HTMLElement>(".theme-inline");
   };
   let menu = await openMenu();
   expect(menu).toBeTruthy();

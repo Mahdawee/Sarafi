@@ -79,7 +79,7 @@ describe("سقف‌های نسخهٔ رایگان", () => {
     await expect(assertQuota("customers")).resolves.toBeUndefined();
     await addCustomer();
     expect(await quotaUsed("customers")).toBe(5);
-    await expect(assertQuota("customers")).rejects.toThrow(/سقف نسخهٔ رایگان/);
+    await expect(assertQuota("customers")).rejects.toThrow(/سقف نسخهٔ آزمایشی/);
     // ویرایش/حذف مسدود نیست؛ فقط ثبتِ بیشتر.
     await expect(assertQuota("customers", 0)).resolves.toBeUndefined();
   });

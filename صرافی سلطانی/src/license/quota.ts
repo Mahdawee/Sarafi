@@ -134,7 +134,7 @@ export async function assertQuota(kind: QuotaKind, add = 1): Promise<void> {
   const used = await quotaUsed(kind);
   if (used + add > limit) {
     throw new Error(
-      `سقف نسخهٔ رایگان برای «${QUOTA_LABEL[kind]}» تمام شد (${limit} مورد). ` +
+      `سقف نسخهٔ آزمایشی برای «${QUOTA_LABEL[kind]}» تمام شد (${limit} مورد). ` +
         `برای ادامه، لایسنس را از تنظیمات → سیستم → لایسنس فعال کنید.`
     );
   }

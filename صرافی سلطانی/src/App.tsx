@@ -4,6 +4,8 @@ import { AlertTriangle, RotateCw } from "lucide-react";
 import { initDatabase, isDatabaseReadOnly } from "./db/database";
 import { ensureSeed } from "./db/seed";
 import { ensureDefaultAdmin } from "./db/auth";
+import { getMeta } from "./db/database";
+import { Setup } from "./pages/Setup";
 import { ensureOpeningBalanceStatements, ensureTradeStatements } from "./db/accounting";
 import { useI18n, t } from "./i18n/runtime";
 import { AppProvider, useApp } from "./state/app";
@@ -39,7 +41,7 @@ function Boot({ progress, error, onRetry }: { progress: string; error?: string |
       <div className="boot-card">
         <div className="boot-logo"><Logo size={86} /></div>
         <h1>صرافی سلطانی</h1>
-        <p>سامانه مدیریت صرافی</p>
+        <p>سیستم مدیریت صرافی</p>
         {!error ? (
           <>
             <div className="boot-bar"><i style={{ width: `${p}%` }} /></div>
@@ -75,9 +77,10 @@ function Protected({ children }: { children: React.ReactNode }) {
   );
 }
 
-function Shell() {
+function Shell({ setupPending, onSetupDone }: { setupPending: boolean; onSetupDone: () => void }) {
   const { user } = useApp();
   const { lang } = useI18n();
+  if (setupPending) return <Setup onDone={onSetupDone} />;
   return (
     <Routes key={lang}>
       <Route path="/login" element={user ? <Navigate to="/" replace /> : <Login />} />
@@ -122,6 +125,7 @@ export default function App() {
   const [progress, setProgress] = useState(t("شروع راه‌اندازی…"));
   const [error, setError] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
+  const [setupPending, setSetupPending] = useState(false);
 
   // دکمهٔ بازگشت اندروید باید مثل مرورگر در تاریخچهٔ صفحه‌ها عقب برود؛
   // در صفحهٔ اول برنامه بسته می‌شود. بدون این شنونده، Tauri هنگام بازگشت
@@ -169,6 +173,11 @@ export default function App() {
           setProgress("۲۵ — آماده‌سازی داده‌های اولیه…");
           await ensureSeed();
           await ensureDefaultAdmin();
+          // نصب نمونهٔ تازه: کاربر باید خودش نام کاربری و رمز را تعیین کند.
+          // نصب‌های واقعی (demo_seeded=0 یا وارد‌شده) هیچ‌وقت این صفحه را نمی‌بینند.
+          const demo = (await getMeta("demo_seeded")) === "1";
+          const setupDone = (await getMeta("setup_done")) === "1";
+          if (!cancelled) setSetupPending(demo && !setupDone);
         }
         setProgress("۱۰۰ — آماده است");
         if (!cancelled) setReady(true);
@@ -187,7 +196,7 @@ export default function App() {
       <AppProvider>
         <BackgroundTasksProvider>
           <HashRouter>
-            <Shell />
+            <Shell setupPending={setupPending} onSetupDone={() => setSetupPending(false)} />
           </HashRouter>
         </BackgroundTasksProvider>
       </AppProvider>

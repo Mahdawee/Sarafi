@@ -28,6 +28,7 @@ import { getLetterhead, resetLetterhead, saveLetterhead } from "../lib/letterhea
 import { clearPageMemory, clearScrollMemory } from "../lib/pageMemory";
 import { LetterheadBlock } from "../components/Letterhead";
 import { LicenseInfoCard } from "../components/LicenseGate";
+import { ownerStoredPayload } from "../license/license";
 import { SupervisorTab } from "../components/SupervisorSettings";
 import { FullBackupSettings } from "../components/FullBackupSettings";
 
@@ -671,6 +672,8 @@ function AccountingTab() {
 /* ------------------------------------------------------------------ */
 function BackupTab() {
   const toast = useToast();
+  // اطلاعات فنی (جدول‌ها، موتور، حجم) فقط برای نسخهٔ owner نمایش داده می‌شود.
+  const owner = !!ownerStoredPayload();
   const { refresh } = useApp();
   const [mode, setMode] = useState<"replace" | "merge">("replace");
   const { tasks, startTask } = useBackgroundTasks();
@@ -754,13 +757,15 @@ function BackupTab() {
     await startTask({
       id: "backup-export-sql",
       title: t("خروجی کامل SQL"),
-      run: async (report) => {
+      cancellable: true,
+      run: async (report, signal) => {
         try {
           report({ percent: 0, message: t("آماده‌سازی خروجی…") });
-          const saved = await exportSqlBackup(name, (p) => report({ percent: p.percent, message: p.message }));
+          const saved = await exportSqlBackup(name, (p) => report({ percent: p.percent, message: p.message }), signal);
           if (saved) toast.push("بکاپ کامل با موفقیت ذخیره شد");
           return saved;
         } catch (e: any) {
+          if (e?.name === "AbortError") throw e;
           toast.push(String(e?.message || e), "error");
           throw e;
         }
@@ -773,13 +778,15 @@ function BackupTab() {
     await startTask({
       id: "backup-export-json",
       title: t("خروجی JSON"),
-      run: async (report) => {
+      cancellable: true,
+      run: async (report, signal) => {
         try {
           report({ percent: 0, message: t("آماده‌سازی خروجی…") });
-          const saved = await exportJsonBackup(name, (p) => report({ percent: p.percent, message: p.message }));
+          const saved = await exportJsonBackup(name, (p) => report({ percent: p.percent, message: p.message }), signal);
           if (saved) toast.push("خروجی JSON کامل ذخیره شد");
           return saved;
         } catch (e: any) {
+          if (e?.name === "AbortError") throw e;
           toast.push(String(e?.message || e), "error");
           throw e;
         }
@@ -789,12 +796,13 @@ function BackupTab() {
 
   return (
     <>
-      <div className="grid grid-3" style={{ marginBottom: 16 }}>
+      {owner && (
+        <div className="grid grid-3" style={{ marginBottom: 16 }}>
         <div className="stat"><div className="label">حجم پایگاه‌داده</div><div className="value" dir="ltr">{((data?.size || 0) / 1024 / 1024).toFixed(1)} <small>MB</small></div><div className="foot">ذخیره‌سازی محلی</div></div>
         <div className="stat"><div className="label">کل ردیف‌ها</div><div className="value">{fmt(totalRows)}</div><div className="foot">{data?.stats.length || 0} جدول دارای داده</div></div>
         <div className="stat"><div className="label">ساختار</div><div className="value">{TABLES.length}</div><div className="foot">جدول سازگار با Mastersoft</div></div>
       </div>
-
+      )}
       <div className="grid grid-2">
         <div className="card">
           <div className="card-head"><div><h3>گرفتن بکاپ</h3><div className="sub">خروجی کامل و قابل بازیابی</div></div></div>
@@ -836,7 +844,7 @@ function BackupTab() {
             </div>
             <input ref={fileRef} type="file" accept=".sql,.txt,text/plain" style={{ display: "none" }}
               onChange={(e) => { const f = e.target.files?.[0]; if (f) handleImport(f); e.target.value = ""; }} />
-            <button className="btn btn-primary btn-block" disabled={busy || !!exporting} onClick={() => fileRef.current?.click()}>
+            <button className="btn btn-primary" disabled={busy || !!exporting} onClick={() => fileRef.current?.click()}>
               {busy ? <Loader2 className="spin" size={16} /> : <Upload size={16} />} انتخاب فایل بکاپ
             </button>
             <div className="muted-note" style={{ marginTop: 10 }}>
@@ -885,6 +893,7 @@ function BackupTab() {
       </div>
 
       <div className="grid grid-2">
+        {owner && (
         <div className="card">
           <div className="card-head"><h3>جدول‌های پایگاه‌داده</h3><div className="spacer" /><span className="chip gray">{data?.stats.length || 0} دارای داده</span></div>
           <div className="table-wrap" style={{ maxHeight: 340, overflow: "auto" }}>
@@ -896,17 +905,19 @@ function BackupTab() {
             </table>
           </div>
         </div>
-
+        )}
         <div className="settings-stack">
         <div className="card">
           <div className="card-head"><h3>وضعیت داده‌ها</h3></div>
           <div className="card-body">
-            <div className="kv">
-              <dt>جدول‌های دارای داده</dt><dd>{data?.stats.length || 0}</dd>
-              <dt>کل ردیف‌ها</dt><dd>{fmt(totalRows)}</dd>
-              <dt>حجم پایگاه‌داده</dt><dd dir="ltr">{((data?.size || 0) / 1024 / 1024).toFixed(1)} MB</dd>
-              <dt>موتور</dt><dd>{isTauri() ? "SQLite محلی" : "IndexedDB مرورگر"}</dd>
-            </div>
+            {owner && (
+              <div className="kv">
+                <dt>جدول‌های دارای داده</dt><dd>{data?.stats.length || 0}</dd>
+                <dt>کل ردیف‌ها</dt><dd>{fmt(totalRows)}</dd>
+                <dt>حجم پایگاه‌داده</dt><dd dir="ltr">{((data?.size || 0) / 1024 / 1024).toFixed(1)} MB</dd>
+                <dt>موتور</dt><dd>{isTauri() ? "SQLite محلی" : "IndexedDB مرورگر"}</dd>
+              </div>
+            )}
             <Notice kind="info" title="نگهداری ایمن">
               بکاپ شامل معلومات هویتی مشتریان است؛ آن را در جای امن نگه دارید و در کانال عمومی منتشر نکنید.
             </Notice>
@@ -941,6 +952,7 @@ function BackupTab() {
 /* سیستم                                                               */
 /* ------------------------------------------------------------------ */
 function SystemTab() {
+  const owner = !!ownerStoredPayload();
   const { data } = useAsync(async () => ({
     size: await databaseSize(),
     demo: await getMeta("demo_seeded"),
@@ -953,11 +965,13 @@ function SystemTab() {
         <div className="card-body">
           <div className="kv">
             <dt>برنامه</dt><dd>صرافی سلطانی — نسخهٔ ۱.۰</dd>
-            <dt>حالت اجرا</dt><dd>{isTauri() ? "دسکتاپ (Tauri)" : "وب / PWA"}</dd>
-            <dt>ذخیره‌سازی</dt><dd>{isTauri() ? "فایل SQLite محلی" : "IndexedDB مرورگر"}</dd>
-            <dt>حجم داده</dt><dd dir="ltr">{((data?.size || 0) / 1024 / 1024).toFixed(1)} MB</dd>
+            {owner && <>
+              <dt>حالت اجرا</dt><dd>{isTauri() ? "دسکتاپ (Tauri)" : "وب / PWA"}</dd>
+              <dt>ذخیره‌سازی</dt><dd>{isTauri() ? "فایل SQLite محلی" : "IndexedDB مرورگر"}</dd>
+              <dt>حجم داده</dt><dd dir="ltr">{((data?.size || 0) / 1024 / 1024).toFixed(1)} MB</dd>
+              <dt>جدول‌ها</dt><dd>{TABLES.length}</dd>
+            </>}
             <dt>وضعیت داده</dt><dd>{data?.demo === "1" ? "دادهٔ نمونه" : "دادهٔ واقعی"}</dd>
-            <dt>جدول‌ها</dt><dd>{TABLES.length}</dd>
           </div>
           <Notice kind="ok" title="کاملاً آفلاین">داده‌ها فقط روی همین دستگاه ذخیره می‌شوند و برنامه به اینترنت نیاز ندارد.</Notice>
         </div>

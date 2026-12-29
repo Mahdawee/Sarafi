@@ -121,7 +121,8 @@ export function isFullBackupRunning(): boolean {
 /** گرفتن بکاپ کامل رمزشده در پوشهٔ تنظیمات. */
 export async function runFullBackup(
   passphrase: string,
-  onProgress?: (message: string, percent: number) => void
+  onProgress?: (message: string, percent: number) => void,
+  signal?: AbortSignal
 ): Promise<FullBackupResult> {
   if (!isFullBackupSupported()) throw new Error("بکاپ کامل فقط در نسخهٔ نصبی دسکتاپ در دسترس است.");
   if (running) throw new Error("یک بکاپ دیگر در حال اجراست.");
@@ -144,6 +145,8 @@ export async function runFullBackup(
 
     let chunks = 0;
     for await (const sqlPart of sqlDumpChunks()) {
+      // لغو کاربر: خطا به catch پایین می‌رسد و backup_abort فایل ناقص را پاک می‌کند.
+      signal?.throwIfAborted();
       await invoke("backup_chunk", { id, text: await enc.encodeChunk(sqlPart) });
       chunks++;
       if (chunks % 50 === 0) onProgress?.(`رمزنگاری و نوشتن… ${chunks} تکه`, 50);
@@ -172,6 +175,7 @@ export async function runFullBackup(
             size,
             folderId,
             readRange: async (start, length) => {
+              signal?.throwIfAborted();
               if (start !== position) throw new Error("ترتیب خواندن فایل بکاپ درست نیست.");
               const buf = new Uint8Array(new ArrayBuffer(length));
               let got = 0;
@@ -211,7 +215,8 @@ export async function runFullBackup(
     if (id) {
       try { await invoke("backup_abort", { id }); } catch { /* noop */ }
     }
-    const msg = `بکاپ ناموفق: ${e?.message ?? e}`;
+    const cancelled = signal?.aborted || e?.name === "AbortError";
+    const msg = cancelled ? "بکاپ توسط کاربر لغو شد" : `بکاپ ناموفق: ${e?.message ?? e}`;
     saveFullBackupConfig({ lastAt: new Date().toISOString(), lastOk: false, lastMessage: msg });
     throw e;
   } finally {
