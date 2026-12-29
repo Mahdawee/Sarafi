@@ -6,9 +6,13 @@
 
 use base64::Engine as _;
 use serde::Deserialize;
-use std::io::Write;
+use std::io::{Read, Write};
 use std::path::PathBuf;
 use std::process::{Command, Stdio};
+use std::time::{Duration, Instant};
+
+/// سقف انتظار برای هر فراخوانی gh؛ بدون آن، یک اتصال گیرکرده همگام‌سازی را برای همیشه قفل می‌کند.
+const GH_TIMEOUT: Duration = Duration::from_secs(120);
 
 #[cfg(windows)]
 const GH_EXE: &str = "gh.exe";
@@ -92,11 +96,45 @@ fn run_gh(args: &[&str], stdin_text: Option<&str>) -> Result<(bool, String, Stri
             input.write_all(text.as_bytes()).map_err(|e| format!("ارسال داده به gh ناموفق بود: {e}"))?;
         }
     }
-    let out = child.wait_with_output().map_err(|e| format!("انتظار برای gh ناموفق بود: {e}"))?;
+    // خروجی‌ها را هم‌زمان می‌خوانیم تا پر شدن بافر پیپ، gh را قفل نکند.
+    let stdout_pipe = child.stdout.take();
+    let stderr_pipe = child.stderr.take();
+    let out_reader = std::thread::spawn(move || {
+        let mut buf = Vec::new();
+        if let Some(mut pipe) = stdout_pipe {
+            let _ = pipe.read_to_end(&mut buf);
+        }
+        buf
+    });
+    let err_reader = std::thread::spawn(move || {
+        let mut buf = Vec::new();
+        if let Some(mut pipe) = stderr_pipe {
+            let _ = pipe.read_to_end(&mut buf);
+        }
+        buf
+    });
+
+    let started = Instant::now();
+    let status = loop {
+        match child.try_wait() {
+            Ok(Some(status)) => break status,
+            Ok(None) => {
+                if started.elapsed() > GH_TIMEOUT {
+                    let _ = child.kill();
+                    let _ = child.wait();
+                    return Err("GitHub CLI بیش از ۲ دقیقه پاسخ نداد. اتصال اینترنت و gh را بررسی کنید.".into());
+                }
+                std::thread::sleep(Duration::from_millis(100));
+            }
+            Err(e) => return Err(format!("انتظار برای gh ناموفق بود: {e}")),
+        }
+    };
+    let stdout = out_reader.join().unwrap_or_default();
+    let stderr = err_reader.join().unwrap_or_default();
     Ok((
-        out.status.success(),
-        String::from_utf8_lossy(&out.stdout).to_string(),
-        String::from_utf8_lossy(&out.stderr).to_string(),
+        status.success(),
+        String::from_utf8_lossy(&stdout).to_string(),
+        String::from_utf8_lossy(&stderr).to_string(),
     ))
 }
 
@@ -115,8 +153,18 @@ fn current_sha(repo: &str, branch: &str, api_path: &str) -> Result<Option<String
 }
 
 /// آپلود فایل‌ها به مخزن. خروجی: پیام خلاصه.
+///
+/// async + spawn_blocking: دستورهای همگام در Tauri روی نخ اصلی (نخی که پنجرهٔ برنامه
+/// را پاسخگو نگه می‌دارد) اجرا می‌شوند. gh شبکه‌ای و کند است و نباید آن نخ را قفل کند،
+/// وگرنه ویندوز برنامه را «پاسخ نمی‌دهد» نشان می‌دهد.
 #[tauri::command]
-pub fn supervisor_github_publish(files: Vec<PublishFile>, repo: String, branch: String) -> Result<String, String> {
+pub async fn supervisor_github_publish(files: Vec<PublishFile>, repo: String, branch: String) -> Result<String, String> {
+    tauri::async_runtime::spawn_blocking(move || publish_blocking(files, repo, branch))
+        .await
+        .map_err(|e| format!("ارسال به GitHub متوقف شد: {e}"))?
+}
+
+fn publish_blocking(files: Vec<PublishFile>, repo: String, branch: String) -> Result<String, String> {
     if !valid_repo(&repo) {
         return Err("نام مخزن نامعتبر است.".into());
     }
@@ -159,8 +207,15 @@ pub fn supervisor_github_publish(files: Vec<PublishFile>, repo: String, branch: 
 }
 
 /// گزارش تشخیص برای کاربر. هیچ توکنی در خروجی نمی‌آید.
+/// gh را اجرا می‌کند؛ پس مانند ارسال، روی نخ جدا (نه نخ اصلی) اجرا می‌شود.
 #[tauri::command]
-pub fn supervisor_gh_diagnose() -> String {
+pub async fn supervisor_gh_diagnose() -> String {
+    tauri::async_runtime::spawn_blocking(diagnose_blocking)
+        .await
+        .unwrap_or_else(|e| format!("بررسی GitHub CLI متوقف شد: {e}"))
+}
+
+fn diagnose_blocking() -> String {
     let mut lines: Vec<String> = Vec::new();
     lines.push(format!("سیستم‌عامل: {}", std::env::consts::OS));
 

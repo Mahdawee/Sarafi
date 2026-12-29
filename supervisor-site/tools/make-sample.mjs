@@ -10,8 +10,8 @@ import { webcrypto } from "node:crypto";
 const here = dirname(fileURLToPath(import.meta.url));
 const out = resolve(here, "..", "data", "balances.enc.json");
 const passphrase = process.argv[2];
-if (!passphrase || passphrase.length < 8) {
-  console.error("رمز عبور لازم است (حداقل ۸ نویسه).");
+if (!passphrase || passphrase.length < 5) {
+  console.error("رمز عبور لازم است (حداقل ۵ نویسه).");
   process.exit(1);
 }
 
