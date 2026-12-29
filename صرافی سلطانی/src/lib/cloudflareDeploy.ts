@@ -6,9 +6,13 @@
  *   2. آپلود bucket ها (multipart، base64=true) با JWT آپلود؛ آخرین پاسخ jwt تکمیل را می‌دهد
  *   3. PUT اسکریپت فقط-دارایی با metadata = { assets: { jwt } }
  *
+ * درخواست‌ها در نسخهٔ نصبی از Rust (فرمان cloudflare_api) فرستاده می‌شوند؛ وب‌ویو محدودیت CORS
+ * ندارد و «Failed to fetch» رخ نمی‌دهد. Rust فقط به api.cloudflare.com/client/v4/accounts/ اجازه می‌دهد.
  * توکن API فقط از Credential Manager خوانده می‌شود و هرگز در localStorage یا لاگ نمی‌آید.
  * اگر مرحلهٔ ۱ یا ۲ شکست بخورد، Worker قبلی دست‌نخورده می‌ماند.
  */
+
+import { isTauri } from "../db/database";
 
 export const CF_SCRIPT_NAME = "soltani";
 const CF_API = "https://api.cloudflare.com/client/v4";
@@ -63,22 +67,71 @@ interface CfEnvelope<T> {
   result?: T;
 }
 
-function cfError(status: number, body: CfEnvelope<unknown> | null): string {
-  const msg = body?.errors?.map((e) => e.message).filter(Boolean).join("، ");
-  return `Cloudflare پاسخ ${status} داد${msg ? `: ${msg}` : ""}`;
+/** یک درخواست خام به API. body همیشه رشته است (JSON یا multipart متنی) تا هر دو مسیر یک بایت بفرستند. */
+export interface CfRequest {
+  method: "GET" | "POST" | "PUT";
+  url: string;
+  authorization: string;
+  contentType: string;
+  body?: string;
+}
+export type CfTransport = (req: CfRequest) => Promise<{ status: number; text: string }>;
+
+/** نسخهٔ نصبی: از Rust. توکن در Rust نیست؛ فقط سرآیند Bearer را فرستنده تعیین می‌کند. */
+export const tauriTransport: CfTransport = async (req) => {
+  const { invoke } = await import("@tauri-apps/api/core");
+  const out = await invoke<{ status: number; body: string }>("cloudflare_api", { req: {
+    method: req.method,
+    url: req.url,
+    authorization: req.authorization,
+    content_type: req.contentType,
+    body: req.body ?? null,
+  } });
+  return { status: out.status, text: out.body };
+};
+
+/** مسیر جایگزین برای تست‌ها و مرورگر (ممکن است CORS آن را ببندد). */
+export const fetchTransport: CfTransport = async (req) => {
+  const res = await fetch(req.url, {
+    method: req.method,
+    headers: { Authorization: req.authorization, "Content-Type": req.contentType },
+    body: req.body,
+  });
+  return { status: res.status, text: await res.text() };
+};
+
+/** بدنهٔ multipart متنی. مرزها با «-» ساخته می‌شوند و base64 هرگز «-» ندارد. */
+export function buildMultipart(parts: { name: string; value: string; contentType?: string }[], boundary: string): string {
+  let out = "";
+  for (const p of parts) {
+    out += `--${boundary}\r\nContent-Disposition: form-data; name="${p.name}"\r\n`;
+    if (p.contentType) out += `Content-Type: ${p.contentType}\r\n`;
+    out += `\r\n${p.value}\r\n`;
+  }
+  return out + `--${boundary}--\r\n`;
 }
 
-async function cfCall<T>(url: string, init: RequestInit, token: string): Promise<{ status: number; result: T | undefined }> {
-  const headers = new Headers(init.headers);
-  headers.set("Authorization", `Bearer ${token}`);
-  let res: Response;
+function newBoundary(): string {
+  const r = new Uint32Array(2);
+  globalThis.crypto.getRandomValues(r);
+  return `sarafi-${r[0].toString(36)}${r[1].toString(36)}`;
+}
+
+async function cfCall<T>(transport: CfTransport, req: CfRequest): Promise<{ status: number; result: T | undefined }> {
+  let res: { status: number; text: string };
   try {
-    res = await fetch(url, { ...init, headers });
+    res = await transport(req);
   } catch (e: any) {
     throw new Error(`اتصال به Cloudflare برقرار نشد: ${e?.message ?? e}`);
   }
-  const body = (await res.json().catch(() => null)) as CfEnvelope<T> | null;
-  if (!res.ok || body?.success === false) throw new Error(cfError(res.status, body));
+  let body: CfEnvelope<T> | null = null;
+  try {
+    body = JSON.parse(res.text) as CfEnvelope<T>;
+  } catch { /* پاسخ غیر JSON */ }
+  if (res.status < 200 || res.status >= 300 || body?.success === false) {
+    const msg = body?.errors?.map((e) => e.message).filter(Boolean).join("، ");
+    throw new Error(`Cloudflare پاسخ ${res.status} داد${msg ? `: ${msg}` : ""}`);
+  }
   return { status: res.status, result: body?.result };
 }
 
@@ -101,8 +154,11 @@ export async function deployCloudflareWorker(opts: {
   exists: (path: string) => Promise<boolean>;
   onProgress?: (msg: string) => void;
   signal?: AbortSignal;
+  transport?: CfTransport;
 }): Promise<CloudflareDeployResult> {
   const { folder, token, accountId, readFile, join, exists, onProgress, signal } = opts;
+  const transport: CfTransport = opts.transport ?? (isTauri() ? tauriTransport : fetchTransport);
+  const bearer = `Bearer ${token}`;
   if (!isValidAccountId(accountId)) throw new Error("شناسهٔ حساب Cloudflare نامعتبر است (۳۲ کاراکتر هگزادسیمال).");
   if (!token) throw new Error("توکن Cloudflare در Credential Manager ذخیره نشده است.");
 
@@ -124,15 +180,13 @@ export async function deployCloudflareWorker(opts: {
   signal?.throwIfAborted();
   onProgress?.("شروع نشست آپلود Cloudflare");
   const base = `${CF_API}/accounts/${encodeURIComponent(accountId)}/workers/scripts/${CF_SCRIPT_NAME}`;
-  const session = await cfCall<{ buckets?: string[][]; jwt?: string }>(
-    `${base}/assets-upload-session`,
-    {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ manifest }),
-    },
-    token,
-  );
+  const session = await cfCall<{ buckets?: string[][]; jwt?: string }>(transport, {
+    method: "POST",
+    url: `${base}/assets-upload-session`,
+    authorization: bearer,
+    contentType: "application/json",
+    body: JSON.stringify({ manifest }),
+  });
   const uploadJwt = session.result?.jwt;
   if (!uploadJwt) throw new Error("Cloudflare نشست آپلود را بدون توکن برگرداند.");
   const buckets = session.result?.buckets ?? [];
@@ -143,17 +197,19 @@ export async function deployCloudflareWorker(opts: {
   for (let i = 0; i < buckets.length; i++) {
     signal?.throwIfAborted();
     onProgress?.(`آپلود بخش ${i + 1} از ${buckets.length}`);
-    const form = new FormData();
-    for (const hash of buckets[i]) {
+    const boundary = newBoundary();
+    const parts = buckets[i].map((hash) => {
       const f = byHash.get(hash);
       if (!f) throw new Error("هش فایل در manifest پیدا نشد؛ انتشار متوقف شد.");
-      form.append(hash, bytesToBase64(f.bytes));
-    }
-    const up = await cfCall<{ jwt?: string }>(
-      `${CF_API}/accounts/${encodeURIComponent(accountId)}/workers/assets/upload?base64=true`,
-      { method: "POST", body: form },
-      uploadJwt,
-    );
+      return { name: hash, value: bytesToBase64(f.bytes) };
+    });
+    const up = await cfCall<{ jwt?: string }>(transport, {
+      method: "POST",
+      url: `${CF_API}/accounts/${encodeURIComponent(accountId)}/workers/assets/upload?base64=true`,
+      authorization: `Bearer ${uploadJwt}`,
+      contentType: `multipart/form-data; boundary=${boundary}`,
+      body: buildMultipart(parts, boundary),
+    });
     if (up.result?.jwt) completionJwt = up.result.jwt;
   }
   if (!completionJwt) throw new Error("Cloudflare توکن تکمیل آپلود را نداد.");
@@ -165,9 +221,14 @@ export async function deployCloudflareWorker(opts: {
     assets: { jwt: completionJwt },
     compatibility_date: CF_COMPAT_DATE,
   };
-  const form = new FormData();
-  form.append("metadata", new Blob([JSON.stringify(metadata)], { type: "application/json" }));
-  await cfCall(base, { method: "PUT", body: form }, token);
+  const boundary = newBoundary();
+  await cfCall(transport, {
+    method: "PUT",
+    url: base,
+    authorization: bearer,
+    contentType: `multipart/form-data; boundary=${boundary}`,
+    body: buildMultipart([{ name: "metadata", value: JSON.stringify(metadata), contentType: "application/json" }], boundary),
+  });
 
   return {
     files: files.length,

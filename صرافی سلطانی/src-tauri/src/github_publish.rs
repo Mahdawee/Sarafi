@@ -440,3 +440,87 @@ pub fn cloudflare_token_load() -> Result<Option<String>, String> {
 pub fn cloudflare_token_clear() -> Result<(), String> {
     Ok(())
 }
+
+/* ------------------------------------------------------------------ */
+/* پراکسی امن API کلودفلر: درخواست از Rust (بدون CORS/CSP وب‌ویو)      */
+/* ------------------------------------------------------------------ */
+
+#[cfg(not(any(target_os = "android", target_os = "ios")))]
+const CF_API_PREFIX: &str = "https://api.cloudflare.com/client/v4/accounts/";
+
+#[cfg(not(any(target_os = "android", target_os = "ios")))]
+#[derive(Deserialize)]
+pub struct CloudflareApiRequest {
+    method: String,
+    url: String,
+    /// سرآیند کامل Authorization، مثل `Bearer <token>`. فقط شکل Bearer پذیرفته می‌شود.
+    authorization: String,
+    content_type: String,
+    body: Option<String>,
+}
+
+#[cfg(not(any(target_os = "android", target_os = "ios")))]
+#[derive(serde::Serialize)]
+pub struct CloudflareApiResponse {
+    status: u16,
+    body: String,
+}
+
+#[cfg(not(any(target_os = "android", target_os = "ios")))]
+#[tauri::command]
+pub async fn cloudflare_api(req: CloudflareApiRequest) -> Result<CloudflareApiResponse, String> {
+    tauri::async_runtime::spawn_blocking(move || cloudflare_api_blocking(req))
+        .await
+        .map_err(|e| format!("درخواست Cloudflare متوقف شد: {e}"))?
+}
+
+#[cfg(not(any(target_os = "android", target_os = "ios")))]
+fn cloudflare_api_blocking(req: CloudflareApiRequest) -> Result<CloudflareApiResponse, String> {
+    if !req.url.starts_with(CF_API_PREFIX) || req.url.contains("..") || req.url.contains('#') {
+        return Err("آدرس درخواست مجاز نیست.".into());
+    }
+    if !req.authorization.starts_with("Bearer ") || req.authorization.len() > 4096 {
+        return Err("سرآیند احراز هویت نامعتبر است.".into());
+    }
+    if !matches!(req.content_type.as_str(), "application/json" | "application/octet-stream") && !req.content_type.starts_with("multipart/form-data; boundary=") {
+        return Err("نوع محتوای درخواست مجاز نیست.".into());
+    }
+    if req.body.as_ref().map(|b| b.len()).unwrap_or(0) > 200 * 1024 * 1024 {
+        return Err("حجم درخواست بیش از حد است.".into());
+    }
+    let agent = ureq::AgentBuilder::new()
+        .timeout(Duration::from_secs(120))
+        .build();
+    let r = match req.method.as_str() {
+        "GET" => agent.get(&req.url),
+        "POST" => agent.post(&req.url),
+        "PUT" => agent.put(&req.url),
+        _ => return Err("روش درخواست مجاز نیست.".into()),
+    }
+    .set("Authorization", &req.authorization)
+    .set("Content-Type", &req.content_type);
+
+    let result = match req.body {
+        Some(b) => r.send_bytes(b.as_bytes()),
+        None => r.call(),
+    };
+    match result {
+        Ok(resp) => {
+            let status = resp.status();
+            let body = resp.into_string().unwrap_or_default();
+            Ok(CloudflareApiResponse { status, body })
+        }
+        // پاسخ‌های HTTP خطا (مثل 403) هم به برنامه برمی‌گردند تا پیام Cloudflare نمایش داده شود.
+        Err(ureq::Error::Status(status, resp)) => {
+            let body = resp.into_string().unwrap_or_default();
+            Ok(CloudflareApiResponse { status, body })
+        }
+        Err(e) => Err(format!("اتصال به Cloudflare برقرار نشد: {e}")),
+    }
+}
+
+#[cfg(any(target_os = "android", target_os = "ios"))]
+#[tauri::command]
+pub async fn cloudflare_api(_req: serde_json::Value) -> Result<serde_json::Value, String> {
+    Err("انتشار Cloudflare فقط در نسخهٔ دسکتاپ پشتیبانی می‌شود.".to_string())
+}

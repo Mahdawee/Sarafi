@@ -1,5 +1,10 @@
 import { describe, expect, it, vi, afterEach } from "vitest";
-import { deployCloudflareWorker, SITE_PUBLIC_FILES } from "../src/lib/cloudflareDeploy";
+import { deployCloudflareWorker, SITE_PUBLIC_FILES, buildMultipart } from "../src/lib/cloudflareDeploy";
+
+/** JSON متادیتا از بدنهٔ multipart متنی. */
+function metaFrom(body: string): any {
+  return JSON.parse(body.slice(body.indexOf("{"), body.lastIndexOf("}") + 1));
+}
 
 const ACC = "0123456789abcdef0123456789abcdef";
 const enc = (s: string) => new TextEncoder().encode(s);
@@ -53,7 +58,7 @@ describe("انتشار مستقیم Cloudflare", () => {
     const first = await deployCloudflareWorker(common);
     const session = calls[0];
     expect(session.url).toBe(`https://api.cloudflare.com/client/v4/accounts/${ACC}/workers/scripts/soltani/assets-upload-session`);
-    expect((session.init.headers as Headers).get("Authorization")).toBe("Bearer tok");
+    expect((session.init.headers as Record<string, string>).Authorization).toBe("Bearer tok");
     const manifest = JSON.parse(String(session.init.body)).manifest;
     expect(Object.keys(manifest).sort()).toEqual(["/data/balances.enc.js", "/data/balances.enc.json", "/app.js", "/index.html"].sort());
     for (const v of Object.values(manifest) as { hash: string; size: number }[]) {
@@ -66,7 +71,7 @@ describe("انتشار مستقیم Cloudflare", () => {
     const put = calls[calls.length - 1];
     expect(put.init.method).toBe("PUT");
     expect(put.url).toBe(`https://api.cloudflare.com/client/v4/accounts/${ACC}/workers/scripts/soltani`);
-    const meta = JSON.parse(await ((put.init.body as FormData).get("metadata") as Blob).text());
+    const meta = metaFrom(String(put.init.body));
     expect(meta.assets.jwt).toBe("upload-jwt");
     expect(meta).not.toHaveProperty("main_module");
   });
@@ -93,9 +98,9 @@ describe("انتشار مستقیم Cloudflare", () => {
     expect(r.uploadedBuckets).toBe(2);
     const uploads = calls.filter((c) => c.url.includes("/workers/assets/upload"));
     expect(uploads.every((c) => c.url.endsWith("?base64=true"))).toBe(true);
-    expect(uploads.every((c) => new Headers(c.init.headers).get("Authorization") === "Bearer upload-jwt")).toBe(true);
+    expect(uploads.every((c) => (c.init.headers as Record<string, string>).Authorization === "Bearer upload-jwt")).toBe(true);
     const put = calls[calls.length - 1];
-    const meta = JSON.parse(await ((put.init.body as FormData).get("metadata") as Blob).text());
+    const meta = metaFrom(String(put.init.body));
     expect(meta.assets.jwt).toBe("completion-jwt");
   });
 
@@ -115,5 +120,29 @@ describe("انتشار مستقیم Cloudflare", () => {
     await expect(deployCloudflareWorker({ ...common, accountId: "bad" })).rejects.toThrow();
     await expect(deployCloudflareWorker({ ...common, token: "" })).rejects.toThrow();
     expect(f).not.toHaveBeenCalled();
+  });
+});
+
+describe("ساختار multipart و مسیر Rust", () => {
+  it("buildMultipart بخش‌ها را با مرز و سرآیند درست می‌سازد", () => {
+    const body = buildMultipart([{ name: "a", value: "XYZ" }, { name: "metadata", value: "{}", contentType: "application/json" }], "B1");
+    expect(body).toBe(
+      "--B1\r\nContent-Disposition: form-data; name=\"a\"\r\n\r\nXYZ\r\n" +
+      "--B1\r\nContent-Disposition: form-data; name=\"metadata\"\r\nContent-Type: application/json\r\n\r\n{}\r\n" +
+      "--B1--\r\n",
+    );
+  });
+
+  it("نسخهٔ نصبی درخواست را با نام‌های snake_case به فرمان Rust می‌دهد", async () => {
+    vi.resetModules();
+    const invoke = vi.fn(async () => ({ status: 200, body: "{}" }));
+    vi.doMock("@tauri-apps/api/core", () => ({ invoke }));
+    const { tauriTransport } = await import("../src/lib/cloudflareDeploy");
+    const out = await tauriTransport({ method: "POST", url: "https://api.cloudflare.com/client/v4/accounts/x/y", authorization: "Bearer t", contentType: "application/json", body: "{}" });
+    expect(out).toEqual({ status: 200, text: "{}" });
+    expect(invoke).toHaveBeenCalledWith("cloudflare_api", { req: {
+      method: "POST", url: "https://api.cloudflare.com/client/v4/accounts/x/y", authorization: "Bearer t", content_type: "application/json", body: "{}",
+    } });
+    vi.doUnmock("@tauri-apps/api/core");
   });
 });
