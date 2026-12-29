@@ -80,7 +80,7 @@ describe("تغییر نام کاربری و رمز عبور", () => {
   it("تغییر رمز عبور با رمز فعلی نادرست یا کوتاه انجام نمی‌شود", async () => {
     const id = await userIdOf("tester2");
     await expect(changePassword(id, "wrong-pass", "newpass1")).rejects.toThrow("رمز عبور فعلی نادرست است");
-    await expect(changePassword(id, "secret12", "12345")).rejects.toThrow("حداقل ۶ حرف");
+    await expect(changePassword(id, "secret12", "1234")).rejects.toThrow("حداقل ۵ حرف");
     await expect(changePassword(id, "secret12", "secret12")).rejects.toThrow("متفاوت باشد");
     // رمز دست‌نخورده می‌ماند
     expect((await login("tester2", "secret12")).ok).toBe(true);

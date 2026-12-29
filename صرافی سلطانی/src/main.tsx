@@ -7,6 +7,7 @@ import { applyPrefs, bindZoomGestures } from "./lib/prefs";
 import "./styles/app.css";
 import "./styles/theme.css";
 import "./styles/mobile.css";
+import "./styles/refine.css";
 
 initI18n();
 applyPrefs();

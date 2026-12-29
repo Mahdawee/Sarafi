@@ -17,7 +17,7 @@
 
 export const BACKUP_FORMAT = "sarafi-backup-v1";
 export const BACKUP_ITERATIONS = 600_000;
-export const BACKUP_MIN_PASSPHRASE = 12;
+export const BACKUP_MIN_PASSPHRASE = 5;
 const END_PREFIX = "END:";
 
 export interface BackupHeader {

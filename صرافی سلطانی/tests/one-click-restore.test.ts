@@ -64,7 +64,7 @@ describe("one-click restore: request validation", () => {
   });
 
   it("enforces the minimum passphrase length", () => {
-    expect(validateRestoreRequest({ ...base, passphrase: "کوتاه" }, "C:\\b")).toMatch(String(BACKUP_MIN_PASSPHRASE));
+    expect(validateRestoreRequest({ ...base, passphrase: "کوته" }, "C:\\b")).toMatch(String(BACKUP_MIN_PASSPHRASE));
   });
 
   it("merge needs no typed confirmation", () => {

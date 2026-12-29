@@ -1,0 +1,120 @@
+/* ==================================================================
+   بازطراحی نوار بالا و صفحهٔ تنظیمات
+   این فایل آخرین فایل استایل است؛ قواعد قبلی دست‌نخورده می‌مانند.
+   ================================================================== */
+
+/* ---------- نوار بالا: فشرده، منسجم، با گروه‌بندی ابزارها ---------- */
+.topbar {
+  height: 64px;
+  gap: 10px;
+  padding: 0 18px;
+}
+.topbar h2 { font-size: 16px; }
+.topbar .crumb { font-size: 11px; }
+.topbar-search { width: min(280px, 24vw); margin-inline-start: 6px; }
+.topbar-search .input,
+.topbar-search input { height: 40px; border-radius: 13px; }
+
+/* گروه ابزارها: زوم، زبان، طرح ظاهری، تب جدید */
+.tb-tools {
+  display: inline-flex; align-items: center; gap: 2px;
+  height: 42px; padding: 3px;
+  border: 1px solid var(--line); border-radius: 14px;
+  background: var(--card);
+  box-shadow: 0 1px 2px rgba(15, 23, 42, .04);
+  flex: 0 0 auto;
+}
+.tb-tools > .zoom-ctrl,
+.tb-tools > .lang-switch,
+.tb-tools > .theme-switch { flex: 0 0 auto; }
+.tb-tools .zoom-ctrl {
+  height: 34px; border: 0; background: transparent; padding: 0 2px; gap: 0;
+}
+.tb-tools .zoom-ctrl button {
+  width: 24px; height: 28px; border-radius: 8px;
+}
+.tb-tools .zoom-ctrl .zoom-val { min-width: 40px; font-size: 11.5px; font-weight: 700; }
+.tb-tools .lang-switch-btn,
+.tb-tools .theme-switch-btn {
+  height: 34px; border: 0; background: transparent; border-radius: 10px;
+  padding: 0 8px; box-shadow: none;
+}
+.tb-tools .lang-switch-btn:hover,
+.tb-tools .theme-switch-btn:hover { background: var(--paper-2); }
+.tb-tools .topbar-newtab {
+  width: 34px; height: 34px; border: 0; border-radius: 10px;
+  background: transparent; color: var(--muted);
+  display: grid; place-items: center; cursor: pointer;
+}
+.tb-tools .topbar-newtab:hover { background: var(--accent-soft); color: var(--accent); }
+.tb-tools .topbar-newtab svg { width: 16px; height: 16px; }
+
+.topbar-add { width: 42px; height: 42px; border-radius: 14px; }
+.topbar-add svg { width: 18px; height: 18px; }
+
+.topbar-user {
+  height: 42px; padding: 3px 8px 3px 3px; border-radius: 14px; gap: 8px; margin-inline-start: 0;
+}
+.topbar-user .avatar { width: 34px; height: 34px; border-radius: 11px; }
+.topbar-user-meta b { font-size: 11.5px; }
+
+@media (max-width: 1280px) {
+  .topbar-search { width: 220px; }
+  .theme-switch-label { display: none; }
+}
+@media (max-width: 1080px) {
+  .topbar-user-meta { display: none; }
+  .topbar-user { padding: 3px; }
+  .lang-switch-btn span { display: none; }
+}
+
+/* ---------- صفحهٔ تنظیمات ---------- */
+/* نوار تب‌ها: یک کنترل بخش‌بندی‌شده، بدون خط‌های اضافه */
+.settings-tabs {
+  display: flex; gap: 4px; width: fit-content; max-width: 100%;
+  margin: 0 0 18px; padding: 4px;
+  border: 1px solid var(--line); border-radius: 16px; background: var(--card);
+  overflow-x: auto; scrollbar-width: none;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, .04);
+}
+.settings-tabs::-webkit-scrollbar { display: none; }
+.settings-tabs button {
+  border: 0; border-bottom: 0; margin: 0; border-radius: 12px;
+  padding: 8px 14px; background: transparent; color: var(--muted);
+  font-size: 12px; font-weight: 700; white-space: nowrap;
+  display: inline-flex; align-items: center; gap: 6px;
+  transition: background .15s ease, color .15s ease;
+}
+.settings-tabs button:hover { background: var(--paper-2); color: var(--ink); }
+.settings-tabs button.active {
+  background: linear-gradient(135deg, var(--accent-soft), var(--violet-soft));
+  color: var(--ink); box-shadow: inset 0 0 0 1px var(--accent-soft-2);
+}
+.settings-tabs button svg { opacity: .7; }
+.settings-tabs button.active svg { opacity: 1; color: var(--accent); }
+
+/* شبکهٔ کارت‌ها: بدون جای خالی؛ کارت تنها یا کارت‌های پهن تمام عرض می‌شوند */
+.settings-page { display: grid; gap: 16px; align-items: start; }
+.settings-page > * { min-width: 0; }
+.settings-page .grid { gap: 16px; align-items: start; }
+.settings-page .grid.grid-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.settings-page .grid.grid-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.settings-page .card { margin: 0 !important; min-width: 0; }
+.settings-page .grid-2 > .card:last-child:nth-child(odd),
+.settings-page .grid-2 > .card:has(table),
+.settings-page .grid-2 > .card:has(.lang-cards) { grid-column: 1 / -1; }
+.settings-page .grid-3 > .card:has(table) { grid-column: 1 / -1; }
+.settings-page hr { display: none; }
+.settings-page .section-title { margin-top: 14px !important; }
+.settings-page .card-head + .card-body,
+.settings-page .card-head + div { margin-top: 0; }
+
+@media (max-width: 1000px) {
+  .settings-page .grid.grid-2,
+  .settings-page .grid.grid-3 { grid-template-columns: minmax(0, 1fr); }
+  .settings-page .grid-2 > .card:last-child:nth-child(odd) { grid-column: auto; }
+}
+@media (max-width: 680px) {
+  .settings-tabs { width: 100%; }
+  .settings-tabs button { padding: 7px 11px; font-size: 11.5px; }
+}

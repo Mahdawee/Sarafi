@@ -89,13 +89,15 @@ export default function Settings() {
           </button>
         ))}
       </div>
-      {tab === "general" && <GeneralTab />}
-      {tab === "appearance" && <AppearanceTab />}
-      {tab === "accounting" && <AccountingTab />}
-      {tab === "account" && <AccountTab />}
-      {tab === "backup" && <BackupTab />}
-      {tab === "supervisor" && isTauri() && <SupervisorTab />}
-      {tab === "system" && <SystemTab />}
+      <div className="settings-page">
+        {tab === "general" && <GeneralTab />}
+        {tab === "appearance" && <AppearanceTab />}
+        {tab === "accounting" && <AccountingTab />}
+        {tab === "account" && <AccountTab />}
+        {tab === "backup" && <BackupTab />}
+        {tab === "supervisor" && isTauri() && <SupervisorTab />}
+        {tab === "system" && <SystemTab />}
+      </div>
     </>
   );
 }
@@ -300,7 +302,7 @@ function AccountTab() {
     const name = nu.name.trim();
     const username = nu.username.trim();
     if (!name || !username) { toast.push("نام و نام کاربری کاربر جدید را وارد کنید", "error"); return; }
-    if (nu.password.length < 6) { toast.push("رمز عبور باید حداقل ۶ حرف باشد", "error"); return; }
+    if (nu.password.length < 5) { toast.push("رمز عبور باید حداقل ۵ حرف باشد", "error"); return; }
     setBusyN(true);
     try {
       const created = await createUserWithRecovery({ name, username, password: nu.password, role: nu.role as any });
@@ -365,7 +367,7 @@ function AccountTab() {
             <Field label="رمز عبور فعلی" req>
               <input className="input" dir="ltr" type="password" value={pw.current} onChange={(e) => setPw({ ...pw, current: e.target.value })} autoComplete="current-password" />
             </Field>
-            <Field label="رمز عبور جدید" req hint="حداقل ۶ حرف">
+            <Field label="رمز عبور جدید" req hint="حداقل ۵ حرف">
               <input className="input" dir="ltr" type="password" value={pw.next} onChange={(e) => setPw({ ...pw, next: e.target.value })} autoComplete="new-password" />
             </Field>
             <Field label="تکرار رمز جدید" req>
@@ -378,7 +380,7 @@ function AccountTab() {
             </button>
           </div>
           <div className="notice info" style={{ marginTop: 12 }}>
-            <div>رمز عبور باید حداقل ۶ حرف باشد و با رمز فعلی فرق کند. پس از تغییر، همچنان وارد همین نشست هستید.</div>
+            <div>رمز عبور باید حداقل ۵ حرف باشد و با رمز فعلی فرق کند. پس از تغییر، همچنان وارد همین نشست هستید.</div>
           </div>
         </div>
       </div>
@@ -426,7 +428,7 @@ function AccountTab() {
               <Field label="نام کاربری" req>
                 <input className="input" dir="ltr" value={nu.username} onChange={(e) => setNu({ ...nu, username: e.target.value })} autoComplete="off" />
               </Field>
-              <Field label="رمز عبور" req hint="حداقل ۶ حرف">
+              <Field label="رمز عبور" req hint="حداقل ۵ حرف">
                 <input className="input" dir="ltr" type="password" value={nu.password} onChange={(e) => setNu({ ...nu, password: e.target.value })} autoComplete="new-password" />
               </Field>
               <Field label="نقش">

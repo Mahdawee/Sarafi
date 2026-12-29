@@ -17,7 +17,7 @@ import { toNum } from "../db/util";
 
 export const SUPERVISOR_FORMAT = "sarafi-supervisor-v1";
 export const SUPERVISOR_ITERATIONS = 200_000;
-export const MIN_PASSPHRASE_LENGTH = 8;
+export const MIN_PASSPHRASE_LENGTH = 5;
 
 export interface SupervisorCurrency {
   code: string;

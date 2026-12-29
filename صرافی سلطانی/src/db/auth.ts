@@ -131,13 +131,13 @@ export async function changeUsername(userId: number, newUsername: string): Promi
   await run(`UPDATE users SET username=? WHERE id=?`, [u, userId]);
 }
 
-/** تغییر رمز عبور با تأیید رمز فعلی؛ رمز جدید باید حداقل ۶ حرف و متفاوت باشد. */
+/** تغییر رمز عبور با تأیید رمز فعلی؛ رمز جدید باید حداقل ۵ حرف و متفاوت باشد. */
 export async function changePassword(userId: number, currentPassword: string, newPassword: string): Promise<void> {
   const row = await first<any>(`SELECT password FROM users WHERE id=?`, [userId]);
   if (!row) throw new Error("کاربر پیدا نشد");
   if (!verifyPassword(currentPassword, String(row.password || ""))) throw new Error("رمز عبور فعلی نادرست است");
   const np = String(newPassword || "");
-  if (np.length < 6) throw new Error("رمز عبور باید حداقل ۶ حرف باشد");
+  if (np.length < 5) throw new Error("رمز عبور باید حداقل ۵ حرف باشد");
   if (np === currentPassword) throw new Error("رمز جدید باید با رمز فعلی متفاوت باشد");
   await run(`UPDATE users SET password=? WHERE id=?`, [hashPassword(np), userId]);
 }
@@ -179,7 +179,7 @@ async function createUserInternal(input: {
   language?: string; listType?: string; status?: string;
 }, recoveryKey: string): Promise<void> {
   if (!input.username.trim()) throw new Error("نام کاربری ضروری است");
-  if (input.password.length < 6) throw new Error("رمز عبور باید حداقل ۶ حرف باشد");
+  if (input.password.length < 5) throw new Error("رمز عبور باید حداقل ۵ حرف باشد");
   // ورود هم با username و هم با name انجام می‌شود؛ تکراری‌شدن هر کدام با دیگری
   // باعث می‌شود ورود، کاربر اشتباهی را انتخاب کند (LIMIT 1 بدون ORDER BY).
   // نام‌های تکراریِ صرفاً نمایشی آزادند (اسم‌های مشترک) ولی name نباید با
@@ -219,7 +219,7 @@ export async function resetPasswordWithRecovery(username: string, key: string, n
   if (!u) throw new Error("نام کاربری را وارد کنید");
   const k = String(key || "").trim().toUpperCase();
   if (!k) throw new Error("کلید بازیابی را وارد کنید");
-  if (String(newPassword || "").length < 6) throw new Error("رمز عبور باید حداقل ۶ حرف باشد");
+  if (String(newPassword || "").length < 5) throw new Error("رمز عبور باید حداقل ۵ حرف باشد");
   const row = await first<any>(
     `SELECT id, recovery_hash FROM users WHERE LOWER(username)=LOWER(?) LIMIT 1`, [u],
   );
@@ -238,7 +238,7 @@ export async function resetPasswordWithRecovery(username: string, key: string, n
 export async function adminSetPassword(
   userId: number, newPassword: string, rotateRecovery = false,
 ): Promise<{ recoveryKey: string | null }> {
-  if (String(newPassword || "").length < 6) throw new Error("رمز عبور باید حداقل ۶ حرف باشد");
+  if (String(newPassword || "").length < 5) throw new Error("رمز عبور باید حداقل ۵ حرف باشد");
   const key = rotateRecovery ? generateRecoveryKey() : null;
   const sql = rotateRecovery
     ? `UPDATE users SET password=?, recovery_hash=? WHERE id=?`

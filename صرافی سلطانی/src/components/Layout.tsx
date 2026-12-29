@@ -417,16 +417,18 @@ export function Layout({ children }: { children: React.ReactNode }) {
           />
         </div>
         <div className="topbar-spacer" />
-        <ZoomControl />
-        <LanguageSwitch />
-        <ThemeSwitch />
-        <button type="button" className="icon-btn topbar-newtab"
-          title={`${t("باز کردن در تب جدید")} — ${info.title}`}
-          aria-label={`${t("باز کردن در تب جدید")} — ${info.title}`}
-          onClick={() => void openTab(currentRoute, info.title)}>
-          <ExternalLink />
-        </button>
-        <button ref={quickBtnRef} className="icon-btn topbar-add" title="ثبت سریع" onClick={toggleQuick}><Plus /></button>
+        <div className="tb-tools" role="toolbar">
+          <ZoomControl />
+          <LanguageSwitch />
+          <ThemeSwitch />
+          <button type="button" className="topbar-newtab"
+            title={`${t("باز کردن در تب جدید")} — ${info.title}`}
+            aria-label={`${t("باز کردن در تب جدید")} — ${info.title}`}
+            onClick={() => void openTab(currentRoute, info.title)}>
+            <ExternalLink />
+          </button>
+        </div>
+        <button ref={quickBtnRef} className="icon-btn topbar-add" title="ثبت سریع" aria-label="ثبت سریع" onClick={toggleQuick}><Plus /></button>
         <button ref={userBtnRef} className="topbar-user" title="حساب کاربری"
           aria-haspopup="menu" aria-expanded={userMenuOpen} onClick={toggleUserMenu}>
           <span className="avatar">{initials(user?.name || "م")}</span>

@@ -7246,5 +7246,21 @@
 "۳) نوع بازیابی": {
 "en": "3) Restore type",
 "ps": "۳) د بیرته راوستل ډول"
+},
+"حداقل ۵ حرف": {
+"en": "At least 5 characters",
+"ps": "لږ تر لږه ۵ توري"
+},
+"رمز عبور باید حداقل ۵ حرف باشد": {
+"en": "Password must be at least 5 characters",
+"ps": "رمز باید لږ تر لږه ۵ توري وي"
+},
+"رمز عبور باید حداقل ۵ حرف باشد و با رمز فعلی فرق کند. پس از تغییر، همچنان وارد همین نشست هستید.": {
+"en": "Password must be at least 5 characters and different from the current one. After the change you stay signed in.",
+"ps": "رمز باید لږ تر لږه ۵ توري وي او له اوسني رمز سره توپیر ولري. له بدلون وروسته تاسو په همدې ناسته کې پاتې یاست."
+},
+"رمز عبور باید حداقل ۵ حرف باشد. نقش «ناظر» فقط اجازهٔ مشاهده دارد.": {
+"en": "Password must be at least 5 characters. The “viewer” role can only view.",
+"ps": "رمز باید لږ تر لږه ۵ توري وي. «ناظر» رول یوازې کتلی شي."
 }
 }

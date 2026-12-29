@@ -61,7 +61,7 @@ export default function Users() {
   }
   async function doReset() {
     if (!resetU) return;
-    if (np.length < 6) { toast.push("رمز عبور باید حداقل ۶ حرف باشد", "error"); return; }
+    if (np.length < 5) { toast.push("رمز عبور باید حداقل ۵ حرف باشد", "error"); return; }
     setResetBusy(true);
     try {
       const r = await adminSetPassword(resetU.id, np, rotate);
@@ -162,7 +162,7 @@ export default function Users() {
             </div>
           </Field>
         </div>
-        <div className="notice info" style={{ marginTop: 12 }}><div>رمز عبور باید حداقل ۶ حرف باشد. نقش «ناظر» فقط اجازهٔ مشاهده دارد.</div></div>
+        <div className="notice info" style={{ marginTop: 12 }}><div>رمز عبور باید حداقل ۵ حرف باشد. نقش «ناظر» فقط اجازهٔ مشاهده دارد.</div></div>
       </Modal>
 
       <Modal open={!!resetU} onClose={() => setResetU(null)} title={resetU ? `بازنشانی رمز عبور «${resetU.name}»` : ""}

@@ -121,7 +121,7 @@ describe("خروجی بیلانس برای سایت ناظران (با داده�
   });
 
   it("رمز کوتاه رد می‌شود و فایل‌های سایت قابل اجرا هستند", async () => {
-    await expect(encryptSnapshot(snapshot, "short")).rejects.toThrow();
+    await expect(encryptSnapshot(snapshot, "abcd")).rejects.toThrow();
     const doc = await encryptSnapshot(snapshot, "test-pass-2026");
     const { js, json } = renderSiteFiles(doc);
     expect(JSON.parse(json).format).toBe("sarafi-supervisor-v1");
