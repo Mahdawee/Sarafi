@@ -261,3 +261,21 @@
   font-size: 11px; font-weight: 700; color: #9b1c1c; background: #fdecec; border: 1px solid #f5c2c2;
 }
 .task-cancel:hover { background: #fbd5d5; }
+
+/* ---------- تنظیمات: دکمه‌ها به اندازهٔ محتوا (نه تمام‌عرض) ---------- */
+.settings-page .card-body > .btn,
+.settings-page .card-body > button.btn { align-self: flex-start; width: auto; }
+.settings-page .card-body > .grid:has(> .btn) {
+  display: flex; flex-wrap: wrap; gap: 8px; align-items: center;
+}
+.settings-page .card-body > .grid:has(> .btn) > .btn { width: auto; flex: 0 1 auto; }
+
+/* ---------- منوی کاربر: کاشی‌های طرح ظاهری؛ نوشته داخل کاشی و بدون شکستن کلمه ---------- */
+.theme-inline button {
+  position: relative; flex-direction: column; justify-content: center; align-items: stretch;
+  gap: 6px; min-height: 0; padding: 7px 6px 8px; text-align: center;
+}
+.theme-inline button > span:not(.theme-swatch) { word-break: keep-all; overflow-wrap: normal; min-width: 0; }
+.theme-inline .theme-swatch.mini { width: 100%; height: 26px; flex: none; border-radius: 7px; }
+.theme-inline-icon { display: none; }
+.theme-inline button > svg { position: absolute; top: 5px; inset-inline-end: 5px; }
