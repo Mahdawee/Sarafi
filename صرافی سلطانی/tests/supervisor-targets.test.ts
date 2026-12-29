@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import {
   migrateSupervisorConfig, getSupervisorConfig, saveSupervisorConfig, setTargetEnabled, startAutoSync,
-  CLOUDFLARE_WORKFLOW, PAGES_WORKFLOW, DEFAULT_INTERVAL_MIN,
+  PAGES_WORKFLOW, DEFAULT_INTERVAL_MIN,
 } from "../src/lib/supervisorPublisher";
 
 const root = resolve(__dirname, "../..");
@@ -60,13 +60,11 @@ describe("مهاجرت تنظیمات ناظر به سه مسیر مستقل", (
   });
 });
 
-describe("workflow های انتشار جدا هستند", () => {
+describe("workflow سایت GitHub Pages", () => {
   const pages = readFileSync(resolve(root, ".github/workflows/supervisor-pages.yml"), "utf8");
-  const cf = readFileSync(resolve(root, ".github/workflows/supervisor-cloudflare.yml"), "utf8");
 
-  it("نام فایل‌ها با آنچه برنامه صدا می‌زند یکی است", () => {
+  it("نام فایل با آنچه برنامه صدا می‌زند یکی است", () => {
     expect(PAGES_WORKFLOW).toBe("supervisor-pages.yml");
-    expect(CLOUDFLARE_WORKFLOW).toBe("supervisor-cloudflare.yml");
   });
 
   it("Pages هیچ مرحلهٔ Cloudflare ندارد و با تغییر داده منتشر می‌شود", () => {
@@ -74,14 +72,5 @@ describe("workflow های انتشار جدا هستند", () => {
     expect(jobs).not.toMatch(/wrangler|cloudflare/i);
     expect(pages).toContain("branches:");
     expect(pages).toContain("supervisor-site/data/**");
-  });
-
-  it("Cloudflare فقط با workflow_dispatch اجرا می‌شود و secret ها را بررسی می‌کند", () => {
-    expect(cf).toMatch(/on:\s*\n\s*workflow_dispatch:/);
-    expect(cf).not.toMatch(/\bpush:/);
-    expect(cf).toContain("CLOUDFLARE_API_TOKEN");
-    expect(cf).toContain("CLOUDFLARE_ACCOUNT_ID");
-    expect(cf).toContain("exit 1");
-    expect(cf).not.toContain("continue-on-error");
   });
 });

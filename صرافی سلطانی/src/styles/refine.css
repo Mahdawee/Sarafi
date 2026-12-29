@@ -539,3 +539,7 @@ html[data-skin="aurora"] .toasts {
 @media (prefers-reduced-motion: reduce) {
   .sup-collapse, .sup-chevron, .sup-track, .sup-track i, .sup-section, .sup-icon { transition: none !important; }
 }
+
+/* Cloudflare: مشخصات حساب و توکن */
+.sup-cf { display: grid; gap: 12px; padding: 14px 0 4px; }
+.sup-cf .sup-actions { margin-top: 2px; }

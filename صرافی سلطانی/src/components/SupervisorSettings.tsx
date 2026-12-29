@@ -3,10 +3,11 @@ import { invoke } from "@tauri-apps/api/core";
 import { ChevronDown, Cloud, ExternalLink, FolderOpen, Github, Lock, RefreshCw, ShieldCheck, Unlock, Workflow } from "lucide-react";
 import { Field, Notice, useToast } from "./ui";
 import { MIN_PASSPHRASE_LENGTH } from "../lib/supervisor";
+import { getCloudflareAccountId, isValidAccountId, setCloudflareAccountId } from "../lib/cloudflareDeploy";
 import { useBackgroundTasks } from "../state/tasks";
 import { t } from "../i18n/runtime";
 import {
-  CLOUDFLARE_WORKFLOW, INTERVAL_OPTIONS_MIN, JOB_LABEL, SITE_URL, WORKER_URL, clearSessionPassphrase, getSupervisorStatus,
+  INTERVAL_OPTIONS_MIN, JOB_LABEL, SITE_URL, WORKER_URL, clearSessionPassphrase, getSupervisorStatus,
   isSupervisorSupported, manualSync, readRemoteRun, saveSupervisorConfig, setAutoInterval, setSessionPassphrase, setTargetEnabled,
   startAutoSync, stopAutoSync, subscribeSupervisor, type RemoteRun, type SupervisorLast, type SyncJob,
 } from "../lib/supervisorPublisher";
@@ -103,6 +104,9 @@ export function SupervisorTab() {
   const [diagBusy, setDiagBusy] = useState(false);
   const [remote, setRemote] = useState<Partial<Record<RemoteJob, RemoteView>>>({});
   const [sections, setSections] = useState<Record<RemoteJob, boolean>>(readSections);
+  const [cfAccount, setCfAccount] = useState(getCloudflareAccountId);
+  const [cfToken, setCfToken] = useState("");
+  const [cfHasToken, setCfHasToken] = useState<boolean | null>(null);
 
   useEffect(() => {
     const id = setInterval(() => setNow(Date.now()), 1000);
@@ -191,7 +195,45 @@ export function SupervisorTab() {
     if (r) toast.push(r.message, r.ok ? "success" : "error");
   }
 
+  useEffect(() => {
+    if (!isSupervisorSupported()) return;
+    invoke<string | null>("cloudflare_token_load")
+      .then((tok) => setCfHasToken(!!tok))
+      .catch(() => setCfHasToken(false));
+  }, []);
+
+  async function saveCloudflareCredentials() {
+    const acc = cfAccount.trim();
+    if (!isValidAccountId(acc)) {
+      toast.push("شناسهٔ حساب Cloudflare باید ۳۲ کاراکتر هگزادسیمال باشد", "error");
+      return;
+    }
+    setCloudflareAccountId(acc);
+    if (cfToken.trim()) {
+      try {
+        await invoke("cloudflare_token_save", { token: cfToken.trim() });
+        setCfToken("");
+        setCfHasToken(true);
+      } catch (e: any) {
+        toast.push(String(e?.message ?? e), "error");
+        return;
+      }
+    }
+    toast.push("مشخصات Cloudflare ذخیره شد", "success");
+  }
+
+  async function clearCloudflareToken() {
+    try {
+      await invoke("cloudflare_token_clear");
+      setCfHasToken(false);
+      toast.push("توکن Cloudflare حذف شد", "success");
+    } catch (e: any) {
+      toast.push(String(e?.message ?? e), "error");
+    }
+  }
+
   async function checkRemote(job: RemoteJob) {
+    if (job !== "github") return; // Cloudflare منتشر می‌کند بدون GitHub Actions
     setRemote((p) => ({ ...p, [job]: { loading: true, text: "در حال خواندن از GitHub…" } }));
     const r = await readRemoteRun(job);
     if (!r.ok) {
@@ -234,6 +276,8 @@ export function SupervisorTab() {
     siteLabel: string;
     manualLabel: string;
     remoteLabel: string;
+    /** فقط برای GitHub Pages: وضعیت اجرای GitHub Actions را نشان می‌دهد. */
+    remoteCheck?: boolean;
     extra?: ReactNode;
   }) {
     const js = status.jobs[job];
@@ -294,13 +338,13 @@ export function SupervisorTab() {
             <Notice kind="danger" title="همگام‌سازی ناموفق بود">{last.message}</Notice>
           )}
           {last?.ok && <p className="sup-note">{last.message}</p>}
-          <div className="sup-row">
+          {opts.remoteCheck && <div className="sup-row">
             <div className="sup-row-text">
               <b>وضعیت در GitHub Actions</b>
               <small className={r?.tone ? `tone-${r.tone}` : ""}>{r?.text ?? "برای خواندن وضعیت واقعی اجرا، دکمهٔ بررسی را بزنید"}</small>
             </div>
             {r?.url && <button type="button" className="btn btn-sm" onClick={() => void openUrl(r.url!)}><ExternalLink size={13} /> جزئیات</button>}
-          </div>
+          </div>}
           {opts.extra}
         </div>
         <div className="sup-actions">
@@ -312,9 +356,11 @@ export function SupervisorTab() {
           >
             <RefreshCw size={14} /> {status.activeJob === job ? "در حال انجام…" : opts.manualLabel}
           </button>
-          <button type="button" className="btn" disabled={!!r?.loading} onClick={() => void checkRemote(job)}>
-            <Workflow size={14} /> {r?.loading ? "در حال بررسی…" : opts.remoteLabel}
-          </button>
+          {opts.remoteCheck && (
+            <button type="button" className="btn" disabled={!!r?.loading} onClick={() => void checkRemote(job)}>
+              <Workflow size={14} /> {r?.loading ? "در حال بررسی…" : opts.remoteLabel}
+            </button>
+          )}
           <button type="button" className="btn" onClick={() => void openUrl(opts.siteUrl)}>
             <ExternalLink size={14} /> {opts.siteLabel}
           </button>
@@ -455,7 +501,7 @@ export function SupervisorTab() {
       <Collapsible
         id="sup-cloudflare"
         title="Cloudflare Worker"
-        sub="soltani.aqeel2.workers.dev · انتشار Worker از طریق GitHub Actions"
+        sub="soltani.aqeel2.workers.dev · انتشار مستقیم از برنامه"
         icon={<Cloud size={18} />}
         open={sections.cloudflare}
         onToggle={() => toggleSection("cloudflare")}
@@ -465,16 +511,50 @@ export function SupervisorTab() {
         </>}
       >
         {renderRemoteJob("cloudflare", {
-          subscriptionNote: "Worker را با workflow «" + CLOUDFLARE_WORKFLOW + "» منتشر می‌کند؛ داده قبلش به مخزن می‌رود",
+          subscriptionNote: "Worker «soltani» را مستقیم از همین برنامه منتشر می‌کند؛ بدون GitHub",
           siteUrl: WORKER_URL,
           siteLabel: "باز کردن Worker",
           manualLabel: "انتشار همین حالا",
-          remoteLabel: "بررسی انتشار",
+          remoteLabel: "",
+          remoteCheck: false,
           extra: (
-            <p className="sup-note">
-              Worker از همان داده‌ای منتشر می‌شود که در مخزن است. هر انتشار Worker، ابتدا داده را به مخزن می‌فرستد و در نتیجه GitHub Pages هم به‌روز می‌شود.
-              اگر داده تغییر نکرده باشد، Worker دوباره اجرا نمی‌شود (مگر با دکمهٔ دستی).
-            </p>
+            <div className="sup-cf">
+              <Field label="شناسهٔ حساب Cloudflare" hint="Dashboard → Workers & Pages → Account ID">
+                <input
+                  className="input ltr"
+                  value={cfAccount}
+                  placeholder="32 کاراکتر"
+                  spellCheck={false}
+                  onChange={(e) => setCfAccount(e.target.value)}
+                />
+              </Field>
+              <Field
+                label="توکن API"
+                hint={cfHasToken ? "توکن ذخیره شده است؛ برای تغییر، مقدار جدید وارد کنید" : "توکن با دسترسی Workers Scripts: Edit و Workers Assets: Edit"}
+              >
+                <input
+                  className="input ltr"
+                  type="password"
+                  autoComplete="off"
+                  value={cfToken}
+                  placeholder={cfHasToken ? "••••••••" : ""}
+                  onChange={(e) => setCfToken(e.target.value)}
+                />
+              </Field>
+              <div className="sup-actions">
+                <button type="button" className="btn btn-primary" onClick={() => void saveCloudflareCredentials()}>
+                  <ShieldCheck size={14} /> ذخیرهٔ مشخصات
+                </button>
+                {cfHasToken && (
+                  <button type="button" className="btn" onClick={() => void clearCloudflareToken()}>
+                    حذف توکن
+                  </button>
+                )}
+              </div>
+              <p className="sup-note">
+                توکن فقط در Credential Manager ویندوز ذخیره می‌شود و هرگز در تنظیمات یا فایل‌ها نوشته نمی‌شود.
+              </p>
+            </div>
           ),
         })}
       </Collapsible>
@@ -483,8 +563,7 @@ export function SupervisorTab() {
         <div style={{ display: "flex", gap: 6, alignItems: "flex-start" }}>
           <ShieldCheck size={16} style={{ flexShrink: 0, marginTop: 2 }} />
           <span>
-            GitHub CLI (gh) باید روی این کامپیوتر نصب و یک‌بار با «gh auth login» وارد شده باشد. توکن در برنامه ذخیره یا وارد نمی‌شود.
-            انتشار Cloudflare به secret های CLOUDFLARE_API_TOKEN و CLOUDFLARE_ACCOUNT_ID در GitHub نیاز دارد.
+            برای GitHub Pages، GitHub CLI (gh) باید نصب و با «gh auth login» وارد شده باشد. برای Cloudflare فقط توکن API و شناسهٔ حساب لازم است؛ هیچ‌کدام به GitHub Secrets نیاز ندارند.
           </span>
         </div>
       </Notice>

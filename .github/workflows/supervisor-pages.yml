@@ -2,8 +2,7 @@ name: Supervisor site (GitHub Pages)
 
 # سایت ناظران (GitHub Pages) را فقط از فایل‌های عمومی supervisor-site منتشر می‌کند.
 # پوشهٔ tools و README منتشر نمی‌شوند.
-# Cloudflare Worker جدا است و workflow جدای supervisor-cloudflare.yml دارد که فقط با دستور کاربر
-# از برنامه یا به‌صورت دستی اجرا می‌شود؛ پس هر کدام کنترل مستقل دارند.
+# Cloudflare Worker جدا است و مستقیم از خود برنامه منتشر می‌شود (بدون GitHub).
 # این workflow فقط وقتی اجرا می‌شود که داده‌های رمزشدهٔ بیلانس تغییر کنند، یا به‌صورت دستی.
 
 on:

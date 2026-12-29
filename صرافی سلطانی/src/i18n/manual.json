@@ -7558,5 +7558,18 @@
 "پوشهٔ سایت و نوشتن محلی": {
 "en": "Site folder and local writing",
 "ps": "د سایت فولډر او محلي ثبت"
-}
+},
+"32 کاراکتر": {"en": "32 characters", "ps": "۳۲ توری"},
+"soltani.aqeel2.workers.dev · انتشار مستقیم از برنامه": {"en": "soltani.aqeel2.workers.dev · published directly from the app", "ps": "soltani.aqeel2.workers.dev · مستقیم له اپلیکیشن خپره شوی"},
+"برای GitHub Pages، GitHub CLI (gh) باید نصب و با «gh auth login» وارد شده باشد. برای Cloudflare فقط توکن API و شناسهٔ حساب لازم است؛ هیچ‌کدام به GitHub Secrets نیاز ندارند.": {"en": "For GitHub Pages, GitHub CLI (gh) must be installed and signed in with “gh auth login”. Cloudflare only needs an API token and an account ID; neither needs GitHub Secrets.", "ps": "د GitHub Pages لپاره، GitHub CLI (gh) باید نصب او د «gh auth login» سره ننوتی وي. د Cloudflare لپاره یوازې د API توکن او د حساب ID ته اړتیا ده؛ هیڅ یو یې د GitHub Secrets ته اړتیا نلري."},
+"توکن API": {"en": "API token", "ps": "د API توکن"},
+"توکن Cloudflare حذف شد": {"en": "Cloudflare token removed", "ps": "د Cloudflare توکن لرې شو"},
+"توکن با دسترسی Workers Scripts: Edit و Workers Assets: Edit": {"en": "Token with Workers Scripts: Edit and Workers Assets: Edit permissions", "ps": "توکن د Workers Scripts: Edit او Workers Assets: Edit اجازو سره"},
+"توکن ذخیره شده است؛ برای تغییر، مقدار جدید وارد کنید": {"en": "Token is saved; enter a new value to change it", "ps": "توکن ساتل شوی دی؛ د بدلولو لپاره نوی ارزښت ولیکئ"},
+"توکن فقط در Credential Manager ویندوز ذخیره می‌شود و هرگز در تنظیمات یا فایل‌ها نوشته نمی‌شود.": {"en": "The token is stored only in the Windows Credential Manager and is never written to settings or files.", "ps": "توکن یوازې د ویندوز Credential Manager کې ساتل کیږي او هېڅکله په تنظیماتو یا دوسیو کې نه لیکل کیږي."},
+"حذف توکن": {"en": "Remove token", "ps": "توکن لرې کړئ"},
+"ذخیرهٔ مشخصات": {"en": "Save settings", "ps": "مشخصات وساتئ"},
+"شناسهٔ حساب Cloudflare": {"en": "Cloudflare account ID", "ps": "د Cloudflare د حساب ID"},
+"شناسهٔ حساب Cloudflare باید ۳۲ کاراکتر هگزادسیمال باشد": {"en": "The Cloudflare account ID must be 32 hexadecimal characters", "ps": "د Cloudflare د حساب ID باید ۳۲ هگزا توري وي"},
+"مشخصات Cloudflare ذخیره شد": {"en": "Cloudflare settings saved", "ps": "د Cloudflare مشخصات وساتل شول"}
 }

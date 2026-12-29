@@ -71,6 +71,9 @@ fn resolve_gh() -> Option<PathBuf> {
 }
 
 /// اجرای gh با ورودی اختیاری از stdin. خروجی: (موفق بودن، stdout، stderr).
+/// مخزن GitHub برنامه. gh از پوشهٔ پروژه (که مخزن گیت نیست) اجرا می‌شود، پس باید صریح داده شود.
+const GH_REPO: &str = "Mahdawee/Sarafi";
+
 fn run_gh(args: &[&str], stdin_text: Option<&str>) -> Result<(bool, String, String), String> {
     let program = resolve_gh().unwrap_or_else(|| PathBuf::from("gh"));
     let mut cmd = Command::new(program);
@@ -346,7 +349,7 @@ fn dispatch_blocking(workflow: String, branch: String) -> Result<String, String>
         return Err("نام شاخه نامعتبر است.".into());
     }
     ensure_gh_ready()?;
-    let (ok, _, stderr) = run_gh(&["workflow", "run", workflow.as_str(), "--ref", branch.as_str()], None)?;
+    let (ok, _, stderr) = run_gh(&["workflow", "run", workflow.as_str(), "--ref", branch.as_str(), "-R", GH_REPO], None)?;
     if !ok {
         return Err(format!("اجرای workflow ناموفق بود: {}", stderr.trim()));
     }
@@ -369,11 +372,71 @@ fn workflow_status_blocking(workflow: String, branch: String) -> Result<String, 
     ensure_gh_ready()?;
     let fields = "status,conclusion,createdAt,updatedAt,url,headSha,event";
     let (ok, stdout, stderr) = run_gh(
-        &["run", "list", "--workflow", workflow.as_str(), "--branch", branch.as_str(), "--limit", "1", "--json", fields],
+        &["run", "list", "-R", GH_REPO, "--workflow", workflow.as_str(), "--branch", branch.as_str(), "--limit", "1", "--json", fields],
         None,
     )?;
     if !ok {
         return Err(format!("خواندن وضعیت ناموفق بود: {}", stderr.trim()));
     }
     Ok(stdout.trim().to_string())
+}
+
+/* ------------------------------------------------------------------ */
+/* توکن Cloudflare API (فقط Credential Manager؛ هرگز در localStorage یا فایل)  */
+/* ------------------------------------------------------------------ */
+
+#[cfg(not(any(target_os = "android", target_os = "ios")))]
+const CF_SERVICE: &str = "af.soltani.sarafi";
+#[cfg(not(any(target_os = "android", target_os = "ios")))]
+const CF_USER: &str = "cloudflare-api-token";
+
+#[cfg(not(any(target_os = "android", target_os = "ios")))]
+#[tauri::command]
+pub fn cloudflare_token_save(token: String) -> Result<(), String> {
+    let v = token.trim();
+    if v.is_empty() || v.len() > 512 {
+        return Err("توکن Cloudflare نامعتبر است.".to_string());
+    }
+    keyring::Entry::new(CF_SERVICE, CF_USER)
+        .and_then(|e| e.set_password(v))
+        .map_err(|e| format!("ذخیرهٔ توکن Cloudflare ناموفق بود: {e}"))
+}
+
+#[cfg(not(any(target_os = "android", target_os = "ios")))]
+#[tauri::command]
+pub fn cloudflare_token_load() -> Result<Option<String>, String> {
+    let entry = keyring::Entry::new(CF_SERVICE, CF_USER).map_err(|e| format!("دسترسی به Credential Manager ناموفق بود: {e}"))?;
+    match entry.get_password() {
+        Ok(t) => Ok(Some(t)),
+        Err(keyring::Error::NoEntry) => Ok(None),
+        Err(e) => Err(format!("خواندن توکن Cloudflare ناموفق بود: {e}")),
+    }
+}
+
+#[cfg(not(any(target_os = "android", target_os = "ios")))]
+#[tauri::command]
+pub fn cloudflare_token_clear() -> Result<(), String> {
+    let entry = keyring::Entry::new(CF_SERVICE, CF_USER).map_err(|e| format!("دسترسی به Credential Manager ناموفق بود: {e}"))?;
+    match entry.delete_credential() {
+        Ok(()) | Err(keyring::Error::NoEntry) => Ok(()),
+        Err(e) => Err(format!("حذف توکن Cloudflare ناموفق بود: {e}")),
+    }
+}
+
+#[cfg(any(target_os = "android", target_os = "ios"))]
+#[tauri::command]
+pub fn cloudflare_token_save(_token: String) -> Result<(), String> {
+    Err("انتشار Cloudflare فقط در نسخهٔ دسکتاپ پشتیبانی می‌شود.".to_string())
+}
+
+#[cfg(any(target_os = "android", target_os = "ios"))]
+#[tauri::command]
+pub fn cloudflare_token_load() -> Result<Option<String>, String> {
+    Ok(None)
+}
+
+#[cfg(any(target_os = "android", target_os = "ios"))]
+#[tauri::command]
+pub fn cloudflare_token_clear() -> Result<(), String> {
+    Ok(())
 }

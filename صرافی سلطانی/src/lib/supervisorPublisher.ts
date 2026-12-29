@@ -4,7 +4,7 @@
  * سه مسیر مستقل، هر کدام با روشن/خاموش و فاصلهٔ خودکار و دکمهٔ دستی خودش:
  *   - local      : نوشتن فایل‌های رمزشده در پوشهٔ سایت (برای آپلود دستی روی هر هاستی).
  *   - github     : نوشتن در پوشه + ارسال داده به مخزن GitHub. GitHub Pages با push خودکار منتشر می‌شود.
- *   - cloudflare : نوشتن در پوشه + ارسال داده به مخزن + اجرای workflow انتشار Cloudflare Worker.
+ *   - cloudflare : نوشتن در پوشه + انتشار مستقیم Worker از برنامه با API کلودفلر (بدون GitHub).
  *
  * قواعد:
  * - رمز ناظر فقط در حافظهٔ همین اجرای برنامه است؛ روی دیسک یا در تنظیمات نیست.
@@ -12,7 +12,7 @@
  * - ارسال خودکار فقط وقتی داده تغییر کرده باشد انجام می‌شود (هش محتوا، بدون زمان ساخت و نمک).
  * - دستی همیشه ارسال می‌کند. دستی یا خودکار، زمان‌بند همان مسیر از نو شروع می‌شود.
  * - اجرای هم‌زمان ممنوع است. خطا گزارش می‌شود و فایل قبلی دست‌نخورده می‌ماند.
- * - توکن در برنامه نیست؛ gh خودش احراز هویت می‌کند. Cloudflare توکن ندارد؛ workflow با secret های مخزن منتشر می‌کند.
+ * - توکن GitHub را gh نگه می‌دارد. توکن Cloudflare فقط در Credential Manager است و از آن‌جا خوانده می‌شود.
  */
 import { isTauri } from "../db/database";
 import {
@@ -23,6 +23,8 @@ import {
 } from "./supervisor";
 
 /** فاصله‌های مجاز ارسال خودکار (دقیقه). */
+import { deployCloudflareWorker, getCloudflareAccountId } from "./cloudflareDeploy";
+
 export const INTERVAL_OPTIONS_MIN = [1, 2, 5, 10, 15, 30, 60] as const;
 export const DEFAULT_INTERVAL_MIN = 5;
 export const PUBLISH_INTERVAL_MS = DEFAULT_INTERVAL_MIN * 60 * 1000;
@@ -51,7 +53,6 @@ export const WORKER_URL = "https://soltani.aqeel2.workers.dev/";
 export const GH_REPO = "Mahdawee/Sarafi";
 export const GH_BRANCH = "arena/0ffe69f1-sarafi";
 export const PAGES_WORKFLOW = "supervisor-pages.yml";
-export const CLOUDFLARE_WORKFLOW = "supervisor-cloudflare.yml";
 
 export type SyncJob = "local" | "github" | "cloudflare";
 export const JOB_LABEL: Record<SyncJob, string> = {
@@ -329,26 +330,34 @@ async function runJob(job: SyncJob, opts: { force?: boolean; signal?: AbortSigna
 
     let message = `${snapshot.customers.length} حساب در پوشهٔ محلی نوشته شد`;
 
-    if (job !== "local") {
+    if (job === "github") {
       const contentHash = await hashContent(snapshot);
-      const force = !!opts.force;
-      const pushed = await pushDataToGithub(files, contentHash, force);
+      const pushed = await pushDataToGithub(files, contentHash, !!opts.force);
       message += `؛ ${pushed.message}`;
+    }
 
-      if (job === "cloudflare") {
-        // Worker از همان داده‌ای منتشر می‌شود که در مخزن است؛ پس فقط وقتی دوباره اجرا می‌شود
-        // که محتوا با آخرین انتشار Worker فرق داشته باشد (یا دستی باشد).
-        if (force || contentHash !== localStorage.getItem(CF_HASH_KEY)) {
-          const { invoke } = await import("@tauri-apps/api/core");
-          const out: string = await invoke("supervisor_gh_dispatch", {
-            workflow: CLOUDFLARE_WORKFLOW,
-            branch: GH_BRANCH,
-          });
-          localStorage.setItem(CF_HASH_KEY, contentHash);
-          message += `؛ ${out}`;
-        } else {
-          message += "؛ Worker از آخرین داده به‌روز است";
-        }
+    if (job === "cloudflare") {
+      // انتشار مستقیم از برنامه؛ بدون GitHub و بدون push. فقط وقتی داده عوض شده یا دستی باشد.
+      const contentHash = await hashContent(snapshot);
+      if (opts.force || contentHash !== localStorage.getItem(CF_HASH_KEY)) {
+        const { invoke } = await import("@tauri-apps/api/core");
+        const token: string | null = await invoke("cloudflare_token_load");
+        if (!token) throw new Error("توکن API کلودفلر ذخیره نشده است. آن را در بخش Cloudflare وارد کنید.");
+        const accountId = getCloudflareAccountId();
+        const { readFile } = await import("@tauri-apps/plugin-fs");
+        const out = await deployCloudflareWorker({
+          folder: cfg.folder,
+          token,
+          accountId,
+          readFile,
+          join: joinPath,
+          exists,
+          signal: opts.signal,
+        });
+        localStorage.setItem(CF_HASH_KEY, contentHash);
+        message += `؛ ${out.message}`;
+      } else {
+        message += "؛ Worker از آخرین داده به‌روز است";
       }
     }
 
@@ -478,12 +487,12 @@ export interface RemoteRun {
   event: string;
 }
 
-/** آخرین اجرای workflow مربوط به یک مسیر در GitHub Actions. null یعنی هنوز اجرایی نبوده. */
+/** آخرین اجرای workflow سایت GitHub Pages در GitHub Actions. null یعنی هنوز اجرایی نبوده. */
 export async function readRemoteRun(
-  job: Exclude<SyncJob, "local">,
+  _job: "github",
 ): Promise<{ ok: true; run: RemoteRun | null } | { ok: false; message: string }> {
   if (!isSupervisorSupported()) return { ok: false, message: "این قابلیت فقط در نسخهٔ دسکتاپ کار می‌کند." };
-  const workflow = job === "github" ? PAGES_WORKFLOW : CLOUDFLARE_WORKFLOW;
+  const workflow = PAGES_WORKFLOW;
   try {
     const { invoke } = await import("@tauri-apps/api/core");
     const raw: string = await invoke("supervisor_gh_workflow_status", { workflow, branch: GH_BRANCH });
