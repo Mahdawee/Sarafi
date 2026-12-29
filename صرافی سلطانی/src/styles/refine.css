@@ -103,7 +103,6 @@
 .settings-page .card > .card-body { flex: 1 1 auto; }
 /* کارت تنها در ردیف، یا کارت‌های با عرض کامل */
 .settings-page .grid-2 > .card:last-child:nth-child(odd),
-.settings-page .grid-2 > .card:has(.lang-cards),
 .settings-page .grid-2 > .span-full { grid-column: 1 / -1; }
 .span-full { min-width: 0; }
 .settings-page hr { display: none; }
@@ -363,3 +362,29 @@ html[data-skin="aurora"] .toasts {
 .settings-page .card:not(:has(> .card-body)) > .card-head + * { padding-top: 16px; }
 .settings-page .card:not(:has(> .card-body)) > .card-head { min-height: 58px; }
 .settings-page .card:not(:has(> .card-body)) .btn { min-height: 36px; }
+
+/* تنظیمات عمومی: کارت‌های زبان فشرده، کنار کارت قالب اعداد، بدون فضای خالی اضافی */
+.settings-page .lang-cards.compact {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+}
+.settings-page .lang-cards.compact .lang-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas: "top meta" "bar meta";
+  align-items: center;
+  column-gap: 12px;
+  row-gap: 6px;
+  padding: 11px 13px;
+}
+.settings-page .lang-cards.compact .lang-card-top { grid-area: top; }
+.settings-page .lang-cards.compact .lang-progress { grid-area: bar; margin: 0 !important; }
+.settings-page .lang-cards.compact .lang-card-meta {
+  grid-area: meta;
+  flex-direction: column;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 6px;
+  min-height: 0;
+}
+.settings-page .lang-cards.compact .lang-card-meta .btn { min-width: 84px; }

@@ -269,15 +269,23 @@
 
   async function loadMeta() {
     var doc = null;
-    if (window.SARAFI_DATA) {
-      doc = window.SARAFI_DATA; // نسخه‌ی اسکریپتی (کار با file:// هم)
-    } else {
-      if (location.protocol === "file:") {
+    if (location.protocol === "file:") {
+      // نسخه‌ی اسکریپتی (کار با file:// هم)
+      if (!window.SARAFI_DATA) {
         throw new Error("داده پیدا نشد. فایل data/balances.enc.js باید کنار این صفحه باشد.");
       }
-      var res = await fetch(DATA_URL, { cache: "no-store" });
-      if (!res.ok) throw new Error("فایل داده پیدا نشد");
-      doc = await res.json();
+      doc = window.SARAFI_DATA;
+    } else {
+      // روی وب همیشه JSON تازه خوانده می‌شود. نسخهٔ <script> کش مرورگر و GitHub Pages
+      // (تا ۱۰ دقیقه) را نگه می‌دارد و داده‌های قدیمی را نشان می‌دهد؛ پس فقط پشتیبان است.
+      try {
+        var res = await fetch(DATA_URL + "?t=" + Date.now(), { cache: "no-store" });
+        if (!res.ok) throw new Error("HTTP " + res.status);
+        doc = await res.json();
+      } catch (err) {
+        if (!window.SARAFI_DATA) throw new Error("فایل داده پیدا نشد");
+        doc = window.SARAFI_DATA;
+      }
     }
     if (!doc || doc.format !== "sarafi-supervisor-v1") throw new Error("قالب داده ناشناخته است");
     meta = doc;
