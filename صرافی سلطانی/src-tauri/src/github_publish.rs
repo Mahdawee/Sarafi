@@ -287,24 +287,93 @@ fn diagnose_blocking() -> String {
     lines.join("\n")
 }
 
-/// باز کردن آدرس سایت ناظران در مرورگر پیش‌فرض. فقط یک آدرس ثابت مجاز است.
+/// باز کردن سایت ناظران یا Worker در مرورگر پیش‌فرض. فقط آدرس‌های ثابت زیر مجازند (برابری کامل).
 #[tauri::command]
 pub fn open_supervisor_site(url: String) -> Result<(), String> {
-    const ALLOWED: &str = "https://mahdawee.github.io/Sarafi/";
-    if url != ALLOWED {
-        return Err("این آدرس مجاز نیست.".into());
-    }
+    const ALLOWED: [&str; 2] = [
+        "https://mahdawee.github.io/Sarafi/",
+        "https://soltani.aqeel2.workers.dev/",
+    ];
+    let target: &str = match ALLOWED.iter().copied().find(|a| *a == url.as_str()) {
+        Some(a) => a,
+        None => return Err("این آدرس مجاز نیست.".into()),
+    };
     #[cfg(windows)]
     let result = {
         use std::os::windows::process::CommandExt;
         Command::new("rundll32")
-            .args(["url.dll,FileProtocolHandler", ALLOWED])
+            .args(["url.dll,FileProtocolHandler", target])
             .creation_flags(0x0800_0000)
             .spawn()
     };
     #[cfg(target_os = "macos")]
-    let result = Command::new("open").arg(ALLOWED).spawn();
+    let result = Command::new("open").arg(target).spawn();
     #[cfg(all(not(windows), not(target_os = "macos")))]
-    let result = Command::new("xdg-open").arg(ALLOWED).spawn();
+    let result = Command::new("xdg-open").arg(target).spawn();
     result.map(|_| ()).map_err(|e| format!("باز کردن مرورگر ناموفق بود: {e}"))
+}
+
+/// workflowهایی که برنامه می‌تواند اجرا یا وضعیتشان را بخواند. فهرست بسته است؛ نام دلخواه پذیرفته نمی‌شود.
+const ALLOWED_WORKFLOWS: [&str; 2] = ["supervisor-pages.yml", "supervisor-cloudflare.yml"];
+
+fn check_workflow(name: &str) -> Result<(), String> {
+    if ALLOWED_WORKFLOWS.contains(&name) {
+        Ok(())
+    } else {
+        Err(format!("workflow مجاز نیست: {name}"))
+    }
+}
+
+fn ensure_gh_ready() -> Result<(), String> {
+    let (authed, _, _) = run_gh(&["auth", "status"], None)?;
+    if !authed {
+        return Err("gh وارد نشده است. یک‌بار gh auth login را اجرا کنید (توکن را در برنامه یا چت وارد نکنید).".into());
+    }
+    Ok(())
+}
+
+/// اجرای دستی یک workflow روی شاخهٔ برنامه (workflow_dispatch). خروجی: پیام کوتاه.
+#[tauri::command]
+pub async fn supervisor_gh_dispatch(workflow: String, branch: String) -> Result<String, String> {
+    tauri::async_runtime::spawn_blocking(move || dispatch_blocking(workflow, branch))
+        .await
+        .map_err(|e| format!("اجرای workflow متوقف شد: {e}"))?
+}
+
+fn dispatch_blocking(workflow: String, branch: String) -> Result<String, String> {
+    check_workflow(&workflow)?;
+    if !valid_branch(&branch) {
+        return Err("نام شاخه نامعتبر است.".into());
+    }
+    ensure_gh_ready()?;
+    let (ok, _, stderr) = run_gh(&["workflow", "run", workflow.as_str(), "--ref", branch.as_str()], None)?;
+    if !ok {
+        return Err(format!("اجرای workflow ناموفق بود: {}", stderr.trim()));
+    }
+    Ok(format!("{workflow} در GitHub Actions ثبت شد"))
+}
+
+/// آخرین اجرای یک workflow روی شاخه، به‌صورت JSON خام (آرایه با حداکثر یک عنصر).
+#[tauri::command]
+pub async fn supervisor_gh_workflow_status(workflow: String, branch: String) -> Result<String, String> {
+    tauri::async_runtime::spawn_blocking(move || workflow_status_blocking(workflow, branch))
+        .await
+        .map_err(|e| format!("خواندن وضعیت متوقف شد: {e}"))?
+}
+
+fn workflow_status_blocking(workflow: String, branch: String) -> Result<String, String> {
+    check_workflow(&workflow)?;
+    if !valid_branch(&branch) {
+        return Err("نام شاخه نامعتبر است.".into());
+    }
+    ensure_gh_ready()?;
+    let fields = "status,conclusion,createdAt,updatedAt,url,headSha,event";
+    let (ok, stdout, stderr) = run_gh(
+        &["run", "list", "--workflow", workflow.as_str(), "--branch", branch.as_str(), "--limit", "1", "--json", fields],
+        None,
+    )?;
+    if !ok {
+        return Err(format!("خواندن وضعیت ناموفق بود: {}", stderr.trim()));
+    }
+    Ok(stdout.trim().to_string())
 }

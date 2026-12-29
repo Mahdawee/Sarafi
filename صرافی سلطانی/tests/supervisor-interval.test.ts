@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { describe, it, expect, beforeEach } from "vitest";
 import {
-  normalizeIntervalMin, getSupervisorConfig, saveSupervisorConfig, DEFAULT_INTERVAL_MIN, INTERVAL_OPTIONS_MIN,
+  normalizeIntervalMin, getSupervisorConfig, saveSupervisorConfig, setAutoInterval, DEFAULT_INTERVAL_MIN, INTERVAL_OPTIONS_MIN,
 } from "../src/lib/supervisorPublisher";
 
 describe("فاصلهٔ ارسال خودکار", () => {
@@ -9,7 +9,9 @@ describe("فاصلهٔ ارسال خودکار", () => {
 
   it("مقدار پیش‌فرض ۵ دقیقه است", () => {
     expect(DEFAULT_INTERVAL_MIN).toBe(5);
-    expect(getSupervisorConfig().intervalMin).toBe(5);
+    expect(getSupervisorConfig().local.intervalMin).toBe(5);
+    expect(getSupervisorConfig().github.intervalMin).toBe(5);
+    expect(getSupervisorConfig().cloudflare.intervalMin).toBe(5);
   });
 
   it("فقط فاصله‌های مجاز پذیرفته می‌شوند", () => {
@@ -23,17 +25,20 @@ describe("فاصلهٔ ارسال خودکار", () => {
   });
 
   it("مقدار ذخیره‌شدهٔ نامعتبر در خواندن اصلاح می‌شود", () => {
-    localStorage.setItem("sarafi.supervisor.config.v1", JSON.stringify({ folder: "x", intervalMin: 999 }));
-    expect(getSupervisorConfig().intervalMin).toBe(5);
-    expect(getSupervisorConfig().folder).toBe("x");
+    localStorage.setItem("sarafi.supervisor.config.v2", JSON.stringify({ folder: "x", github: { enabled: true, intervalMin: 999 } }));
+    const c = getSupervisorConfig();
+    expect(c.github.intervalMin).toBe(5);
+    expect(c.github.enabled).toBe(true);
+    expect(c.folder).toBe("x");
   });
 
-  it("ذخیرهٔ فاصلهٔ جدید بقیهٔ تنظیمات را حفظ می‌کند", () => {
-    saveSupervisorConfig({ folder: "C:\\site", github: true });
-    saveSupervisorConfig({ intervalMin: 15 });
+  it("ذخیرهٔ فاصلهٔ یک مسیر، بقیهٔ تنظیمات را حفظ می‌کند", () => {
+    saveSupervisorConfig({ folder: "C:\\site", github: { enabled: true, intervalMin: 5 } });
+    setAutoInterval("github", 15);
     const c = getSupervisorConfig();
-    expect(c.intervalMin).toBe(15);
-    expect(c.github).toBe(true);
+    expect(c.github.intervalMin).toBe(15);
+    expect(c.github.enabled).toBe(true);
     expect(c.folder).toBe("C:\\site");
+    expect(c.cloudflare.intervalMin).toBe(5);
   });
 });

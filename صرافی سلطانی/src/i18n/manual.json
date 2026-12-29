@@ -7414,5 +7414,149 @@
 "ساخت و رمزگذاری داده‌ها…": {
 "en": "Building and encrypting data…",
 "ps": "معلومات جوړیږي او کوډیږي…"
+},
+" · فقط وقتی داده تغییر کرده باشد": {
+"en": "· only when the data has changed",
+"ps": "· یوازې کله چې معلومات بدل شوي وي"
+},
+"GitHub CLI (gh) باید روی این کامپیوتر نصب و یک‌بار با «gh auth login» وارد شده باشد. توکن در برنامه ذخیره یا وارد نمی‌شود.\n            انتشار Cloudflare به secret های CLOUDFLARE_API_TOKEN و CLOUDFLARE_ACCOUNT_ID در GitHub نیاز دارد.": {
+"en": "GitHub CLI (gh) must be installed on this computer and signed in once with “gh auth login”. The token is never stored or entered in the app. Cloudflare publishing needs the CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID secrets in GitHub.",
+"ps": "GitHub CLI (gh) باید په دې کمپیوټر کې نصب وي او یو ځل د «gh auth login» سره ننوتی وي. ټوکن هیڅکله په برنامه کې نه ساتل کیږي. د Cloudflare خپرول په GitHub کې د CLOUDFLARE_API_TOKEN او CLOUDFLARE_ACCOUNT_ID secrets ته اړتیا لري."
+},
+"Worker از همان داده‌ای منتشر می‌شود که در مخزن است. هر انتشار Worker، ابتدا داده را به مخزن می‌فرستد و در نتیجه GitHub Pages هم به‌روز می‌شود.\n              اگر داده تغییر نکرده باشد، Worker دوباره اجرا نمی‌شود (مگر با دکمهٔ دستی).": {
+"en": "The Worker is published from the same data stored in the repository. Each Worker publish first sends the data to the repository, so GitHub Pages is updated too. If the data has not changed, the Worker does not run again (unless you use the manual button).",
+"ps": "Worker له هماغه معلوماتو خپریږي چې په مخزن کې دي. هر Worker خپرون لومړی معلومات مخزن ته لیږي، نو GitHub Pages هم تازه کیږي. که معلومات بدل شوي نه وي، Worker بیا نه چلیږي (مګر د لاسي تڼۍ سره)."
+},
+"mahdawee.github.io/Sarafi · ارسال داده به مخزن؛ سایت خودکار منتشر می‌شود": {
+"en": "mahdawee.github.io/Sarafi · sends data to the repository; the site is published automatically",
+"ps": "mahdawee.github.io/Sarafi · معلومات مخزن ته لیږي؛ سایت په اتوماتیک ډول خپریږي"
+},
+"soltani.aqeel2.workers.dev · انتشار Worker از طریق GitHub Actions": {
+"en": "soltani.aqeel2.workers.dev · Worker published through GitHub Actions",
+"ps": "soltani.aqeel2.workers.dev · Worker د GitHub Actions له لارې خپریږي"
+},
+"{{0}}: ارسال خودکار متوقف شد": {
+"en": "{{0}}: automatic sending stopped",
+"ps": "{{0}}: اتوماتیک لیږل ودرول شو"
+},
+"آخرین ارسال از برنامه": {
+"en": "Last send from app",
+"ps": "د برنامې وروستی لیږل"
+},
+"آخرین نوشتن محلی": {
+"en": "Last local write",
+"ps": "وروستی محلي ثبت"
+},
+"آخرین نوشتن ناموفق بود": {
+"en": "Last local write failed",
+"ps": "وروستی محلي ثبت ناکام شو"
+},
+"آماده": {
+"en": "Ready",
+"ps": "چمتو"
+},
+"ابتدا مسیر را روشن کنید": {
+"en": "Turn the route on first",
+"ps": "لومړی لاره روښانه کړئ"
+},
+"ارسال خودکار": {
+"en": "Automatic sending",
+"ps": "اتوماتیک لیږل"
+},
+"ارسال خودکار {{0}}": {
+"en": "Automatic sending {{0}}",
+"ps": "اتوماتیک لیږل {{0}}"
+},
+"ارسال خودکار به پوشهٔ محلی": {
+"en": "Automatic writing to the local folder",
+"ps": "په محلي فولډر کې اتوماتیک ثبت"
+},
+"انتخاب شده": {
+"en": "Selected",
+"ps": "ټاکل شوی"
+},
+"ثبت شده (این نشست)": {
+"en": "Saved (this session)",
+"ps": "ثبت شوی (دې ناسته کې)"
+},
+"ثبت نشده": {
+"en": "Not saved",
+"ps": "ثبت شوی نه دی"
+},
+"در حال اجرا (شروع: {{0}})": {
+"en": "Running (started: {{0}})",
+"ps": "چلېږي (پیل: {{0}})"
+},
+"در حال انجام…": {
+"en": "In progress…",
+"ps": "روان دی…"
+},
+"در حال خواندن از GitHub…": {
+"en": "Reading from GitHub…",
+"ps": "له GitHub نه لوستل کیږي…"
+},
+"در حال همگام‌سازی": {
+"en": "Syncing",
+"ps": "همغږي کیږي"
+},
+"رمز از این نشست پاک شد و همهٔ ارسال‌های خودکار متوقف شدند": {
+"en": "Password cleared from this session and all automatic sending stopped",
+"ps": "پټنوم د دې ناستې نه پاک شو او ټول اتوماتیک لیږلونه ودرېدل"
+},
+"رمز، پوشه و آخرین نوشتن محلی": {
+"en": "Password, folder and last local write",
+"ps": "پټنوم، فولډر او وروستی محلي ثبت"
+},
+"فاصلهٔ ارسال خودکار {{0}}": {
+"en": "Automatic sending interval {{0}}",
+"ps": "د اتوماتیک لیږل وقفه {{0}}"
+},
+"فاصلهٔ ذخیره شد": {
+"en": "Interval saved",
+"ps": "وقفه وساتل شوه"
+},
+"فاصلهٔ نوشتن محلی": {
+"en": "Local write interval",
+"ps": "د محلي ثبت وقفه"
+},
+"فایل‌های رمزشده همیشه اینجا نوشته می‌شوند؛ برای آپلود دستی روی هر هاستی هم استفاده می‌شوند": {
+"en": "Encrypted files are always written here; they are also used for manual upload to any host",
+"ps": "رمزشوي فایلونه تل دلته ثبت کیږي؛ د هرې کوربېنې لپاره د لاسي پورته کولو لپاره هم کارول کیږي"
+},
+"فعال در همگام‌سازی": {
+"en": "Enabled in sync",
+"ps": "په همغږۍ کې فعال"
+},
+"فعال‌سازی {{0}}": {
+"en": "Enable {{0}}",
+"ps": "{{0}} فعالول"
+},
+"لغو شد · {{0}}": {
+"en": "Cancelled · {{0}}",
+"ps": "لغو شو · {{0}}"
+},
+"موفق · {{0}}": {
+"en": "Succeeded · {{0}}",
+"ps": "بریالی · {{0}}"
+},
+"ناموفق ({{0}}) · {{1}}": {
+"en": "Failed ({{0}}) · {{1}}",
+"ps": "ناکام ({{0}}) · {{1}}"
+},
+"نوشتن همین حالا": {
+"en": "Write now",
+"ps": "همدا اوس ولیکئ"
+},
+"هنوز اجرایی ثبت نشده است": {
+"en": "No run recorded yet",
+"ps": "تر اوسه هیڅ چلښت ثبت شوی نه دی"
+},
+"وضعیت در GitHub Actions": {
+"en": "Status in GitHub Actions",
+"ps": "په GitHub Actions کې حالت"
+},
+"پوشهٔ سایت و نوشتن محلی": {
+"en": "Site folder and local writing",
+"ps": "د سایت فولډر او محلي ثبت"
 }
 }

@@ -1,16 +1,18 @@
 /**
  * همگام‌سازی بیلانس با سایت ناظران (فقط نسخهٔ دسکتاپ).
  *
- * - رمز ناظر فقط در حافظهٔ همین اجرای برنامه نگه داشته می‌شود؛ روی دیسک یا در تنظیمات نیست.
- * - همگام‌سازی دستی: هر لحظه با رمز ثبت‌شدهٔ همین نشست.
- * - ارسال خودکار: هر ۵ دقیقه، فقط وقتی روشن باشد و رمز ثبت شده باشد.
- *   همگام‌سازی دستی زمان‌بند را از نو شروع می‌کند، پس دو ارسال نزدیک هم پشت سر هم نمی‌آیند.
- * - نوشتن فقط در data/balances.enc.js و data/balances.enc.json داخل پوشهٔ انتخابی،
- *   و فقط اگر index.html در همان پوشه باشد.
+ * سه مسیر مستقل، هر کدام با روشن/خاموش و فاصلهٔ خودکار و دکمهٔ دستی خودش:
+ *   - local      : نوشتن فایل‌های رمزشده در پوشهٔ سایت (برای آپلود دستی روی هر هاستی).
+ *   - github     : نوشتن در پوشه + ارسال داده به مخزن GitHub. GitHub Pages با push خودکار منتشر می‌شود.
+ *   - cloudflare : نوشتن در پوشه + ارسال داده به مخزن + اجرای workflow انتشار Cloudflare Worker.
+ *
+ * قواعد:
+ * - رمز ناظر فقط در حافظهٔ همین اجرای برنامه است؛ روی دیسک یا در تنظیمات نیست.
+ * - ارسال خودکار فقط وقتی کار می‌کند که مسیر روشن باشد و رمز در این نشست ثبت شده باشد.
+ * - ارسال خودکار فقط وقتی داده تغییر کرده باشد انجام می‌شود (هش محتوا، بدون زمان ساخت و نمک).
+ * - دستی همیشه ارسال می‌کند. دستی یا خودکار، زمان‌بند همان مسیر از نو شروع می‌شود.
  * - اجرای هم‌زمان ممنوع است. خطا گزارش می‌شود و فایل قبلی دست‌نخورده می‌ماند.
- * - ارسال به GitHub (اختیاری): با gh روی همین کامپیوتر، فقط اگر داده‌ها تغییر کرده باشند
- *   (بدون احتساب زمان ساخت و نمک رمزنگاری). توکن در برنامه نیست؛ gh خودش احراز هویت می‌کند.
- * - اگر ارسال به GitHub فعال نباشد، آپلود به هاست دستی است.
+ * - توکن در برنامه نیست؛ gh خودش احراز هویت می‌کند. Cloudflare توکن ندارد؛ workflow با secret های مخزن منتشر می‌کند.
  */
 import { isTauri } from "../db/database";
 import {
@@ -20,7 +22,7 @@ import {
   MIN_PASSPHRASE_LENGTH,
 } from "./supervisor";
 
-/** فاصله‌های مجاز ارسال خودکار (دقیقه). پیش‌فرض ۵ دقیقه. */
+/** فاصله‌های مجاز ارسال خودکار (دقیقه). */
 export const INTERVAL_OPTIONS_MIN = [1, 2, 5, 10, 15, 30, 60] as const;
 export const DEFAULT_INTERVAL_MIN = 5;
 export const PUBLISH_INTERVAL_MS = DEFAULT_INTERVAL_MIN * 60 * 1000;
@@ -31,24 +33,44 @@ export function normalizeIntervalMin(v: unknown): number {
   if (!Number.isFinite(n)) return DEFAULT_INTERVAL_MIN;
   return INTERVAL_OPTIONS_MIN.includes(n as any) ? n : DEFAULT_INTERVAL_MIN;
 }
-const CONFIG_KEY = "sarafi.supervisor.config.v1";
+
+const CONFIG_KEY = "sarafi.supervisor.config.v2";
+/** کلید نسخهٔ قبلی؛ فقط برای مهاجرت خوانده می‌شود. */
+const LEGACY_CONFIG_KEY = "sarafi.supervisor.config.v1";
 const LAST_KEY = "sarafi.supervisor.last.v1";
 const GH_HASH_KEY = "sarafi.supervisor.githubHash.v1";
 const GH_LAST_KEY = "sarafi.supervisor.githubLast.v1";
+const CF_HASH_KEY = "sarafi.supervisor.cloudflareHash.v1";
+const CF_LAST_KEY = "sarafi.supervisor.cloudflareLast.v1";
+
 /** آدرس عمومی سایت ناظران (GitHub Pages). */
 export const SITE_URL = "https://mahdawee.github.io/Sarafi/";
-/** مخزن و شاخه‌ای که GitHub Pages از آن منتشر می‌کند. */
+/** آدرس Worker در Cloudflare. */
+export const WORKER_URL = "https://soltani.aqeel2.workers.dev/";
+/** مخزن و شاخه‌ای که GitHub Pages و workflow ها از آن منتشر می‌کنند. */
 export const GH_REPO = "Mahdawee/Sarafi";
 export const GH_BRANCH = "arena/0ffe69f1-sarafi";
+export const PAGES_WORKFLOW = "supervisor-pages.yml";
+export const CLOUDFLARE_WORKFLOW = "supervisor-cloudflare.yml";
+
+export type SyncJob = "local" | "github" | "cloudflare";
+export const JOB_LABEL: Record<SyncJob, string> = {
+  local: "پوشهٔ محلی",
+  github: "GitHub Pages",
+  cloudflare: "Cloudflare Worker",
+};
+
+export interface JobConfig {
+  /** فقط برای github و cloudflare معنی دارد؛ پوشهٔ محلی همیشه فعال است. */
+  enabled: boolean;
+  intervalMin: number;
+}
 
 export interface SupervisorConfig {
   folder: string;
-  /** آیا ارسال خودکار روشن است (با بستن برنامه خاموش می‌شود تا رمز دوباره وارد شود) */
-  autoEnabled: boolean;
-  /** ارسال به GitHub Pages با gh (فقط وقتی داده تغییر کرده باشد) */
-  github: boolean;
-  /** فاصلهٔ ارسال خودکار به دقیقه */
-  intervalMin: number;
+  local: JobConfig;
+  github: JobConfig;
+  cloudflare: JobConfig;
 }
 
 export interface SupervisorLast {
@@ -58,29 +80,139 @@ export interface SupervisorLast {
   customers?: number;
 }
 
-export interface SupervisorStatus {
-  hasPassphrase: boolean;
-  autoRunning: boolean;
-  busy: boolean;
+export interface JobStatus {
+  enabled: boolean;
+  /** آیا زمان‌بند این مسیر در این نشست در حال کار است. */
+  auto: boolean;
+  intervalMin: number;
   next: string | null;
   last: SupervisorLast | null;
+}
+
+export interface SupervisorStatus {
+  config: SupervisorConfig;
+  hasPassphrase: boolean;
+  busy: boolean;
+  activeJob: SyncJob | null;
+  jobs: Record<SyncJob, JobStatus>;
 }
 
 type Listener = (s: SupervisorStatus) => void;
 
 let passphrase: string | null = null;
-let timer: ReturnType<typeof setInterval> | null = null;
+const timers: Partial<Record<SyncJob, ReturnType<typeof setInterval>>> = {};
+const nextAt: Partial<Record<SyncJob, number>> = {};
 let busy = false;
-let nextAt: number | null = null;
+let activeJob: SyncJob | null = null;
 const listeners = new Set<Listener>();
 
-function buildStatus(): SupervisorStatus {
+const LAST_KEYS: Record<SyncJob, string> = { local: LAST_KEY, github: GH_LAST_KEY, cloudflare: CF_LAST_KEY };
+
+/* ------------------------------------------------------------------ */
+/* تنظیمات                                                              */
+/* ------------------------------------------------------------------ */
+
+function defaultConfig(): SupervisorConfig {
+  const job = (enabled: boolean): JobConfig => ({ enabled, intervalMin: DEFAULT_INTERVAL_MIN });
+  return { folder: "", local: job(true), github: job(false), cloudflare: job(false) };
+}
+
+/** خواندن امن تنظیمات؛ شکل قدیمی (github بولی و intervalMin مشترک) به شکل جدید تبدیل می‌شود. */
+export function migrateSupervisorConfig(raw: unknown): SupervisorConfig {
+  const base = defaultConfig();
+  if (!raw || typeof raw !== "object") return base;
+  const v = raw as Record<string, any>;
+  const folder = String(v.folder ?? "");
+
+  const readJob = (x: unknown, fallback: JobConfig): JobConfig => {
+    if (!x || typeof x !== "object") return fallback;
+    const o = x as Record<string, any>;
+    return { enabled: !!o.enabled, intervalMin: normalizeIntervalMin(o.intervalMin) };
+  };
+
+  if (typeof v.github === "object" && v.github !== null) {
+    return {
+      folder,
+      local: readJob(v.local, base.local),
+      github: readJob(v.github, base.github),
+      cloudflare: readJob(v.cloudflare, base.cloudflare),
+    };
+  }
+
+  // نسخهٔ قبلی: github بولی بود و Cloudflare با هر انتشار GitHub همراه بود.
+  const legacyGithub = !!v.github;
+  const interval = normalizeIntervalMin(v.intervalMin);
   return {
+    folder,
+    local: { enabled: true, intervalMin: interval },
+    github: { enabled: legacyGithub, intervalMin: interval },
+    cloudflare: { enabled: legacyGithub, intervalMin: interval },
+  };
+}
+
+export function getSupervisorConfig(): SupervisorConfig {
+  try {
+    const raw = localStorage.getItem(CONFIG_KEY) ?? localStorage.getItem(LEGACY_CONFIG_KEY);
+    return migrateSupervisorConfig(raw ? JSON.parse(raw) : null);
+  } catch {
+    return defaultConfig();
+  }
+}
+
+export function saveSupervisorConfig(patch: Partial<SupervisorConfig>): SupervisorConfig {
+  const next = { ...getSupervisorConfig(), ...patch };
+  localStorage.setItem(CONFIG_KEY, JSON.stringify(next));
+  emit();
+  return next;
+}
+
+export function getJobLast(job: SyncJob): SupervisorLast | null {
+  try {
+    const raw = localStorage.getItem(LAST_KEYS[job]);
+    return raw ? (JSON.parse(raw) as SupervisorLast) : null;
+  } catch {
+    return null;
+  }
+}
+
+/** نتیجهٔ آخرین نوشتن محلی. */
+export function getSupervisorLast(): SupervisorLast | null {
+  return getJobLast("local");
+}
+
+/** نتیجهٔ آخرین ارسال به GitHub Pages. */
+export function getGithubLast(): SupervisorLast | null {
+  return getJobLast("github");
+}
+
+/* ------------------------------------------------------------------ */
+/* وضعیت و اشتراک                                                       */
+/* ------------------------------------------------------------------ */
+
+function jobStatus(job: SyncJob, cfg: SupervisorConfig): JobStatus {
+  const c = cfg[job];
+  const at = nextAt[job];
+  return {
+    enabled: c.enabled,
+    auto: timers[job] !== undefined,
+    intervalMin: c.intervalMin,
+    next: at ? new Date(at).toISOString() : null,
+    last: getJobLast(job),
+  };
+}
+
+function buildStatus(): SupervisorStatus {
+  const config = getSupervisorConfig();
+  return {
+    config,
     hasPassphrase: passphrase !== null,
-    autoRunning: timer !== null,
     busy,
-    next: nextAt ? new Date(nextAt).toISOString() : null,
-    last: getSupervisorLast(),
+    activeJob,
+    jobs: {
+      local: jobStatus("local", config),
+      github: jobStatus("github", config),
+      cloudflare: jobStatus("cloudflare", config),
+    },
   };
 }
 
@@ -99,53 +231,6 @@ export function isSupervisorSupported(): boolean {
   return true;
 }
 
-function defaultConfig(): SupervisorConfig {
-  return { folder: "", autoEnabled: false, github: false, intervalMin: DEFAULT_INTERVAL_MIN };
-}
-
-export function getSupervisorConfig(): SupervisorConfig {
-  try {
-    const raw = localStorage.getItem(CONFIG_KEY);
-    if (!raw) return defaultConfig();
-    const v = JSON.parse(raw);
-    return {
-      folder: String(v.folder ?? ""),
-      autoEnabled: !!v.autoEnabled,
-      github: !!v.github,
-      intervalMin: normalizeIntervalMin(v.intervalMin),
-    };
-  } catch {
-    return defaultConfig();
-  }
-}
-
-export function saveSupervisorConfig(patch: Partial<SupervisorConfig>): SupervisorConfig {
-  const next = { ...getSupervisorConfig(), ...patch };
-  localStorage.setItem(CONFIG_KEY, JSON.stringify(next));
-  emit();
-  return next;
-}
-
-/** آخرین نتیجهٔ ارسال به GitHub (جدا از نتیجهٔ نوشتن محلی). */
-export function getGithubLast(): SupervisorLast | null {
-  try {
-    const raw = localStorage.getItem(GH_LAST_KEY);
-    return raw ? (JSON.parse(raw) as SupervisorLast) : null;
-  } catch {
-    return null;
-  }
-}
-
-export function getSupervisorLast(): SupervisorLast | null {
-  try {
-    const raw = localStorage.getItem(LAST_KEY);
-    return raw ? (JSON.parse(raw) as SupervisorLast) : null;
-  } catch {
-    return null;
-  }
-}
-
-/** وضعیت فعلی؛ شیء ثابت است و فقط هنگام تغییر واقعی عوض می‌شود. */
 export function getSupervisorStatus(): SupervisorStatus {
   return current;
 }
@@ -170,19 +255,58 @@ function fail(message: string): SupervisorLast {
   return { at: new Date().toISOString(), ok: false, message };
 }
 
-/** یک دور کامل: ساخت، رمزنگاری و نوشتن. هرگز پرتاب نمی‌کند؛ نتیجه را برمی‌گرداند. */
+/* ------------------------------------------------------------------ */
+/* اجرای یک مسیر                                                        */
+/* ------------------------------------------------------------------ */
+
+/** هش داده‌های واقعی (بدون زمان ساخت). برای تشخیص تغییر، نه برای امنیت. */
+async function hashContent(snapshot: { currencies: unknown; customers: unknown }): Promise<string> {
+  const bytes = new TextEncoder().encode(JSON.stringify({ c: snapshot.currencies, u: snapshot.customers }));
+  const digest = await globalThis.crypto.subtle.digest("SHA-256", bytes);
+  return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+/** ارسال دو فایل به مخزن؛ فقط اگر داده تغییر کرده باشد (یا دستی باشد). */
+async function pushDataToGithub(
+  files: { js: string; json: string },
+  contentHash: string,
+  force: boolean,
+): Promise<{ changed: boolean; message: string }> {
+  if (!force && contentHash === localStorage.getItem(GH_HASH_KEY)) {
+    return { changed: false, message: "تغییری برای GitHub نبود" };
+  }
+  try {
+    const { invoke } = await import("@tauri-apps/api/core");
+    const out: string = await invoke("supervisor_github_publish", {
+      files: [
+        { name: "balances.enc.json", content: files.json },
+        { name: "balances.enc.js", content: files.js },
+      ],
+      repo: GH_REPO,
+      branch: GH_BRANCH,
+    });
+    localStorage.setItem(GH_HASH_KEY, contentHash);
+    return { changed: true, message: out };
+  } catch (ghErr: any) {
+    const text = String(ghErr?.message ?? ghErr ?? "خطای ناشناخته");
+    throw new Error(`فایل محلی نوشته شد، ولی ارسال به GitHub ناموفق بود: ${text}`);
+  }
+}
+
 /**
- * signal فقط تا قبل از اولین نوشتن روی فایل‌ها بررسی می‌شود. نوشتن دو فایل (js و json)
- * باید کامل باشد؛ پس بعد از آن لغو نمی‌شود و ارسال به GitHub هم ادامه می‌یابد.
+ * یک دور کامل برای یک مسیر. هرگز پرتاب نمی‌کند (جز لغو کاربر)؛ نتیجه را برمی‌گرداند.
+ * signal فقط تا قبل از اولین نوشتن روی فایل‌ها بررسی می‌شود. بعد از آن، ارسال تا پایان می‌رود.
  */
-export async function publishSupervisorOnce(opts: { force?: boolean; signal?: AbortSignal } = {}): Promise<SupervisorLast> {
+async function runJob(job: SyncJob, opts: { force?: boolean; signal?: AbortSignal } = {}): Promise<SupervisorLast> {
   if (!isSupervisorSupported()) return fail("این قابلیت فقط در نسخهٔ دسکتاپ کار می‌کند.");
   const cfg = getSupervisorConfig();
   if (!cfg.folder) return fail("ابتدا پوشهٔ سایت را انتخاب کنید.");
   if (!passphrase || passphrase.length < MIN_PASSPHRASE_LENGTH) return fail("رمز ناظر در این نشست ثبت نشده است.");
+  if (job !== "local" && !cfg[job].enabled) return fail(`${JOB_LABEL[job]} در تنظیمات روشن نیست.`);
   if (busy) return fail("همگام‌سازی قبلی هنوز در حال انجام است.");
 
   busy = true;
+  activeJob = job;
   emit();
   let result: SupervisorLast;
   try {
@@ -204,31 +328,27 @@ export async function publishSupervisorOnce(opts: { force?: boolean; signal?: Ab
     await writeFile(siteFilePath(cfg.folder, "balances.enc.json"), enc.encode(files.json));
 
     let message = `${snapshot.customers.length} حساب در پوشهٔ محلی نوشته شد`;
-    if (!cfg.github) {
-      message += "؛ ارسال به GitHub خاموش است، پس سایت تغییر نمی‌کند (گزینه را در همین صفحه روشن کنید)";
-    } else {
+
+    if (job !== "local") {
       const contentHash = await hashContent(snapshot);
-      if (opts.force || contentHash !== localStorage.getItem(GH_HASH_KEY)) {
-        try {
+      const force = !!opts.force;
+      const pushed = await pushDataToGithub(files, contentHash, force);
+      message += `؛ ${pushed.message}`;
+
+      if (job === "cloudflare") {
+        // Worker از همان داده‌ای منتشر می‌شود که در مخزن است؛ پس فقط وقتی دوباره اجرا می‌شود
+        // که محتوا با آخرین انتشار Worker فرق داشته باشد (یا دستی باشد).
+        if (force || contentHash !== localStorage.getItem(CF_HASH_KEY)) {
           const { invoke } = await import("@tauri-apps/api/core");
-          const out: string = await invoke("supervisor_github_publish", {
-            files: [
-              { name: "balances.enc.json", content: files.json },
-              { name: "balances.enc.js", content: files.js },
-            ],
-            repo: GH_REPO,
+          const out: string = await invoke("supervisor_gh_dispatch", {
+            workflow: CLOUDFLARE_WORKFLOW,
             branch: GH_BRANCH,
           });
-          localStorage.setItem(GH_HASH_KEY, contentHash);
-          localStorage.setItem(GH_LAST_KEY, JSON.stringify({ at: new Date().toISOString(), ok: true, message: out }));
+          localStorage.setItem(CF_HASH_KEY, contentHash);
           message += `؛ ${out}`;
-        } catch (ghErr: any) {
-          const text = String(ghErr?.message ?? ghErr ?? "خطای ناشناخته");
-          localStorage.setItem(GH_LAST_KEY, JSON.stringify({ at: new Date().toISOString(), ok: false, message: text }));
-          throw new Error(`فایل محلی نوشته شد، ولی ارسال به GitHub ناموفق بود: ${text}`);
+        } else {
+          message += "؛ Worker از آخرین داده به‌روز است";
         }
-      } else {
-        message += "؛ تغییری برای GitHub نبود";
       }
     }
 
@@ -237,49 +357,96 @@ export async function publishSupervisorOnce(opts: { force?: boolean; signal?: Ab
     if (err?.name === "AbortError") {
       // لغو کاربر: خطا نیست و نتیجهٔ قبلی دست‌نخورده می‌ماند.
       busy = false;
+      activeJob = null;
       emit();
       throw err;
     }
     result = fail(String(err?.message ?? err ?? "خطای ناشناخته"));
   } finally {
     busy = false;
+    activeJob = null;
   }
-  localStorage.setItem(LAST_KEY, JSON.stringify(result));
+  localStorage.setItem(LAST_KEYS[job], JSON.stringify(result));
   emit();
   return result;
 }
 
-/** هش داده‌های واقعی (بدون زمان ساخت). برای تشخیص تغییر، نه برای امنیت. */
-async function hashContent(snapshot: { currencies: unknown; customers: unknown }): Promise<string> {
-  const bytes = new TextEncoder().encode(JSON.stringify({ c: snapshot.currencies, u: snapshot.customers }));
-  const digest = await globalThis.crypto.subtle.digest("SHA-256", bytes);
-  return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, "0")).join("");
+/** نوشتن فایل‌ها در پوشهٔ محلی (بدون ارسال). نگه‌داشته شده برای سازگاری. */
+export function publishSupervisorOnce(opts: { force?: boolean; signal?: AbortSignal } = {}): Promise<SupervisorLast> {
+  return runJob("local", opts);
 }
 
-function intervalMs(): number {
-  return getSupervisorConfig().intervalMin * 60 * 1000;
+/* ------------------------------------------------------------------ */
+/* زمان‌بند و کنترل‌ها                                                    */
+/* ------------------------------------------------------------------ */
+
+function stopTimer(job: SyncJob) {
+  const t = timers[job];
+  if (t !== undefined) clearInterval(t);
+  delete timers[job];
+  delete nextAt[job];
 }
 
-function scheduleNext() {
-  nextAt = Date.now() + intervalMs();
+function startTimer(job: SyncJob) {
+  stopTimer(job);
+  const ms = getSupervisorConfig()[job].intervalMin * 60 * 1000;
+  nextAt[job] = Date.now() + ms;
+  timers[job] = setInterval(() => {
+    nextAt[job] = Date.now() + ms;
+    void runJob(job);
+  }, ms);
+  emit();
 }
 
-function stopTimer() {
-  if (timer) clearInterval(timer);
-  timer = null;
-  nextAt = null;
+/** روشن کردن ارسال خودکار یک مسیر. بلافاصله یک دور اجرا می‌شود. */
+export function startAutoSync(job: SyncJob = "local"): { ok: boolean; message: string } {
+  if (!isSupervisorSupported()) return { ok: false, message: "این قابلیت فقط در نسخهٔ دسکتاپ کار می‌کند." };
+  const cfg = getSupervisorConfig();
+  if (!cfg.folder) return { ok: false, message: "ابتدا پوشهٔ سایت را انتخاب کنید." };
+  if (!passphrase) return { ok: false, message: "ابتدا رمز ناظر را برای این نشست ثبت کنید." };
+  if (job !== "local" && !cfg[job].enabled) {
+    return { ok: false, message: `${JOB_LABEL[job]} را اول در همین بخش روشن کنید.` };
+  }
+  startTimer(job);
+  void runJob(job);
+  return { ok: true, message: `${JOB_LABEL[job]}: ارسال خودکار هر ${cfg[job].intervalMin} دقیقه روشن شد.` };
 }
 
-function startTimer() {
-  stopTimer();
-  scheduleNext();
-  timer = setInterval(() => {
-    scheduleNext();
-    void publishSupervisorOnce();
-  }, intervalMs());
+export function stopAutoSync(job: SyncJob = "local"): void {
+  stopTimer(job);
+  emit();
 }
 
-/** ثبت رمز ناظر برای همین نشست (بدون روشن کردن ارسال خودکار). */
+/** تغییر فاصلهٔ یک مسیر؛ اگر زمان‌بندش روشن است، از نو شروع می‌شود. */
+export function setAutoInterval(job: SyncJob, min: number): SupervisorConfig {
+  const cfg = getSupervisorConfig();
+  const next = saveSupervisorConfig({ [job]: { ...cfg[job], intervalMin: normalizeIntervalMin(min) } } as Partial<SupervisorConfig>);
+  if (timers[job] !== undefined) startTimer(job);
+  return next;
+}
+
+/** روشن/خاموش کردن یک مسیر. خاموش کردن، زمان‌بند همان مسیر را هم متوقف می‌کند. */
+export function setTargetEnabled(job: Exclude<SyncJob, "local">, on: boolean): SupervisorConfig {
+  if (!on) stopTimer(job);
+  const cfg = getSupervisorConfig();
+  const next = saveSupervisorConfig({ [job]: { ...cfg[job], enabled: on } } as Partial<SupervisorConfig>);
+  emit();
+  return next;
+}
+
+/**
+ * همگام‌سازی دستی یک مسیر (همیشه ارسال می‌کند). اگر زمان‌بند همان مسیر روشن است،
+ * شمارش از این لحظه دوباره شروع می‌شود تا ارسال پشت سرهم نیاید.
+ */
+export async function manualSync(job: SyncJob = "local", signal?: AbortSignal): Promise<SupervisorLast> {
+  try {
+    return await runJob(job, { force: true, signal });
+  } finally {
+    if (timers[job] !== undefined) startTimer(job);
+  }
+}
+
+/** ثبت رمز ناظر برای همین نشست. */
 export function setSessionPassphrase(pass: string): { ok: boolean; message: string } {
   if (!isSupervisorSupported()) return { ok: false, message: "این قابلیت فقط در نسخهٔ دسکتاپ کار می‌کند." };
   if (pass.length < MIN_PASSPHRASE_LENGTH) {
@@ -290,49 +457,39 @@ export function setSessionPassphrase(pass: string): { ok: boolean; message: stri
   return { ok: true, message: "رمز ناظر برای این نشست ثبت شد." };
 }
 
-/** پاک کردن رمز از حافظه و توقف ارسال خودکار. */
+/** پاک کردن رمز از حافظه و توقف همهٔ ارسال‌های خودکار. */
 export function clearSessionPassphrase(): void {
-  stopTimer();
+  (Object.keys(timers) as SyncJob[]).forEach(stopTimer);
   passphrase = null;
-  saveSupervisorConfig({ autoEnabled: false });
   emit();
 }
 
-/** روشن کردن ارسال خودکار (هر ۵ دقیقه). نیاز به پوشه و رمز ثبت‌شده در همین نشست دارد. */
-export function startAutoSync(): { ok: boolean; message: string } {
+/* ------------------------------------------------------------------ */
+/* وضعیت از GitHub Actions                                              */
+/* ------------------------------------------------------------------ */
+
+export interface RemoteRun {
+  status: string;
+  conclusion: string | null;
+  createdAt: string;
+  updatedAt: string;
+  url: string;
+  headSha: string;
+  event: string;
+}
+
+/** آخرین اجرای workflow مربوط به یک مسیر در GitHub Actions. null یعنی هنوز اجرایی نبوده. */
+export async function readRemoteRun(
+  job: Exclude<SyncJob, "local">,
+): Promise<{ ok: true; run: RemoteRun | null } | { ok: false; message: string }> {
   if (!isSupervisorSupported()) return { ok: false, message: "این قابلیت فقط در نسخهٔ دسکتاپ کار می‌کند." };
-  if (!getSupervisorConfig().folder) return { ok: false, message: "ابتدا پوشهٔ سایت را انتخاب کنید." };
-  if (!passphrase) return { ok: false, message: "ابتدا رمز ناظر را برای این نشست ثبت کنید." };
-  startTimer();
-  saveSupervisorConfig({ autoEnabled: true });
-  emit();
-  void publishSupervisorOnce();
-  return { ok: true, message: "ارسال خودکار روشن شد." };
-}
-
-/** تغییر فاصلهٔ ارسال خودکار؛ اگر روشن است، زمان‌بند از نو شروع می‌شود. */
-export function setAutoInterval(min: number): SupervisorConfig {
-  const cfg = saveSupervisorConfig({ intervalMin: normalizeIntervalMin(min) });
-  if (timer) startTimer();
-  emit();
-  return cfg;
-}
-
-export function stopAutoSync(): void {
-  stopTimer();
-  saveSupervisorConfig({ autoEnabled: false });
-  emit();
-}
-
-/**
- * همگام‌سازی دستی. اگر ارسال خودکار روشن است، زمان‌بند از این لحظه دوباره شمرده می‌شود
- * تا ارسال پشت سرهم نیاید.
- */
-export async function manualSync(signal?: AbortSignal): Promise<SupervisorLast> {
-  const r = await publishSupervisorOnce({ force: true, signal });
-  if (timer) {
-    startTimer();
-    emit();
+  const workflow = job === "github" ? PAGES_WORKFLOW : CLOUDFLARE_WORKFLOW;
+  try {
+    const { invoke } = await import("@tauri-apps/api/core");
+    const raw: string = await invoke("supervisor_gh_workflow_status", { workflow, branch: GH_BRANCH });
+    const list = JSON.parse(raw);
+    return { ok: true, run: Array.isArray(list) && list[0] ? (list[0] as RemoteRun) : null };
+  } catch (e: any) {
+    return { ok: false, message: String(e?.message ?? e ?? "خطای ناشناخته") };
   }
-  return r;
 }

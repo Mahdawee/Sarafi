@@ -36,6 +36,26 @@ describe("تب سایت ناظران در تنظیمات (دسکتاپ)", () => 
     expect(host.textContent).toContain("همگام‌سازی همین حالا");
   });
 
+  it("دو بخش جدا برای GitHub Pages و Cloudflare با دکمه‌های جمع‌کردن دارد", () => {
+    const host = mount(<SupervisorTab />);
+    const heads = [...host.querySelectorAll("button.sup-head")];
+    expect(heads.map((b) => b.getAttribute("aria-expanded"))).toEqual(["true", "true"]);
+    expect(host.textContent).toContain("GitHub Pages");
+    expect(host.textContent).toContain("Cloudflare Worker");
+    expect(host.textContent).toContain("انتشار همین حالا");
+    const toggles = [...host.querySelectorAll('input[role="switch"]')];
+    // ارسال خودکار محلی + GitHub (فعال، خودکار) + Cloudflare (فعال، خودکار)
+    expect(toggles.length).toBe(5);
+  });
+
+  it("جمع‌کردن یک بخش آن را بسته می‌کند و وضعیت ذخیره می‌شود", () => {
+    const host = mount(<SupervisorTab />);
+    const head = host.querySelector("button.sup-head") as HTMLButtonElement;
+    act(() => head.click());
+    expect(head.getAttribute("aria-expanded")).toBe("false");
+    expect(JSON.parse(localStorage.getItem("sarafi.supervisor.sections.v1") || "{}").github).toBe(false);
+  });
+
   it("getSnapshot پایدار است (شیء یکسان بین دو فراخوانی، بدون حلقهٔ بی‌نهایت)", () => {
     expect(getSupervisorStatus()).toBe(getSupervisorStatus());
   });

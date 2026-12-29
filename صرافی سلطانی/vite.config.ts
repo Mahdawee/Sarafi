@@ -1,4 +1,4 @@
-import { defineConfig } from "vite";
+import { defineConfig } from "vitest/config";
 import react from "@vitejs/plugin-react";
 // @ts-expect-error افزونهٔ ESM بدون تایپ
 import i18n from "./scripts/i18n-plugin.mjs";
@@ -25,5 +25,11 @@ export default defineConfig({
     minify: "esbuild",
     sourcemap: false,
     chunkSizeWarningLimit: 3000,
+  },
+  // runner های CI (به‌ویژه ویندوز) کندتر از دستگاه توسعه‌اند. تست‌هایی که محلی زیر ۷ ثانیه
+  // طول می‌کشند، با پیش‌فرض ۵ ثانیه‌ای Vitest روی CI شکست می‌خوردند (timeout، نه خطای منطقی).
+  test: {
+    testTimeout: 30_000,
+    hookTimeout: 60_000,
   },
 });
