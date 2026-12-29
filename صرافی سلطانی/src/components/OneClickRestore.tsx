@@ -11,6 +11,8 @@ import {
   type RestoreMode, type RestoreOutcome, type RestoreProgress, type RestoreRequest, type RestoreSource,
 } from "../lib/oneClickRestore";
 import { clearSession } from "../state/session";
+import { useBackgroundTasks } from "../state/tasks";
+import { t } from "../i18n/runtime";
 import { isTauri } from "../db/database";
 
 const STAGES = [
@@ -59,6 +61,7 @@ export function OneClickRestore() {
   const [confirmText, setConfirmText] = useState("");
   const [running, setRunning] = useState(false);
   const [progress, setProgress] = useState<RestoreProgress | null>(null);
+  const { startTask } = useBackgroundTasks();
   const [outcome, setOutcome] = useState<RestoreOutcome | null>(null);
   const [error, setError] = useState<string | null>(null);
   const folder = getFullBackupConfig().folder;
@@ -103,14 +106,35 @@ export function OneClickRestore() {
     setRunning(true); setError(null); setOutcome(null);
     setProgress({ step: 1, message: "شروع…", percent: 1 });
     try {
-      const res = await runOneClickRestore(request, (p) => setProgress(p));
-      setOutcome(res);
-      setProgress({ step: 4, message: "بازیابی تمام شد", percent: 100 });
-      setPass("");
-      setConfirmText("");
-    } catch (e: any) {
-      setError(e?.message ?? String(e));
-      setProgress(null);
+      // اجرا در پس‌زمینه؛ تا قبل از ورود داده‌ها قابل لغو است (در runOneClickRestore توضیح داده شده).
+      const res = await startTask({
+        id: "one-click-restore",
+        title: t("بازیابی بکاپ"),
+        cancellable: true,
+        run: async (report, signal) => {
+          try {
+            return await runOneClickRestore(
+              request,
+              (p) => {
+                setProgress(p);
+                report({ percent: p.percent, message: p.message, cancellable: p.step < 3 });
+              },
+              signal,
+            );
+          } catch (e: any) {
+            if (e?.name !== "AbortError") setError(e?.message ?? String(e));
+            throw e;
+          }
+        },
+      });
+      if (res) {
+        setOutcome(res);
+        setProgress({ step: 4, message: "بازیابی تمام شد", percent: 100 });
+        setPass("");
+        setConfirmText("");
+      } else {
+        setProgress(null);
+      }
     } finally {
       setRunning(false);
     }

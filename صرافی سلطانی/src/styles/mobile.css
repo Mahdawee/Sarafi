@@ -64,8 +64,6 @@
   .bottom-nav a { font-size: 9.5px; gap: 3px; }
   .bottom-nav svg { width: 20px; height: 20px; }
 
-  .toasts { bottom: calc(78px + env(safe-area-inset-bottom, 0px)); }
-
   /* ---------- فرم‌ها و ابزارها ---------- */
   .toolbar { gap: 6px; padding: 9px; }
   .toolbar .input,

@@ -145,3 +145,29 @@ it("کار غیرقابل‌لغو با cancel بسته نمی‌شود", async 
   await act(async () => { finish("ok"); await pending; });
   expect(api.current!.tasks.find((item) => item.id === "backup-import-locked")!.status).toBe("done");
 });
+
+it("کار می‌تواند در میانهٔ اجرا قابلیت لغو را خاموش کند (مرحلهٔ غیرقابل‌لغو)", async () => {
+  const api = mountTasks();
+  let release!: () => void;
+  const gate = new Promise<void>((resolve) => { release = resolve; });
+  let pending: Promise<any> | undefined;
+  await act(async () => {
+    pending = api.current!.startTask({
+      id: "one-click-restore",
+      title: "بازیابی بکاپ",
+      cancellable: true,
+      run: async (report) => {
+        report({ percent: 10, message: "دانلود…", cancellable: true });
+        report({ percent: 50, message: "ورود داده‌ها…", cancellable: false });
+        await gate;
+        return "ok";
+      },
+    });
+  });
+  const during = api.current!.tasks.find((item) => item.id === "one-click-restore")!;
+  expect(during.status).toBe("running");
+  expect(during.cancellable).toBe(false);
+  await act(async () => { release(); });
+  await act(async () => { await pending; });
+  expect(api.current!.tasks.find((item) => item.id === "one-click-restore")!.status).toBe("done");
+});

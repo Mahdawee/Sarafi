@@ -171,7 +171,11 @@ function fail(message: string): SupervisorLast {
 }
 
 /** یک دور کامل: ساخت، رمزنگاری و نوشتن. هرگز پرتاب نمی‌کند؛ نتیجه را برمی‌گرداند. */
-export async function publishSupervisorOnce(opts: { force?: boolean } = {}): Promise<SupervisorLast> {
+/**
+ * signal فقط تا قبل از اولین نوشتن روی فایل‌ها بررسی می‌شود. نوشتن دو فایل (js و json)
+ * باید کامل باشد؛ پس بعد از آن لغو نمی‌شود و ارسال به GitHub هم ادامه می‌یابد.
+ */
+export async function publishSupervisorOnce(opts: { force?: boolean; signal?: AbortSignal } = {}): Promise<SupervisorLast> {
   if (!isSupervisorSupported()) return fail("این قابلیت فقط در نسخهٔ دسکتاپ کار می‌کند.");
   const cfg = getSupervisorConfig();
   if (!cfg.folder) return fail("ابتدا پوشهٔ سایت را انتخاب کنید.");
@@ -193,6 +197,7 @@ export async function publishSupervisorOnce(opts: { force?: boolean } = {}): Pro
     const doc = await encryptSnapshot(snapshot, passphrase);
     const files = renderSiteFiles(doc);
 
+    opts.signal?.throwIfAborted();
     await mkdir(joinPath(cfg.folder, "data"), { recursive: true });
     const enc = new TextEncoder();
     await writeFile(siteFilePath(cfg.folder, "balances.enc.js"), enc.encode(files.js));
@@ -229,6 +234,12 @@ export async function publishSupervisorOnce(opts: { force?: boolean } = {}): Pro
 
     result = { at: new Date().toISOString(), ok: true, message, customers: snapshot.customers.length };
   } catch (err: any) {
+    if (err?.name === "AbortError") {
+      // لغو کاربر: خطا نیست و نتیجهٔ قبلی دست‌نخورده می‌ماند.
+      busy = false;
+      emit();
+      throw err;
+    }
     result = fail(String(err?.message ?? err ?? "خطای ناشناخته"));
   } finally {
     busy = false;
@@ -317,8 +328,8 @@ export function stopAutoSync(): void {
  * همگام‌سازی دستی. اگر ارسال خودکار روشن است، زمان‌بند از این لحظه دوباره شمرده می‌شود
  * تا ارسال پشت سرهم نیاید.
  */
-export async function manualSync(): Promise<SupervisorLast> {
-  const r = await publishSupervisorOnce({ force: true });
+export async function manualSync(signal?: AbortSignal): Promise<SupervisorLast> {
+  const r = await publishSupervisorOnce({ force: true, signal });
   if (timer) {
     startTimer();
     emit();

@@ -364,10 +364,15 @@ export async function deleteDriveFile(id: string): Promise<void> {
  * دانلود فایل Drive و نوشتن آن در مسیر محلی با نوشتن متنی بومی (فقط برای فایل‌های ASCII).
  * writeText(text) هر تکه را می‌نویسد.
  */
-export async function downloadDriveFile(id: string, writeText: (text: string) => Promise<void>): Promise<number> {
+export async function downloadDriveFile(
+  id: string,
+  writeText: (text: string) => Promise<void>,
+  signal?: AbortSignal,
+): Promise<number> {
   const token = await getAccessToken();
   const res = await fetch(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(id)}?alt=media`, {
     headers: { Authorization: `Bearer ${token}` },
+    signal,
   });
   if (!res.ok || !res.body) throw new Error(`دانلود از Drive ناموفق بود (${res.status}).`);
   const reader = res.body.getReader();

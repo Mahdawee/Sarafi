@@ -365,14 +365,14 @@ export async function decryptBackupToFile(
 }
 
 /** دانلود یک بکاپ از Drive به مسیر محلی (برای بازیابی). */
-export async function downloadDriveBackupToLocal(fileId: string, localPath: string): Promise<number> {
+export async function downloadDriveBackupToLocal(fileId: string, localPath: string, signal?: AbortSignal): Promise<number> {
   const { invoke } = await import("@tauri-apps/api/core");
   const { downloadDriveFile } = await import("./driveSync");
   const id = await invoke<string>("backup_begin", { path: localPath });
   try {
     const bytes = await downloadDriveFile(fileId, async (text) => {
       await invoke("backup_chunk", { id, text });
-    });
+    }, signal);
     await invoke("backup_finish", { id });
     return bytes;
   } catch (e) {

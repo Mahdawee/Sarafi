@@ -2,7 +2,8 @@ import { createContext, useCallback, useContext, useMemo, useRef, useState, type
 import { AlertTriangle, CheckCircle2, Loader2, X } from "lucide-react";
 import { t, useI18n } from "../i18n/runtime";
 
-export type TaskProgress = { percent: number; message: string };
+/** cancellable اختیاری است: کارهایی که وسط راه وارد مرحلهٔ غیرقابل‌لغو می‌شوند، آن را false می‌کنند. */
+export type TaskProgress = { percent: number; message: string; cancellable?: boolean };
 export type TaskStatus = "running" | "done" | "error" | "cancelled";
 
 export interface BackgroundTask<T = any> {
@@ -78,7 +79,13 @@ export function BackgroundTasksProvider({ children }: { children: ReactNode }) {
         },
       ]);
       try {
-        const result = await options.run((progress) => patch(options.id, { progress }), controller.signal);
+        const result = await options.run(
+          (progress) => patch(options.id, {
+            progress,
+            ...(progress.cancellable === undefined ? {} : { cancellable: progress.cancellable }),
+          }),
+          controller.signal,
+        );
         patch(options.id, {
           status: "done", result, finishedAt: Date.now(),
           progress: { percent: 100, message: t("تکمیل شد") },

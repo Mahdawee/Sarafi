@@ -3,6 +3,8 @@ import { invoke } from "@tauri-apps/api/core";
 import { ExternalLink, FolderOpen, Lock, RefreshCw, ShieldCheck, Unlock } from "lucide-react";
 import { Field, Notice, useToast } from "./ui";
 import { MIN_PASSPHRASE_LENGTH } from "../lib/supervisor";
+import { useBackgroundTasks } from "../state/tasks";
+import { t } from "../i18n/runtime";
 import {
   clearSessionPassphrase, getGithubLast, getSupervisorConfig, SITE_URL, getSupervisorStatus, isSupervisorSupported,
   INTERVAL_OPTIONS_MIN, manualSync, saveSupervisorConfig, setAutoInterval, setSessionPassphrase,
@@ -12,6 +14,7 @@ import {
 /** تب «سایت ناظران» در تنظیمات (فقط دسکتاپ). */
 export function SupervisorTab() {
   const toast = useToast();
+  const { startTask } = useBackgroundTasks();
   const status = useSyncExternalStore(subscribeSupervisor, getSupervisorStatus, getSupervisorStatus);
   const [cfg, setCfg] = useState(getSupervisorConfig);
   const [pass, setPass] = useState("");
@@ -75,8 +78,17 @@ export function SupervisorTab() {
   }
 
   async function syncNow() {
-    const r = await manualSync();
-    toast.push(r.message, r.ok ? "success" : "error");
+    // اجرا در پس‌زمینه با دکمهٔ لغو؛ اگر کاربر لغو کند، نتیجه‌ای نیست و پیامی نمایش داده نمی‌شود.
+    const r = await startTask({
+      id: "supervisor-sync",
+      title: t("همگام‌سازی سایت ناظران"),
+      cancellable: true,
+      run: (report, signal) => {
+        report({ percent: 10, message: t("ساخت و رمزگذاری داده‌ها…") });
+        return manualSync(signal);
+      },
+    });
+    if (r) toast.push(r.message, r.ok ? "success" : "error");
   }
 
   async function toggleGithub(on: boolean) {

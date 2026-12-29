@@ -89,9 +89,14 @@ async function removeQuietly(path: string): Promise<void> {
   } catch { /* فایل موقت؛ خطای حذف بازیابی را خراب نمی‌کند */ }
 }
 
+/**
+ * لغو تا قبل از ورود داده‌ها ممکن است: در آن مرحله هیچ داده‌ای تغییر نکرده است.
+ * از لحظهٔ ورود (مرحلهٔ ۳) لغو پذیرفته نمی‌شود تا پایگاه‌داده نیمه‌کاره نماند.
+ */
 export async function runOneClickRestore(
   req: RestoreRequest,
-  onProgress: (p: RestoreProgress) => void
+  onProgress: (p: RestoreProgress) => void,
+  signal?: AbortSignal,
 ): Promise<RestoreOutcome> {
   const cfg = getFullBackupConfig();
   const problem = validateRestoreRequest(req, cfg.folder);
@@ -107,7 +112,8 @@ export async function runOneClickRestore(
     if (req.source.kind === "drive") {
       onProgress({ step: 1, message: "دانلود نسخه از Google Drive…", percent: 4 });
       backupPath = tmp as string;
-      await downloadDriveBackupToLocal(req.source.fileId, backupPath);
+      await downloadDriveBackupToLocal(req.source.fileId, backupPath, signal);
+      signal?.throwIfAborted();
     } else {
       backupPath = req.source.path;
     }
@@ -117,8 +123,11 @@ export async function runOneClickRestore(
     // ۲) بکاپ امنیتی از وضعیت فعلی (اگر شکست بخورد، هیچ‌چیز تغییر نمی‌کند)
     onProgress({ step: 2, message: "ساخت بکاپ امنیتی از داده‌های فعلی…", percent: 20 });
     const safety = await runFullBackup(req.passphrase, (message, p) =>
-      onProgress({ step: 2, message, percent: 20 + Math.round(p * 0.2) })
+      onProgress({ step: 2, message, percent: 20 + Math.round(p * 0.2) }),
+      signal,
     );
+    // اگر کاربر در حین بکاپ امنیتی لغو کرده باشد، پیش از ورود داده‌ها متوقف می‌شویم.
+    signal?.throwIfAborted();
 
     // ۳) وارد کردن در یک تراکنش
     onProgress({ step: 3, message: "وارد کردن داده‌ها…", percent: 42 });

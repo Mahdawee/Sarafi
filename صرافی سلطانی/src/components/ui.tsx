@@ -31,9 +31,11 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
       {children}
       <div className="toasts">
         {items.map((i) => (
-          <div key={i.id} className={`toast ${i.kind === "error" ? "error" : ""}`}>
-            {i.kind === "error" ? <XCircle /> : i.kind === "info" ? <Info /> : <CheckCircle2 />}
-            <span>{t(i.text)}</span>
+          <div key={i.id} className={`toast ${i.kind}`} role={i.kind === "error" ? "alert" : "status"}>
+            <i className="toast-ico" aria-hidden="true">
+              {i.kind === "error" ? <XCircle size={16} /> : i.kind === "info" ? <Info size={16} /> : <CheckCircle2 size={16} />}
+            </i>
+            <span className="toast-text">{t(i.text)}</span>
           </div>
         ))}
       </div>
