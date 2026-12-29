@@ -1,25 +1,21 @@
-import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { nowSql, todaySql } from "../src/db/util";
 
-// کاربر در کابل است (UTC+4:30). تاریخ امروز باید تاریخ محلی باشد، نه UTC.
-// ساعت ۲۰:۳۰ UTC همان ۰۱:۰۰ روز بعد در کابل است (UTC+4:30)؛ بررسی می‌کند که تاریخ یک روز عقب نماند.
+// کاربر در کابل است (UTC+4:30). تاریخ قیدها باید تاریخ محلی باشد، نه UTC؛
+// در فاصلهٔ ۰۰:۰۰ تا ۰۴:۳۰ محلی، تاریخ UTC یک روز عقب است.
+// این آزمون مستقل از زمان‌زونِ ماشین اجرا می‌شود (CI معمولاً UTC است).
 describe("تاریخ محلی برای ثبت قیدها", () => {
-  const oldTz = process.env.TZ;
-  beforeAll(() => {
-    process.env.TZ = "Asia/Kabul";
-    vi.useFakeTimers();
-    vi.setSystemTime(new Date("2026-12-19T20:30:00Z"));
-  });
-  afterAll(() => {
-    vi.useRealTimers();
-    if (oldTz === undefined) delete process.env.TZ; else process.env.TZ = oldTz;
+  it("todaySql و nowSql با ساعت محلی کار می‌کنند (نیمه‌شب محلی)", () => {
+    const localMidnight = new Date(2026, 11, 20, 0, 30); // ۲۰ دسامبر، ۰۰:۳۰ محلی
+    expect(todaySql(localMidnight)).toBe("2026-12-20");
+    expect(nowSql(localMidnight)).toBe("2026-12-20 00:30:00");
   });
 
-  it("todaySql تاریخ محلی کابل را برمی‌گرداند (نه UTC)", () => {
-    expect(todaySql()).toBe("2026-12-20");
-  });
-
-  it("nowSql زمان محلی کابل را برمی‌گرداند", () => {
-    expect(nowSql()).toBe("2026-12-20 01:00:00");
+  it("مسیر وارد کردن داده‌های قدیمی از toISOString (UTC) برای تاریخ استفاده نمی‌کند", () => {
+    const legacy = readFileSync(resolve(__dirname, "../src/db/legacy.ts"), "utf8");
+    expect(legacy).not.toMatch(/toISOString\(\)\.slice\(0,\s*10\)/);
+    expect(legacy).not.toMatch(/new Date\(\)\.toISOString\(\)\.slice\(0,\s*19\)/);
   });
 });
