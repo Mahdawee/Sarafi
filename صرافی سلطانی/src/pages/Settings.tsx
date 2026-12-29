@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { todaySql } from "../db/util";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import {
   AlertTriangle, Check, CheckCheck, CheckCircle2, Contrast, Database, Eye, FileJson,
@@ -749,7 +750,7 @@ function BackupTab() {
   }
 
   async function exportSql() {
-    const name = `sarafi-soltani-backup-${new Date().toISOString().slice(0, 10)}.sql`;
+    const name = `sarafi-soltani-backup-${todaySql()}.sql`;
     await startTask({
       id: "backup-export-sql",
       title: t("خروجی کامل SQL"),
@@ -768,7 +769,7 @@ function BackupTab() {
   }
 
   async function exportJson() {
-    const name = `sarafi-soltani-data-${new Date().toISOString().slice(0, 10)}.json`;
+    const name = `sarafi-soltani-data-${todaySql()}.json`;
     await startTask({
       id: "backup-export-json",
       title: t("خروجی JSON"),

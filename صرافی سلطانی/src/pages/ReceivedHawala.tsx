@@ -145,7 +145,7 @@ export default function ReceivedHawala() {
         { key: "status", title: "وضعیت" },
         { key: "description", title: "تفصیل" },
       ];
-      const name = `received-hawala-${new Date().toISOString().slice(0, 10)}`;
+      const name = `received-hawala-${todaySql()}`;
       await (format === "csv" ? exportCsv : exportExcel)(name, columns, res.rows, "حواله‌های دریافتی");
       toast.push(`خروجی ${format === "csv" ? "CSV" : "Excel"} ذخیره شد`);
     } catch (e: any) { toast.push(String(e?.message || e), "error"); }

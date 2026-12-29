@@ -83,7 +83,7 @@ export default function Journal() {
   async function exportAll(format: "csv" | "xls" = "csv") {
     try {
       const all = await journalList({ q: dq, type, currency, account, from, to, page: 1, pageSize: 100000 });
-      const p = await (format === "csv" ? exportCsv : exportExcel)(`journal-${new Date().toISOString().slice(0, 10)}`, [
+      const p = await (format === "csv" ? exportCsv : exportExcel)(`journal-${todaySql()}`, [
         { key: "id", title: "شماره" },
         { key: "journal_date", title: "تاریخ" },
         { key: "account_name", title: "حساب" },

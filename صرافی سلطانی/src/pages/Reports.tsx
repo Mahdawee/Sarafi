@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { todaySql } from "../db/util";
 import { useSearchParams } from "react-router-dom";
 import { Download, Printer } from "lucide-react";
 import { useApp } from "../state/app";
@@ -203,7 +204,7 @@ export default function Reports() {
   async function doExport(format: "csv" | "xls" = "csv") {
     if (!data) return;
     try {
-      const stamp = new Date().toISOString().slice(0, 10);
+      const stamp = todaySql();
       if (tab === "trial") {
         await (format === "csv" ? exportCsv : exportExcel)(`trial-balance-${stamp}`, [
           { key: "currency_name", title: "ارز" },

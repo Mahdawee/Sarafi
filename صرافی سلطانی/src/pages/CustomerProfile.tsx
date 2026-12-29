@@ -239,7 +239,7 @@ export default function CustomerProfile() {
       { key: "mark", title: "رنگ", value: (r: any) => markColor(r.color_code_statement).label },
       { key: "checked", title: "ملاحظه شد", value: (r: any) => r.check_status === "yes" ? "بلی" : "نه" },
     ];
-    const base = `statement-${customer?.account || id}-${new Date().toISOString().slice(0, 10)}`;
+    const base = `statement-${customer?.account || id}-${todaySql()}`;
     if (kind === "csv") await exportCsv(base, columns, displayRows, { title: "استیتمنت حساب", subtitle: `${name} — حساب ${customer?.account || id}${primary?.name ? ` — ${primary.name}` : ""}` });
     else await exportExcel(base, columns, displayRows, {
       title: "استیتمنت حساب",

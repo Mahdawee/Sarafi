@@ -7,6 +7,7 @@
  * می‌کند: مشتری، ارز، حساب‌ها، ژورنال، حواله‌ها، معاملات، چک و مصارف.
  * هیچ ردیفی بی‌صدا دور ریخته نمی‌شود.
  */
+import { nowSql, todaySql } from "./util";
 import wasmUrl from "sql.js/dist/sql-wasm.wasm?url";
 import { all, db, normalizeImportedDates, normalizeStatementVisibility, run, scalar, tableColumns, setMeta } from "./database";
 import { TABLES } from "./schema.generated";
@@ -21,8 +22,8 @@ const SYMBOLS: Record<string, string> = {
   IQD: "ع.د", TRY: "₺", GBP: "£", OMR: "ر.ع", BHD: "د.ب", QAR: "ر.ق", CAD: "C$",
   CNY: "¥", INR: "₹", SEK: "kr", SILVER: "نقره",
 };
-const nowDate = () => new Date().toISOString().slice(0, 10);
-const nowStamp = () => new Date().toISOString().slice(0, 19).replace("T", " ");
+const nowDate = () => todaySql();
+const nowStamp = () => nowSql();
 let seq = 0;
 const newUid = (prefix: string) => `${prefix}${Date.now().toString(36)}${(++seq).toString(36)}${Math.random().toString(36).slice(2, 5)}`.toUpperCase();
 
