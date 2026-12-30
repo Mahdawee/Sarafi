@@ -524,3 +524,45 @@ fn cloudflare_api_blocking(req: CloudflareApiRequest) -> Result<CloudflareApiRes
 pub async fn cloudflare_api(_req: serde_json::Value) -> Result<serde_json::Value, String> {
     Err("انتشار Cloudflare فقط در نسخهٔ دسکتاپ پشتیبانی می‌شود.".to_string())
 }
+
+/* ------------------------------------------------------------------ */
+/* بررسی آدرس منتشرشده: آیا Worker واقعاً محتوای سایت را نشان می‌دهد؟  */
+/* ------------------------------------------------------------------ */
+
+#[cfg(not(any(target_os = "android", target_os = "ios")))]
+#[derive(serde::Serialize)]
+pub struct PublicSiteCheck {
+    status: u16,
+    /// بخشی از متن صفحه (برای تشخیص خطا یا صفحهٔ خالی).
+    snippet: String,
+}
+
+#[cfg(not(any(target_os = "android", target_os = "ios")))]
+#[tauri::command]
+pub async fn public_site_check(url: String) -> Result<PublicSiteCheck, String> {
+    tauri::async_runtime::spawn_blocking(move || public_site_check_blocking(url))
+        .await
+        .map_err(|e| format!("بررسی آدرس متوقف شد: {e}"))?
+}
+
+#[cfg(not(any(target_os = "android", target_os = "ios")))]
+fn public_site_check_blocking(url: String) -> Result<PublicSiteCheck, String> {
+    // فقط آدرس‌های workers.dev خود حساب، با https؛ هیچ میزبان دیگری پذیرفته نیست.
+    let ok_prefix = url.starts_with("https://") && !url.contains("..") && !url.contains('#') && !url.contains('@');
+    let host = url.trim_start_matches("https://").split('/').next().unwrap_or("");
+    if !ok_prefix || !host.ends_with(".workers.dev") || host.len() > 253 {
+        return Err("آدرس بررسی مجاز نیست.".into());
+    }
+    let agent = ureq::AgentBuilder::new().timeout(Duration::from_secs(20)).build();
+    let resp = match agent.get(&url).set("User-Agent", "SarafiSupervisorCheck/1.0").call() {
+        Ok(r) => r,
+        Err(ureq::Error::Status(_, r)) => r,
+        Err(e) => return Err(format!("اتصال به آدرس برقرار نشد: {e}")),
+    };
+    let status = resp.status();
+    let mut buf = Vec::new();
+    // حداکثر ۴۰ کیلوبایت؛ برای تشخیص عنوان صفحه کافی است.
+    let _ = resp.into_reader().take(40 * 1024).read_to_end(&mut buf);
+    let snippet: String = String::from_utf8_lossy(&buf).chars().take(600).collect();
+    Ok(PublicSiteCheck { status, snippet })
+}

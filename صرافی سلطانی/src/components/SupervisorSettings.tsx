@@ -3,7 +3,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { ChevronDown, Cloud, ExternalLink, FolderOpen, Github, Lock, RefreshCw, ShieldCheck, Unlock, Workflow } from "lucide-react";
 import { Field, Notice, useToast } from "./ui";
 import { MIN_PASSPHRASE_LENGTH } from "../lib/supervisor";
-import { getCloudflareAccountId, isValidAccountId, setCloudflareAccountId } from "../lib/cloudflareDeploy";
+import { getCloudflareAccountId, isValidAccountId, setCloudflareAccountId, verifyWorkerPublished } from "../lib/cloudflareDeploy";
 import { useBackgroundTasks } from "../state/tasks";
 import { t } from "../i18n/runtime";
 import {
@@ -107,6 +107,7 @@ export function SupervisorTab() {
   const [cfAccount, setCfAccount] = useState(getCloudflareAccountId);
   const [cfToken, setCfToken] = useState("");
   const [cfHasToken, setCfHasToken] = useState<boolean | null>(null);
+  const [cfChecking, setCfChecking] = useState(false);
 
   useEffect(() => {
     const id = setInterval(() => setNow(Date.now()), 1000);
@@ -220,6 +221,16 @@ export function SupervisorTab() {
       }
     }
     toast.push("مشخصات Cloudflare ذخیره شد", "success");
+  }
+
+  async function checkWorkerNow() {
+    setCfChecking(true);
+    try {
+      const r = await verifyWorkerPublished(WORKER_URL, { attempts: 1 });
+      toast.push(r.message, r.ok ? "success" : "error");
+    } finally {
+      setCfChecking(false);
+    }
   }
 
   async function clearCloudflareToken() {
@@ -544,6 +555,9 @@ export function SupervisorTab() {
               <div className="sup-actions">
                 <button type="button" className="btn btn-primary" onClick={() => void saveCloudflareCredentials()}>
                   <ShieldCheck size={14} /> ذخیرهٔ مشخصات
+                </button>
+                <button type="button" className="btn" disabled={cfChecking} onClick={() => void checkWorkerNow()}>
+                  <ExternalLink size={14} /> {cfChecking ? "در حال بررسی…" : "بررسی آدرس"}
                 </button>
                 {cfHasToken && (
                   <button type="button" className="btn" onClick={() => void clearCloudflareToken()}>

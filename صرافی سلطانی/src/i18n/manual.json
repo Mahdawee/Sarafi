@@ -7571,5 +7571,13 @@
 "ذخیرهٔ مشخصات": {"en": "Save settings", "ps": "مشخصات وساتئ"},
 "شناسهٔ حساب Cloudflare": {"en": "Cloudflare account ID", "ps": "د Cloudflare د حساب ID"},
 "شناسهٔ حساب Cloudflare باید ۳۲ کاراکتر هگزادسیمال باشد": {"en": "The Cloudflare account ID must be 32 hexadecimal characters", "ps": "د Cloudflare د حساب ID باید ۳۲ هگزا توري وي"},
-"مشخصات Cloudflare ذخیره شد": {"en": "Cloudflare settings saved", "ps": "د Cloudflare مشخصات وساتل شول"}
+"مشخصات Cloudflare ذخیره شد": {"en": "Cloudflare settings saved", "ps": "د Cloudflare مشخصات وساتل شول"},
+"این ردیف به سندی وصل نیست و از اینجا حذف نمی‌شود": {"en": "This row is not linked to a document and cannot be deleted here", "ps": "دا قطار د کومه سند سره نه دی تړلی او دلته نشي حذفېدلی"},
+"سند حذف شد": {"en": "Document deleted", "ps": "سند حذف شو"},
+"همهٔ ردیف‌های این سند از استیتمنت و از ماژول اصلی پاک می‌شوند و ماندهٔ مشتری‌ها به‌روز می‌شود. این کار برگشت‌پذیر نیست.": {"en": "All rows of this document will be removed from the statement and from its module, and customer balances will be updated. This cannot be undone.", "ps": "د دې سند ټول قطارونه به له استیتمنت او له خپل ماډول څخه پاک شي، او د پیرودونکو بیلانسونه به تازه شي. دا کار بېرته نشي اړول کېدای."},
+"آدرس Worker صفحهٔ سایت را نشان می‌دهد": {"en": "The Worker address shows the site page", "ps": "د Worker پته د سایټ مخ ښيي"},
+"آدرس باز شد ولی صفحهٔ سایت نبود (احتمالاً صفحهٔ خالی Cloudflare)": {"en": "The address opened but was not the site page (probably Cloudflare's empty page)", "ps": "پته خلاصه شوه خو د سایټ مخ نه و (احتمالاً د Cloudflare خالی مخ)"},
+"آدرس Worker پاسخ": {"en": "The Worker address replied", "ps": "د Worker پته ځواب ورکړ"},
+"محتوا منتشر شده ولی آدرس هنوز آن را نشان نمی‌دهد؛ چند دقیقه بعد دوباره «بررسی آدرس» را بزنید.": {"en": "The content was published but the address does not show it yet; press \"Check address\" again in a few minutes.", "ps": "منځپانګه خپره شوه خو پته یې لا ښکاره نه کوي؛ څو دقیقې وروسته بیا «د پتې کتنه» وکړئ."},
+"بررسی آدرس": {"en": "Check address", "ps": "د پتې کتنه"}
 }

@@ -236,3 +236,44 @@ export async function deployCloudflareWorker(opts: {
     message: `Worker به‌روز شد (${files.length} فایل، ${buckets.length} بخش آپلود)`,
   };
 }
+
+/** عنوان صفحهٔ واقعی سایت ناظران؛ اگر در پاسخ آدرس نباشد، Worker محتوای سایت را نشان نمی‌دهد. */
+export const SITE_TITLE_MARKER = "نمای بیلانس مشتریان";
+
+export interface PublicCheckResult { ok: boolean; message: string }
+
+/**
+ * بررسی اینکه آدرس Worker واقعاً صفحهٔ سایت را نشان می‌دهد (نه صفحهٔ خالی Cloudflare).
+ * بعد از انتشار چند بار با فاصله تلاش می‌کند، چون تغییرات کمی زمان می‌برند.
+ */
+export async function verifyWorkerPublished(
+  url: string,
+  opts: { attempts?: number; delayMs?: number; signal?: AbortSignal; check?: (u: string) => Promise<{ status: number; snippet: string }> } = {},
+): Promise<PublicCheckResult> {
+  const attempts = opts.attempts ?? 4;
+  const delayMs = opts.delayMs ?? 6000;
+  const check = opts.check ?? (async (u: string) => {
+    const { invoke } = await import("@tauri-apps/api/core");
+    return invoke<{ status: number; snippet: string }>("public_site_check", { url: u });
+  });
+  let last = "";
+  for (let i = 0; i < attempts; i++) {
+    opts.signal?.throwIfAborted();
+    try {
+      const r = await check(url);
+      if (r.status === 200 && r.snippet.includes(SITE_TITLE_MARKER)) {
+        return { ok: true, message: "آدرس Worker صفحهٔ سایت را نشان می‌دهد" };
+      }
+      last = r.status === 200
+        ? "آدرس باز شد ولی صفحهٔ سایت نبود (احتمالاً صفحهٔ خالی Cloudflare)"
+        : `آدرس Worker پاسخ ${r.status} داد`;
+    } catch (e: any) {
+      last = String(e?.message ?? e);
+    }
+    if (i < attempts - 1) await new Promise((res) => setTimeout(res, delayMs));
+  }
+  return {
+    ok: false,
+    message: `${last}. محتوا منتشر شده ولی آدرس هنوز آن را نشان نمی‌دهد؛ چند دقیقه بعد دوباره «بررسی آدرس» را بزنید.`,
+  };
+}

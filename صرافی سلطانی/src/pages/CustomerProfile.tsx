@@ -13,7 +13,7 @@ import { useAsync, useTablePageSize } from "../lib/hooks";
 import { usePageMemory } from "../lib/pageMemory";
 import { all, first } from "../db/database";
 import { customerBalances } from "../db/queries";
-import { currencies, customerAccountExists, setOpeningBalance, toUsd } from "../db/accounting";
+import { currencies, customerAccountExists, deleteStatementDocument, setOpeningBalance, toUsd } from "../db/accounting";
 import { updateRow, toNum } from "../db/util";
 import {
   DateText, Empty, ErrorBox, Field, Loading, Modal, Money, Pagination, SearchInput, Tabs, useToast, UserCell,
@@ -167,12 +167,24 @@ export default function CustomerProfile() {
     } catch (e: any) { toast.push(String(e?.message || e), "error"); }
   }
 
-  async function hideRow(row: any) {
-    if (!confirm("این ردیف از استیتمنت پنهان شود؟")) return;
+  /** حذف واقعی سند این ردیف (از ماژول اصلی و استیتمنت)، با تأیید صریح. */
+  async function deleteRow(row: any) {
+    const target = statementEditTarget(row);
+    if (!target) {
+      toast.push("این ردیف به سندی وصل نیست و از اینجا حذف نمی‌شود", "error");
+      return;
+    }
+    const amount = toNum(row.credit) ? `جمع ${fmt(row.credit)}` : `بنام ${fmt(row.debit)}`;
+    const ok = confirm(
+      `سند «${row.module_name || "—"}» (${amount}) حذف شود؟\n\n` +
+      "همهٔ ردیف‌های این سند از استیتمنت و از ماژول اصلی پاک می‌شوند و ماندهٔ مشتری‌ها به‌روز می‌شود. این کار برگشت‌پذیر نیست."
+    );
+    if (!ok) return;
     try {
-      await updateRow("statement", row.id, { hide: "yes" });
+      await deleteStatementDocument(target.module, target.uid);
       await reloadRows();
-      toast.push("ردیف از استیتمنت پنهان شد");
+      refresh();
+      toast.push("سند حذف شد", "success");
     } catch (e: any) { toast.push(String(e?.message || e), "error"); }
   }
 
@@ -465,7 +477,7 @@ export default function CustomerProfile() {
                                     <button className="act" type="button" title="ویرایش این معامله"
                                       onClick={() => setEditTarget(statementEditTarget(r))}><Pencil size={12} /></button>
                                   )}
-                                  <button className="act danger" title="پنهان‌کردن ردیف" type="button" onClick={() => hideRow(r)}><Trash2 size={12} /></button>
+                                  <button className="act danger" title="حذف سند" aria-label="حذف سند" type="button" onClick={() => deleteRow(r)}><Trash2 size={12} /></button>
                                 </div>
                               )}
                             </td>

@@ -5,8 +5,7 @@ import { useApp } from "../state/app";
 import { useAsync, useDebounced, useTablePageSize } from "../lib/hooks";
 import { usePageMemory } from "../lib/pageMemory";
 import { all, scalar } from "../db/database";
-import { createExpense, updateExpense } from "../db/accounting";
-import { run } from "../db/database";
+import { createExpense, deleteByUid, updateExpense } from "../db/accounting";
 import { insertRow, nowSql, uid, num } from "../db/util";
 import {
   Confirm, DateText, Empty, ErrorBox, Field, Loading, Modal, PageHead, Pagination,
@@ -74,7 +73,7 @@ export default function Expenses() {
 
   async function remove() {
     if (!deleting) return;
-    try { await run(`DELETE FROM statement WHERE module_uid=?`, [deleting.uid]); await run(`DELETE FROM expenses WHERE uid=?`, [deleting.uid]); toast.push("مصرف حذف شد"); setDeleting(null); reload(); refresh(); }
+    try { await deleteByUid("Expense", deleting.uid); toast.push("مصرف حذف شد"); setDeleting(null); reload(); refresh(); }
     catch (e: any) { toast.push(String(e?.message || e), "error"); }
   }
 

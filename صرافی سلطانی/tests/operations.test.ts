@@ -9,7 +9,7 @@ import { hawalaList, journalList, receivedCashHawalas } from "../src/db/queries"
 import {
   createExchange, createReceivedHawala, createSentHawala, createTransactions, createExpense, createJournal,
   approvePendingTransactions, ensureTradeStatements,
-  currencies, deleteByUid, getCompany, passReceivedHawala, cancelReceivedHawala, cancelSentHawala, setTransactionStatus, undoReceivedHawalaPass,
+  currencies, deleteByUid, deleteStatementDocument, getCompany, passReceivedHawala, cancelReceivedHawala, cancelSentHawala, setTransactionStatus, undoReceivedHawalaPass,
 } from "../src/db/accounting";
 
 class NodeAdapter implements SqlAdapter {
@@ -436,5 +436,28 @@ describe("عملیات تجاری", () => {
     const approved = await approvePendingTransactions();
     expect(approved).toBe(pendingBefore);
     expect(Number(await scalar(`SELECT COUNT(*) FROM transactions WHERE LOWER(COALESCE(status,'pending'))='pending'`))).toBe(0);
+  });
+  it("حذف سند از استیتمنت، سند و همهٔ قیدهایش را پاک می‌کند و ماندهٔ مشتری را برمی‌گرداند", async () => {
+    const acc = accounts[0].uid;
+    const sumFor = async () => Number(await scalar(
+      `SELECT COALESCE(SUM(CAST(credit AS REAL)-CAST(debit AS REAL)),0) FROM statement WHERE customer=? AND currency=? AND COALESCE(hide,'no')<>'yes'`,
+      [acc, usd],
+    ));
+    const before = await sumFor();
+    await createJournal([{ date, transType: "credit", account: acc, currency: usd, amount: 321, description: "آزمون حذف از استیتمنت" }]);
+    const j = await first<any>(`SELECT uid FROM journal WHERE description=? ORDER BY id DESC LIMIT 1`, ["آزمون حذف از استیتمنت"]);
+    expect(j?.uid).toBeTruthy();
+    expect(Number(await scalar(`SELECT COUNT(*) FROM statement WHERE module_uid=?`, [j.uid]))).toBeGreaterThan(0);
+    expect(await sumFor()).not.toBe(before);
+
+    await deleteStatementDocument("journal", j.uid);
+    expect(Number(await scalar(`SELECT COUNT(*) FROM statement WHERE module_uid=?`, [j.uid]))).toBe(0);
+    expect(Number(await scalar(`SELECT COUNT(*) FROM journal WHERE uid=?`, [j.uid]))).toBe(0);
+    expect(await sumFor()).toBeCloseTo(before, 6);
+  });
+
+  it("ردیفی که به سند وصل نیست یا جدول ناشناخته دارد حذف نمی‌شود", async () => {
+    await expect(deleteStatementDocument("statement", "x")).rejects.toThrow();
+    await expect(deleteStatementDocument("journal", "")).rejects.toThrow();
   });
 });

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi, afterEach } from "vitest";
-import { deployCloudflareWorker, SITE_PUBLIC_FILES, buildMultipart } from "../src/lib/cloudflareDeploy";
+import { deployCloudflareWorker, SITE_PUBLIC_FILES, SITE_TITLE_MARKER, buildMultipart, verifyWorkerPublished } from "../src/lib/cloudflareDeploy";
 
 /** JSON متادیتا از بدنهٔ multipart متنی. */
 function metaFrom(body: string): any {
@@ -144,5 +144,25 @@ describe("ساختار multipart و مسیر Rust", () => {
       method: "POST", url: "https://api.cloudflare.com/client/v4/accounts/x/y", authorization: "Bearer t", content_type: "application/json", body: "{}",
     } });
     vi.doUnmock("@tauri-apps/api/core");
+  });
+});
+
+describe("بررسی آدرس منتشرشده", () => {
+  const URL = "https://soltani.aqeel2.workers.dev/";
+  it("صفحهٔ واقعی سایت پذیرفته می‌شود", async () => {
+    const r = await verifyWorkerPublished(URL, { attempts: 1, check: async () => ({ status: 200, snippet: `<title>${SITE_TITLE_MARKER} · صرافی</title>` }) });
+    expect(r.ok).toBe(true);
+  });
+  it("صفحهٔ خالی Cloudflare شکست حساب می‌شود، نه موفقیت", async () => {
+    const r = await verifyWorkerPublished(URL, { attempts: 2, delayMs: 0, check: async () => ({ status: 200, snippet: "There is nothing here yet" }) });
+    expect(r.ok).toBe(false);
+    expect(r.message).toContain("صفحهٔ سایت نبود");
+  });
+  it("خطای شبکه و کد HTTP غیر ۲۰۰ هم شکست است", async () => {
+    const r = await verifyWorkerPublished(URL, { attempts: 1, check: async () => { throw new Error("offline"); } });
+    expect(r.ok).toBe(false);
+    const r2 = await verifyWorkerPublished(URL, { attempts: 1, check: async () => ({ status: 404, snippet: "" }) });
+    expect(r2.ok).toBe(false);
+    expect(r2.message).toContain("404");
   });
 });

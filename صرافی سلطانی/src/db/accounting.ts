@@ -2124,6 +2124,28 @@ export async function deleteByUid(moduleName: string, moduleUid: string): Promis
   await logActivity(moduleName, "Delete", moduleUid, "", getSession() || {});
 }
 
+/** جدول سند ← نام ماژول. با همان نامی که deleteByUid استفاده می‌کند یکی است. */
+const TABLE_MODULE: Record<string, string> = {
+  journal: "Journal",
+  sent_hawala: "Sent Hawala",
+  recieved_hawala: "Rec Hawala",
+  exchange: "Exchange",
+  transactions: "Transaction",
+  cheques: "Cheque",
+  expenses: "Expense",
+};
+
+/**
+ * حذف یک سند از ردیف استیتمنت. همان مسیر حذف ماژول خودِ سند است: سند و همهٔ قیدهایش
+ * (در استیتمنت) با هم حذف می‌شوند و ماندهٔ مشتری‌ها خودبه‌خود به‌روز می‌شود.
+ * پنهان‌کردن ردیف عمداً حذف شده است چون ماندهٔ مشتری را بی‌صدا تغییر می‌داد.
+ */
+export async function deleteStatementDocument(table: string, uid: string): Promise<void> {
+  const moduleName = TABLE_MODULE[table];
+  if (!moduleName || !uid) throw new Error("این ردیف به سندی وصل نیست و از اینجا حذف نمی‌شود");
+  await deleteByUid(moduleName, uid);
+}
+
 export async function updateRowByUid(table: string, uidv: string, data: Record<string, any>): Promise<void> {
   const row = await first<any>(`SELECT id FROM "${table}" WHERE uid=?`, [uidv]);
   if (!row) throw new Error("سند پیدا نشد");

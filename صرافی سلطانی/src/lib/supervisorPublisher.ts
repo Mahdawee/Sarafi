@@ -23,7 +23,7 @@ import {
 } from "./supervisor";
 
 /** فاصله‌های مجاز ارسال خودکار (دقیقه). */
-import { deployCloudflareWorker, getCloudflareAccountId } from "./cloudflareDeploy";
+import { deployCloudflareWorker, getCloudflareAccountId, verifyWorkerPublished } from "./cloudflareDeploy";
 
 export const INTERVAL_OPTIONS_MIN = [1, 2, 5, 10, 15, 30, 60] as const;
 export const DEFAULT_INTERVAL_MIN = 5;
@@ -354,8 +354,11 @@ async function runJob(job: SyncJob, opts: { force?: boolean; signal?: AbortSigna
           exists,
           signal: opts.signal,
         });
+        // فقط وقتی آدرس واقعاً محتوا نشان می‌دهد، انتشار موفق ثبت می‌شود.
+        const seen = await verifyWorkerPublished(WORKER_URL, { signal: opts.signal });
+        if (!seen.ok) throw new Error(`${out.message}؛ ${seen.message}`);
         localStorage.setItem(CF_HASH_KEY, contentHash);
-        message += `؛ ${out.message}`;
+        message += `؛ ${out.message}؛ ${seen.message}`;
       } else {
         message += "؛ Worker از آخرین داده به‌روز است";
       }
