@@ -566,3 +566,9 @@ fn public_site_check_blocking(url: String) -> Result<PublicSiteCheck, String> {
     let snippet: String = String::from_utf8_lossy(&buf).chars().take(600).collect();
     Ok(PublicSiteCheck { status, snippet })
 }
+
+#[cfg(any(target_os = "android", target_os = "ios"))]
+#[tauri::command]
+pub async fn public_site_check(_url: String) -> Result<serde_json::Value, String> {
+    Err("بررسی آدرس Cloudflare فقط در نسخهٔ دسکتاپ پشتیبانی می‌شود.".to_string())
+}
