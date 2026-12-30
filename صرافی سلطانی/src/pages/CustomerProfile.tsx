@@ -490,7 +490,8 @@ export default function CustomerProfile() {
                         <td colSpan={3} className="stmt-foot-label">جمله</td>
                         <td className="ltr pos">{fmt(totals.c)}</td>
                         <td className="ltr neg">{fmt(totals.d)}</td>
-                        <td className={`ltr ${totals.d - totals.c < 0 ? "neg" : "pos"}`}>{fmt(Math.abs(totals.d - totals.c))}</td>
+                        {/* همان قرارداد ستون «مانده»: c−d؛ منفی = مشتری بدهکار، با همان رنگ و علامت */}
+                        <td className={`ltr money ${totals.c - totals.d < 0 ? "neg" : totals.c - totals.d > 0 ? "pos" : "zero"}`}>{fmt(Math.abs(totals.c - totals.d))}{totals.c - totals.d < 0 ? "-" : ""}</td>
                         <td colSpan={3} />
                       </tr>
                       <tr>
