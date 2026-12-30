@@ -93,6 +93,21 @@ jobs:
           cd "صرافی سلطانی"
           npx tauri android init --ci
 
+      - name: کپی آیکن اصلی برنامه به پروژهٔ اندروید
+        shell: bash
+        run: |
+          # tauri android init آیکن‌های پیش‌فرض قالب را می‌گذارد؛ آیکن اصلی برنامه (S) در
+          # صرافی سلطانی/src-tauri/icons/android است و باید جایگزین شود.
+          SRC="صرافی سلطانی/src-tauri/icons/android"
+          RES=$(find "صرافی سلطانی/src-tauri/gen/android/app/src/main/res" -maxdepth 0 -type d | head -n 1)
+          test -d "$SRC" && test -n "$RES"
+          cp -R "$SRC"/. "$RES"/
+          # بررسی: آیکن نصب‌شده باید همان فایل آیکن اصلی باشد؛ در غیر این صورت ساخت متوقف می‌شود.
+          for f in mipmap-xxxhdpi/ic_launcher.png mipmap-xxxhdpi/ic_launcher_foreground.png mipmap-xxxhdpi/ic_launcher_round.png; do
+            cmp -s "$SRC/$f" "$RES/$f" || { echo "::error::آیکن اندروید کپی نشد: $f"; exit 1; }
+          done
+          echo "آیکن اصلی اندروید کپی شد."
+
       - name: تنظیم امضای نسخهٔ آزمایشی
         shell: bash
         run: |
